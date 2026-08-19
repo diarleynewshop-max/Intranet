@@ -12,6 +12,8 @@ import {
   Menu,
   X,
   UserCircle,
+  Bell,
+  LogOut,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -20,6 +22,9 @@ interface SidebarProps {
   view: View;
   setView: (v: View) => void;
   currentEmployee: Employee | null;
+  unreadNotificationsCount?: number;
+  onOpenNotifications?: () => void;
+  onLogout?: () => void;
 }
 
 const navItems: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
@@ -34,7 +39,14 @@ const navItems: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'profile', label: 'Meu Perfil', icon: UserCircle },
 ];
 
-export function Sidebar({ view, setView, currentEmployee }: SidebarProps) {
+export function Sidebar({
+  view,
+  setView,
+  currentEmployee,
+  unreadNotificationsCount = 0,
+  onOpenNotifications,
+  onLogout,
+}: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNav = (v: View) => {
@@ -52,12 +64,23 @@ export function Sidebar({ view, setView, currentEmployee }: SidebarProps) {
           </div>
           <span className="font-bold text-slate-800">Intranet</span>
         </div>
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
-        >
-          {mobileOpen ? <X className="w-5 h-5 text-slate-600" /> : <Menu className="w-5 h-5 text-slate-600" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onOpenNotifications}
+            className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 relative transition-colors"
+          >
+            <Bell className="w-5 h-5" />
+            {unreadNotificationsCount > 0 && (
+              <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white" />
+            )}
+          </button>
+          <button
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
+          >
+            {mobileOpen ? <X className="w-5 h-5 text-slate-600" /> : <Menu className="w-5 h-5 text-slate-600" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile overlay */}
@@ -75,14 +98,30 @@ export function Sidebar({ view, setView, currentEmployee }: SidebarProps) {
         }`}
       >
         {/* Logo / Brand */}
-        <div className="h-16 px-6 flex items-center gap-3 border-b border-slate-200">
-          <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl flex items-center justify-center shadow-md shadow-blue-600/20">
-            <Building2 className="w-6 h-6 text-white" />
+        <div className="h-16 px-6 flex items-center justify-between border-b border-slate-200">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl flex items-center justify-center shadow-md shadow-blue-600/20">
+              <Building2 className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h1 className="font-bold text-slate-800 text-lg leading-tight">Intranet</h1>
+              <p className="text-xs text-slate-400">Comunicação Interna</p>
+            </div>
           </div>
-          <div>
-            <h1 className="font-bold text-slate-800 text-lg leading-tight">Intranet</h1>
-            <p className="text-xs text-slate-400">Comunicação Interna</p>
-          </div>
+
+          <button
+            onClick={onOpenNotifications}
+            className="hidden lg:flex relative p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
+            title="Notificações"
+          >
+            <Bell className="w-5 h-5" />
+            {unreadNotificationsCount > 0 && (
+              <span className="absolute top-1 right-1 flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 border-2 border-white"></span>
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Nav */}
@@ -111,9 +150,17 @@ export function Sidebar({ view, setView, currentEmployee }: SidebarProps) {
         {currentEmployee && (
           <div className="p-4 border-t border-slate-200">
             <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-semibold text-sm shrink-0">
-                {currentEmployee.name.charAt(0).toUpperCase()}
-              </div>
+              {currentEmployee.avatar_url ? (
+                <img
+                  src={currentEmployee.avatar_url}
+                  alt={currentEmployee.name}
+                  className="w-10 h-10 rounded-full object-cover shrink-0 border border-slate-200"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-semibold text-sm shrink-0">
+                  {currentEmployee.name.charAt(0).toUpperCase()}
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-slate-700 truncate">{currentEmployee.name}</p>
                 <span
@@ -122,6 +169,15 @@ export function Sidebar({ view, setView, currentEmployee }: SidebarProps) {
                   {roleLabels[currentEmployee.role]}
                 </span>
               </div>
+              {onLogout && (
+                <button
+                  onClick={onLogout}
+                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                  title="Sair / Trocar Conta"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
         )}

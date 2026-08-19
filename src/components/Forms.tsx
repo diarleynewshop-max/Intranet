@@ -1,29 +1,38 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { Plus, FileText, Trash2, X, Download, Upload, File, PenLine, Check, ImageIcon } from 'lucide-react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { Plus, FileText, Trash2, X, Download, Upload, File, PenLine, Check, ImageIcon, Search, History, Shield, Eye } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import { supabase, type FormDoc, type Employee, type EmployeeSignature } from '@/lib/supabase';
 import { SignaturePad } from '@/components/SignaturePad';
+import { hasPermission } from '@/lib/permissions';
 
 interface Props {
   currentEmployee: Employee | null;
 }
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
-
 export function Forms({ currentEmployee }: Props) {
   const [items, setItems] = useState<FormDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [search, setSearch] = useState('');
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [visibility, setVisibility] = useState('todos');
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [signingDoc, setSigningDoc] = useState<FormDoc | null>(null);
 
+  const canUpload = hasPermission(currentEmployee?.role, 'upload_forms');
+  const canDelete = hasPermission(currentEmployee?.role, 'delete_forms');
+
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from('forms').select('*').order('created_at', { ascending: false });
+    const { data } = await supabase
+      .from('forms')
+      .select('*, author:employees!created_by(*), signer:employees!signed_by(*)')
+      .order('created_at', { ascending: false });
     setItems((data || []) as FormDoc[]);
     setLoading(false);
   }, []);
@@ -59,6 +68,7 @@ export function Forms({ currentEmployee }: Props) {
       file_url: urlData.publicUrl,
       file_name: file.name,
       created_by: currentEmployee?.id || null,
+      visibility,
     });
 
     setTitle('');
@@ -96,32 +106,71 @@ export function Forms({ currentEmployee }: Props) {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
+  const filteredItems = items.filter((f) => {
+    const matchesSearch =
+      f.title.toLowerCase().includes(search.toLowerCase()) ||
+      (f.description && f.description.toLowerCase().includes(search.toLowerCase()));
+    
+    // Visibility filter
+    if (f.visibility === 'diretoria' && currentEmployee?.role !== 'admin' && currentEmployee?.role !== 'gerente') {
+      return false;
+    }
+    return matchesSearch;
+  });
+
+  const signedHistory = items.filter((f) => f.signed_file_url && f.signed_at);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Formulários</h1>
-          <p className="text-slate-500 mt-1">Suba documentos e assine por cima com sua assinatura salva.</p>
+          <h1 className="text-2xl font-bold text-slate-800">Formulários & Documentos</h1>
+          <p className="text-slate-500 mt-1">Suba documentos e assine por cima com sua assinatura digital.</p>
         </div>
-        <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors shadow-md shadow-blue-600/20"
-        >
-          <Plus className="w-5 h-5" />
-          Subir Formulário
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowHistory(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-colors"
+          >
+            <History className="w-4 h-4 text-blue-600" />
+            Histórico de Assinaturas
+          </button>
+          {canUpload && (
+            <button
+              onClick={() => setShowForm(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors shadow-md shadow-blue-600/20"
+            >
+              <Plus className="w-5 h-5" />
+              Subir Formulário
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-4">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Pesquisar documentos por nome ou descrição..."
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+          />
+        </div>
       </div>
 
       {loading ? (
         <div className="text-center py-20 text-slate-400">Carregando...</div>
-      ) : items.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
           <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <p className="text-slate-500">Nenhum formulário disponível.</p>
+          <p className="text-slate-500">Nenhum formulário encontrado.</p>
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {items.map((f) => (
+          {filteredItems.map((f) => (
             <div key={f.id} className="bg-white rounded-2xl border border-slate-200 p-5 hover:shadow-md transition-shadow group">
               <div className="flex items-start gap-3">
                 <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
@@ -136,15 +185,21 @@ export function Forms({ currentEmployee }: Props) {
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold text-slate-800 text-sm truncate">{f.title}</h3>
                   {f.description && <p className="text-xs text-slate-400 mt-1 line-clamp-2">{f.description}</p>}
-                  <p className="text-xs text-slate-400 mt-2">{new Date(f.created_at).toLocaleDateString('pt-BR')}</p>
+                  <div className="flex items-center gap-2 mt-2">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">
+                      Visibilidade: {f.visibility === 'diretoria' ? '🔒 Diretoria' : '🌐 Todos'}
+                    </span>
+                  </div>
                 </div>
               </div>
+
               {f.signed_at && (
-                <div className="mt-2 flex items-center gap-1.5 text-xs text-green-600">
-                  <Check className="w-3.5 h-3.5" />
-                  Assinado em {new Date(f.signed_at).toLocaleDateString('pt-BR')}
+                <div className="mt-3 p-2 bg-emerald-50/70 border border-emerald-200/60 rounded-xl text-xs text-emerald-700 flex items-center gap-1.5">
+                  <Check className="w-4 h-4 shrink-0 text-emerald-600" />
+                  <span>Assinado por <strong>{f.signer?.name || 'Funcionário'}</strong> em {new Date(f.signed_at).toLocaleDateString('pt-BR')}</span>
                 </div>
               )}
+
               <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
                 <div className="flex items-center gap-3">
                   <a
@@ -167,18 +222,21 @@ export function Forms({ currentEmployee }: Props) {
                     </button>
                   )}
                 </div>
-                <button
-                  onClick={() => handleDelete(f)}
-                  className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {canDelete && (
+                  <button
+                    onClick={() => handleDelete(f)}
+                    className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
 
+      {/* Upload Form Modal */}
       {showForm && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => !submitting && setShowForm(false)}>
           <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
@@ -210,6 +268,17 @@ export function Forms({ currentEmployee }: Props) {
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none"
                   placeholder="Descrição do formulário..."
                 />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Visibilidade</label>
+                <select
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                >
+                  <option value="todos">🌐 Todos os funcionários</option>
+                  <option value="diretoria">🔒 Apenas Diretoria / Gerência</option>
+                </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">Arquivo</label>
@@ -261,6 +330,56 @@ export function Forms({ currentEmployee }: Props) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Signature Audit History Modal */}
+      {showHistory && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowHistory(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-xl max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <History className="w-5 h-5 text-blue-600" />
+                <h2 className="text-lg font-bold text-slate-800">Histórico Auditado de Assinaturas</h2>
+              </div>
+              <button onClick={() => setShowHistory(false)} className="p-2 rounded-lg hover:bg-slate-100">
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto py-4 space-y-3">
+              {signedHistory.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 text-sm">
+                  Nenhum documento foi assinado ainda.
+                </div>
+              ) : (
+                signedHistory.map((doc) => (
+                  <div key={doc.id} className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-4">
+                    <div>
+                      <h4 className="font-semibold text-slate-800 text-sm">{doc.title}</h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Assinado por <strong className="text-slate-700">{doc.signer?.name || 'Funcionário'}</strong>
+                      </p>
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        Data/Hora: {doc.signed_at ? new Date(doc.signed_at).toLocaleString('pt-BR') : '-'}
+                      </p>
+                    </div>
+                    {doc.signed_file_url && (
+                      <a
+                        href={doc.signed_file_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-medium flex items-center gap-1.5"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Baixar Cópia
+                      </a>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -97,7 +97,7 @@ export function Dashboard({ employees, setView }: DashboardProps) {
               <TrendingUp className="w-5 h-5 text-blue-600" />
               Comunicados Recentes
             </h2>
-            <button onClick={() => setView('announcements')} className="text-sm text-blue-600 hover:underline">
+            <button onClick={() => setView('announcements')} className="text-sm text-blue-600 hover:underline font-medium">
               Ver todos
             </button>
           </div>
@@ -107,7 +107,12 @@ export function Dashboard({ employees, setView }: DashboardProps) {
             <div className="space-y-3">
               {announcements.map((a) => (
                 <div key={a.id} className="p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
-                  <p className="font-medium text-slate-700 text-sm">{a.title}</p>
+                  <div className="flex items-center justify-between">
+                    <p className="font-medium text-slate-700 text-sm truncate">{a.title}</p>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold uppercase">
+                      {a.priority}
+                    </span>
+                  </div>
                   <p className="text-xs text-slate-400 mt-1 line-clamp-2">{a.content}</p>
                 </div>
               ))}
@@ -122,7 +127,7 @@ export function Dashboard({ employees, setView }: DashboardProps) {
               <Clock className="w-5 h-5 text-emerald-600" />
               Próximos Eventos
             </h2>
-            <button onClick={() => setView('calendar')} className="text-sm text-blue-600 hover:underline">
+            <button onClick={() => setView('calendar')} className="text-sm text-blue-600 hover:underline font-medium">
               Ver agenda
             </button>
           </div>
@@ -139,7 +144,7 @@ export function Dashboard({ employees, setView }: DashboardProps) {
                       <span className="text-lg font-bold text-emerald-800 leading-none">{d.getDate()}</span>
                     </div>
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-700 text-sm">{e.title}</p>
+                      <p className="font-medium text-slate-700 text-sm truncate">{e.title}</p>
                       <p className="text-xs text-slate-400 mt-0.5">
                         {d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                         {e.location && ` · ${e.location}`}

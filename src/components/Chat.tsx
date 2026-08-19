@@ -46,11 +46,53 @@ export function Chat({ currentEmployee, employees }: Props) {
   }, [loadGroups]);
 
   useEffect(() => {
-    if (selectedGroup) {
-      loadMessages(selectedGroup);
-      const interval = setInterval(() => loadMessages(selectedGroup), 3000);
-      return () => clearInterval(interval);
-    }
+    if (!selectedGroup) return;
+
+    loadMessages(selectedGroup);
+
+    // Supabase Realtime WebSocket subscription
+    const channel = supabase
+      .channel(`chat_messages:${selectedGroup}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'chat_messages',
+          filter: `group_id=eq.${selectedGroup}`,
+        },
+        async (payload) => {
+          // Fetch sender details for the new message
+          const { data: senderData } = await supabase
+            .from('employees')
+            .select('*')
+            .eq('id', payload.new.sender_id)
+            .maybeSingle();
+
+          const newMsg: ChatMessage = {
+            id: payload.new.id,
+            group_id: payload.new.group_id,
+            sender_id: payload.new.sender_id,
+            content: payload.new.content,
+            created_at: payload.new.created_at,
+            sender: senderData as Employee | undefined,
+          };
+
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === newMsg.id)) return prev;
+            return [...prev, newMsg];
+          });
+        }
+      )
+      .subscribe();
+
+    // Fallback polling interval
+    const interval = setInterval(() => loadMessages(selectedGroup), 5000);
+
+    return () => {
+      supabase.removeChannel(channel);
+      clearInterval(interval);
+    };
   }, [selectedGroup, loadMessages]);
 
   useEffect(() => {

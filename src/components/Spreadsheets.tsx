@@ -243,6 +243,29 @@ function SheetEditor({
     setSaved(true);
   };
 
+  const handleExportCSV = () => {
+    if (data.length === 0) return;
+    const headers = columns;
+    const rows = data.map((row) =>
+      headers
+        .map((h) => {
+          const val = String(row[h] ?? '').replace(/"/g, '""');
+          return `"${val}"`;
+        })
+        .join(',')
+    );
+
+    const csvContent = [headers.map((h) => `"${h}"`).join(','), ...rows].join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `${sheet.title || 'planilha'}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -256,13 +279,19 @@ function SheetEditor({
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportCSV}
+            className="flex items-center gap-2 px-3.5 py-2 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-colors text-xs"
+          >
+            Exportar CSV
+          </button>
           <span className={`text-xs ${saved ? 'text-green-600' : 'text-amber-600'}`}>
             {saved ? '✓ Salvo' : 'Alterações não salvas'}
           </span>
           <button
             onClick={handleSave}
             disabled={saving || saved}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm"
           >
             {saving ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Check className="w-4 h-4" />}
             Salvar

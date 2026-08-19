@@ -18,6 +18,7 @@ export interface Company {
 
 export interface Employee {
   id: string;
+  user_id?: string | null;
   name: string;
   email: string;
   role: EmployeeRole;
@@ -37,6 +38,23 @@ export interface Announcement {
   priority: 'alta' | 'media' | 'baixa';
   created_at: string;
   author?: Employee | null;
+}
+
+export interface AnnouncementComment {
+  id: string;
+  announcement_id: string;
+  author_id: string | null;
+  content: string;
+  created_at: string;
+  author?: Employee | null;
+}
+
+export interface AnnouncementReaction {
+  id: string;
+  announcement_id: string;
+  employee_id: string;
+  emoji: string;
+  created_at: string;
 }
 
 export interface CompanyEvent {
@@ -89,6 +107,9 @@ export interface FormDoc {
   signed_file_url: string | null;
   signed_by: string | null;
   signed_at: string | null;
+  visibility?: string | null;
+  author?: Employee | null;
+  signer?: Employee | null;
 }
 
 export interface Spreadsheet {

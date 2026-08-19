@@ -10,6 +10,9 @@ import { Chat } from '@/components/Chat';
 import { Employees } from '@/components/Employees';
 import { Companies } from '@/components/Companies';
 import { SignatureManager } from '@/components/SignatureManager';
+import { Login } from '@/components/Login';
+import { NotificationsModal, type NotificationItem } from '@/components/NotificationsModal';
+import { Upload, Check, Pencil } from 'lucide-react';
 
 export type View = 'dashboard' | 'announcements' | 'calendar' | 'forms' | 'spreadsheets' | 'chat' | 'employees' | 'companies' | 'profile';
 
@@ -17,22 +20,74 @@ function App() {
   const [view, setView] = useState<View>('dashboard');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
+
+  // Profile Edit State
+  const [editName, setEditName] = useState('');
+  const [editDept, setEditDept] = useState('');
+  const [editPosition, setEditPosition] = useState('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Notifications State
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([
+    {
+      id: '1',
+      type: 'announcement',
+      title: 'Novo Comunicado Oficial',
+      subtitle: 'Diretoria publicou um aviso importante.',
+      timestamp: 'Há 10 min',
+      read: false,
+      targetView: 'announcements',
+    },
+    {
+      id: '2',
+      type: 'event',
+      title: 'Reunião de Alinhamento',
+      subtitle: 'Você foi convidado para um novo evento.',
+      timestamp: 'Há 30 min',
+      read: false,
+      targetView: 'calendar',
+    },
+  ]);
 
   useEffect(() => {
     (async () => {
-      const { data: empData } = await supabase
-        .from('employees')
-        .select('*')
-        .order('name');
+      const { data: empData } = await supabase.from('employees').select('*').order('name');
       if (empData) {
         setEmployees(empData as Employee[]);
-        // Use the first admin as the "current user" (no login screen for now)
-        const admin = empData.find((e: Employee) => e.role === 'admin');
-        setCurrentEmployee((admin || empData[0] || null) as Employee | null);
+      }
+
+      // Check current auth session
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session) {
+        setIsAuthenticated(true);
+        const email = sessionData.session.user.email;
+        const matched = (empData || []).find((e: Employee) => e.email.toLowerCase() === email?.toLowerCase());
+        if (matched) {
+          setCurrentEmployee(matched as Employee);
+          setEditName(matched.name);
+          setEditDept(matched.department);
+          setEditPosition(matched.position || '');
+        }
       }
       setLoading(false);
     })();
+
+    // Listen to Auth State Changes
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session) {
+        setIsAuthenticated(true);
+      } else {
+        setIsAuthenticated(false);
+      }
+    });
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   const refreshEmployees = async () => {
@@ -40,20 +95,98 @@ function App() {
     if (data) setEmployees(data as Employee[]);
   };
 
+  const handleLoginSuccess = (emp: Employee) => {
+    setCurrentEmployee(emp);
+    setEditName(emp.name);
+    setEditDept(emp.department);
+    setEditPosition(emp.position || '');
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setCurrentEmployee(null);
+    setIsAuthenticated(false);
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentEmployee) return;
+    setSavingProfile(true);
+
+    try {
+      let avatarUrl = currentEmployee.avatar_url;
+
+      if (avatarFile) {
+        const fileExt = avatarFile.name.split('.').pop();
+        const fileName = `avatars/${currentEmployee.id}-${Date.now()}.${fileExt}`;
+        const { error: uploadErr } = await supabase.storage.from('forms').upload(fileName, avatarFile, { upsert: true });
+        if (!uploadErr) {
+          const { data: urlData } = supabase.storage.from('forms').getPublicUrl(fileName);
+          avatarUrl = urlData.publicUrl;
+        }
+      }
+
+      const { data: updated } = await supabase
+        .from('employees')
+        .update({
+          name: editName,
+          department: editDept,
+          position: editPosition || null,
+          avatar_url: avatarUrl,
+        })
+        .eq('id', currentEmployee.id)
+        .select('*')
+        .single();
+
+      if (updated) {
+        setCurrentEmployee(updated as Employee);
+        refreshEmployees();
+        alert('Perfil atualizado com sucesso!');
+      }
+    } catch (err: any) {
+      alert('Erro ao atualizar perfil: ' + err.message);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleMarkAsRead = (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  };
+
+  const handleMarkAllAsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-slate-500 text-sm">Carregando intranet...</p>
+          <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-slate-400 text-sm">Carregando intranet...</p>
         </div>
       </div>
     );
   }
 
+  if (!isAuthenticated || !currentEmployee) {
+    return <Login onLoginSuccess={handleLoginSuccess} employees={employees} />;
+  }
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
   return (
     <div className="min-h-screen bg-slate-50 flex">
-      <Sidebar view={view} setView={setView} currentEmployee={currentEmployee} />
+      <Sidebar
+        view={view}
+        setView={setView}
+        currentEmployee={currentEmployee}
+        unreadNotificationsCount={unreadCount}
+        onOpenNotifications={() => setShowNotifications(true)}
+        onLogout={handleLogout}
+      />
+
       <main className="flex-1 lg:ml-72 min-h-screen">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
           {view === 'dashboard' && <Dashboard employees={employees} setView={setView} />}
@@ -64,31 +197,117 @@ function App() {
           {view === 'chat' && <Chat currentEmployee={currentEmployee} employees={employees} />}
           {view === 'employees' && <Employees employees={employees} onRefresh={refreshEmployees} />}
           {view === 'companies' && <Companies employees={employees} onRefresh={refreshEmployees} />}
+
           {view === 'profile' && (
             <div className="space-y-6">
               <div>
                 <h1 className="text-2xl font-bold text-slate-800">Meu Perfil</h1>
-                <p className="text-slate-500 mt-1">Gerencie suas informações e assinatura.</p>
+                <p className="text-slate-500 mt-1">Gerencie suas informações pessoais e assinatura digital.</p>
               </div>
+
               {currentEmployee && (
-                <div className="bg-white rounded-2xl border border-slate-200 p-5">
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-semibold text-xl shrink-0">
-                      {currentEmployee.name.charAt(0).toUpperCase()}
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                  <form onSubmit={handleSaveProfile} className="space-y-6">
+                    <div className="flex items-center gap-6 flex-wrap">
+                      <div className="relative">
+                        {currentEmployee.avatar_url ? (
+                          <img
+                            src={currentEmployee.avatar_url}
+                            alt={currentEmployee.name}
+                            className="w-20 h-20 rounded-full object-cover border-2 border-blue-500"
+                          />
+                        ) : (
+                          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-2xl shrink-0">
+                            {currentEmployee.name.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <label className="absolute bottom-0 right-0 p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full cursor-pointer shadow-md transition-all">
+                          <Upload className="w-3.5 h-3.5" />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="flex-1 min-w-[200px]">
+                        <h2 className="font-semibold text-slate-800 text-xl">{currentEmployee.name}</h2>
+                        <p className="text-sm text-slate-400">{currentEmployee.email}</p>
+                        {avatarFile && (
+                          <p className="text-xs text-blue-600 font-medium mt-1">Nova foto selecionada: {avatarFile.name}</p>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <h2 className="font-semibold text-slate-800 text-lg">{currentEmployee.name}</h2>
-                      <p className="text-sm text-slate-400">{currentEmployee.email}</p>
-                      <p className="text-sm text-slate-400">{currentEmployee.position || currentEmployee.department}</p>
+
+                    <div className="grid sm:grid-cols-3 gap-4 pt-2">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Nome Completo</label>
+                        <input
+                          type="text"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          required
+                          className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Departamento</label>
+                        <input
+                          type="text"
+                          value={editDept}
+                          onChange={(e) => setEditDept(e.target.value)}
+                          required
+                          className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo</label>
+                        <input
+                          type="text"
+                          value={editPosition}
+                          onChange={(e) => setEditPosition(e.target.value)}
+                          placeholder="Ex: Supervisor de Vendas"
+                          className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+                        />
+                      </div>
                     </div>
-                  </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={savingProfile}
+                        className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-xl shadow-md shadow-blue-600/20 transition-all flex items-center gap-2 disabled:opacity-50"
+                      >
+                        {savingProfile ? (
+                          'Salvando...'
+                        ) : (
+                          <>
+                            <Check className="w-4 h-4" />
+                            Salvar Alterações do Perfil
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
                 </div>
               )}
+
               <SignatureManager currentEmployee={currentEmployee} />
             </div>
           )}
         </div>
       </main>
+
+      <NotificationsModal
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        notifications={notifications}
+        onMarkAsRead={handleMarkAsRead}
+        onMarkAllAsRead={handleMarkAllAsRead}
+        onSelectNotification={(targetView) => setView(targetView)}
+      />
     </div>
   );
 }
