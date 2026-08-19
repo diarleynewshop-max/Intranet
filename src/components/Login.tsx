@@ -105,7 +105,7 @@ export function Login({ onLoginSuccess, employees }: LoginProps) {
           window.google.accounts.id.renderButton(btnDiv, {
             theme: 'outline',
             size: 'large',
-            width: '100%',
+            width: 380,
             text: 'continue_with',
             shape: 'rectangular',
           });

@@ -1,21 +1,17 @@
 {
-  "name": "Intranet Corporativa — Sistema de Comunicação Interna",
-  "short_name": "Intranet",
-  "description": "Sistema completo de intranet corporativa para comunicação interna, comunicados, agenda, formulários, planilhas e chat.",
+  "name": "Órbita — Comunicação Facilitada",
+  "short_name": "Órbita",
+  "description": "Plataforma de comunicação facilitada, agenda corporativa, comunicados e gestão.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#2563eb",
+  "background_color": "#030712",
+  "theme_color": "#030712",
   "icons": [
     {
-      "src": "/pwa-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/pwa-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }
