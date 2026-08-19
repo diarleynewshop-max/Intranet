@@ -93,6 +93,10 @@ export function Calendar({ currentEmployee, employees }: Props) {
         headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
       });
       const data = await res.json();
+      if (data.error) {
+        setSyncMessage(`Erro: ${data.error}`);
+        return;
+      }
       if (data.authUrl) {
         window.open(data.authUrl, '_blank');
         setSyncMessage('Após autorizar o Google, clique em "Verificar Conexão".');
