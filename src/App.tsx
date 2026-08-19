@@ -205,10 +205,10 @@ function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-slate-400 text-sm">Carregando intranet...</p>
+          <p className="text-slate-400 text-sm font-medium">Carregando Órbita...</p>
         </div>
       </div>
     );
@@ -221,7 +221,7 @@ function App() {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-[#030712] text-slate-100 flex">
       <Sidebar
         view={view}
         setView={setView}
@@ -231,7 +231,7 @@ function App() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 lg:ml-72 min-h-screen">
+      <main className="flex-1 lg:ml-72 min-h-screen pt-16 lg:pt-0">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
           {view === 'dashboard' && <Dashboard employees={employees} setView={setView} />}
           {view === 'announcements' && <Announcements currentEmployee={currentEmployee} />}
@@ -245,12 +245,12 @@ function App() {
           {view === 'profile' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-slate-800">Meu Perfil</h1>
-                <p className="text-slate-500 mt-1">Gerencie suas informações pessoais e assinatura digital.</p>
+                <h1 className="text-2xl font-bold text-white tracking-tight">Meu Perfil</h1>
+                <p className="text-slate-400 mt-1 text-sm">Gerencie suas informações pessoais e assinatura digital no sistema Órbita.</p>
               </div>
 
               {currentEmployee && (
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 shadow-xl">
                   <form onSubmit={handleSaveProfile} className="space-y-6">
                     <div className="flex items-center gap-6 flex-wrap">
                       <div className="relative">
@@ -258,14 +258,14 @@ function App() {
                           <img
                             src={currentEmployee.avatar_url}
                             alt={currentEmployee.name}
-                            className="w-20 h-20 rounded-full object-cover border-2 border-blue-500"
+                            className="w-20 h-20 rounded-full object-cover border-2 border-blue-500 shadow-md"
                           />
                         ) : (
-                          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-2xl shrink-0">
+                          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-2xl shrink-0 border border-blue-400/30 shadow-md">
                             {currentEmployee.name.charAt(0).toUpperCase()}
                           </div>
                         )}
-                        <label className="absolute bottom-0 right-0 p-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full cursor-pointer shadow-md transition-all">
+                        <label className="absolute bottom-0 right-0 p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-full cursor-pointer shadow-lg transition-all">
                           <Upload className="w-3.5 h-3.5" />
                           <input
                             type="file"
@@ -277,43 +277,43 @@ function App() {
                       </div>
 
                       <div className="flex-1 min-w-[200px]">
-                        <h2 className="font-semibold text-slate-800 text-xl">{currentEmployee.name}</h2>
+                        <h2 className="font-bold text-white text-xl">{currentEmployee.name}</h2>
                         <p className="text-sm text-slate-400">{currentEmployee.email}</p>
                         {avatarFile && (
-                          <p className="text-xs text-blue-600 font-medium mt-1">Nova foto selecionada: {avatarFile.name}</p>
+                          <p className="text-xs text-blue-400 font-medium mt-1">Nova foto selecionada: {avatarFile.name}</p>
                         )}
                       </div>
                     </div>
 
                     <div className="grid sm:grid-cols-3 gap-4 pt-2">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Nome Completo</label>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">Nome Completo</label>
                         <input
                           type="text"
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
                           required
-                          className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+                          className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Departamento</label>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">Departamento</label>
                         <input
                           type="text"
                           value={editDept}
                           onChange={(e) => setEditDept(e.target.value)}
                           required
-                          className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+                          className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Cargo</label>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">Cargo</label>
                         <input
                           type="text"
                           value={editPosition}
                           onChange={(e) => setEditPosition(e.target.value)}
                           placeholder="Ex: Supervisor de Vendas"
-                          className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+                          className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                         />
                       </div>
                     </div>
@@ -322,7 +322,7 @@ function App() {
                       <button
                         type="submit"
                         disabled={savingProfile}
-                        className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-xl shadow-md shadow-blue-600/20 transition-all flex items-center gap-2 disabled:opacity-50"
+                        className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 disabled:opacity-50"
                       >
                         {savingProfile ? (
                           'Salvando...'

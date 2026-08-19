@@ -26,7 +26,7 @@ export function SignaturePad({ onSave, onCancel, initialData, compact }: Signatu
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#1e293b';
+    ctx.strokeStyle = '#0f172a';
 
     if (initialData) {
       const img = new Image();
@@ -92,7 +92,7 @@ export function SignaturePad({ onSave, onCancel, initialData, compact }: Signatu
   return (
     <div className="space-y-3">
       <div
-        className={`relative bg-white border-2 border-dashed border-slate-300 rounded-xl overflow-hidden cursor-crosshair ${
+        className={`relative bg-white border-2 border-dashed border-[#1e2d54] rounded-xl overflow-hidden cursor-crosshair ${
           compact ? 'h-32' : 'h-48'
         }`}
       >
@@ -109,29 +109,32 @@ export function SignaturePad({ onSave, onCancel, initialData, compact }: Signatu
         />
         {!hasContent && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-sm text-slate-300">Assine aqui</span>
+            <span className="text-xs text-slate-400 font-medium select-none">Desenhe sua assinatura aqui</span>
           </div>
         )}
       </div>
       <div className="flex gap-2">
         <button
+          type="button"
           onClick={clear}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#1e2d54] text-slate-300 text-xs font-medium hover:bg-[#121f3f] transition-colors"
         >
           <Eraser className="w-4 h-4" />
           Limpar
         </button>
         <button
+          type="button"
           onClick={save}
           disabled={!hasContent}
-          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
+          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-medium transition-all disabled:opacity-50"
         >
           <Check className="w-4 h-4" />
           Salvar Assinatura
         </button>
         <button
+          type="button"
           onClick={onCancel}
-          className="px-3 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
+          className="px-3 py-2 rounded-xl border border-[#1e2d54] text-slate-300 text-xs font-medium hover:bg-[#121f3f] transition-colors"
         >
           Cancelar
         </button>
@@ -139,3 +142,4 @@ export function SignaturePad({ onSave, onCancel, initialData, compact }: Signatu
     </div>
   );
 }
+

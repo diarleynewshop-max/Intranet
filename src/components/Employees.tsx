@@ -89,22 +89,22 @@ export function Employees({ employees, onRefresh }: Props) {
   const renderEmployeeCard = (emp: Employee, level: number = 0) => (
     <div
       key={emp.id}
-      className="bg-white rounded-xl border border-slate-200 p-4 hover:shadow-sm transition-shadow group"
+      className="bg-[#0b1428] rounded-xl border border-[#172545] p-4 hover:border-blue-500/30 transition-all shadow-md group"
       style={{ marginLeft: `${level * 20}px` }}
     >
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-semibold text-sm shrink-0">
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-sm shrink-0 border border-blue-400/30">
           {emp.name.charAt(0).toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-slate-800 text-sm truncate">{emp.name}</h3>
+          <h3 className="font-bold text-white text-sm truncate">{emp.name}</h3>
           <p className="text-xs text-slate-400 truncate flex items-center gap-1 mt-0.5">
             <Mail className="w-3 h-3" />
             {emp.email}
           </p>
-          {emp.position && <p className="text-xs text-slate-500 mt-0.5">{emp.position}</p>}
+          {emp.position && <p className="text-xs text-slate-400 mt-0.5 font-medium">{emp.position}</p>}
           <div className="flex items-center gap-2 mt-2">
-            <span className={`text-xs px-2 py-0.5 rounded-full border flex items-center gap-1 ${roleColors[emp.role]}`}>
+            <span className={`text-[11px] px-2.5 py-0.5 rounded-full border flex items-center gap-1 font-semibold ${roleColors[emp.role]}`}>
               {roleIcon(emp.role)}
               {roleLabels[emp.role]}
             </span>
@@ -112,22 +112,22 @@ export function Employees({ employees, onRefresh }: Props) {
         </div>
         <button
           onClick={() => handleDelete(emp.id)}
-          className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
+          className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all"
         >
           <Trash2 className="w-4 h-4" />
         </button>
       </div>
       {/* Role changer */}
-      <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+      <div className="mt-3 pt-3 border-t border-[#172545] space-y-2">
         <div className="flex items-center gap-1 flex-wrap">
           {roleOrder.map((r) => (
             <button
               key={r}
               onClick={() => handleRoleChange(emp, r)}
-              className={`text-xs px-2 py-1 rounded-lg font-medium transition-all ${
+              className={`text-[11px] px-2 py-1 rounded-lg font-semibold transition-all ${
                 emp.role === r
-                  ? roleColors[r] + ' border'
-                  : 'text-slate-400 hover:bg-slate-50'
+                  ? roleColors[r] + ' border shadow-xs'
+                  : 'text-slate-400 hover:bg-[#121f3f]'
               }`}
             >
               {roleLabels[r]}
@@ -138,7 +138,7 @@ export function Employees({ employees, onRefresh }: Props) {
         <select
           value={emp.company_id || ''}
           onChange={(e) => handleCompanyChange(emp, e.target.value)}
-          className="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 focus:outline-none focus:ring-1 focus:ring-blue-400"
+          className="w-full text-xs px-2.5 py-1.5 rounded-lg border border-[#1e2d54] bg-[#070d1e] text-slate-200 focus:outline-none focus:border-blue-500"
         >
           <option value="">Sem empresa</option>
           {companies.map((c) => (
@@ -153,29 +153,29 @@ export function Employees({ employees, onRefresh }: Props) {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Funcionários</h1>
-          <p className="text-slate-500 mt-1">Equipe organizada por empresa com níveis de hierarquia.</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight">Equipe & Hierarquia</h1>
+          <p className="text-slate-400 text-sm mt-1">Gestão de colaboradores da Órbita organizada por empresas e cargos.</p>
         </div>
         <button
           onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors shadow-md shadow-blue-600/20"
+          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-blue-600/30 transition-all"
         >
-          <Plus className="w-5 h-5" />
+          <Plus className="w-4 h-4" />
           Novo Funcionário
         </button>
       </div>
 
       {/* Hierarchy legend */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4">
-        <h2 className="text-sm font-semibold text-slate-500 mb-3">Níveis de Hierarquia (do maior para o menor)</h2>
+      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl">
+        <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Níveis de Hierarquia (do maior para o menor)</h2>
         <div className="flex flex-wrap gap-2">
           {roleOrder.map((r, i) => (
             <div key={r} className="flex items-center gap-2">
-              <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm ${roleColors[r]}`}>
+              <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold ${roleColors[r]}`}>
                 {roleIcon(r)}
                 {roleLabels[r]}
               </div>
-              {i < roleOrder.length - 1 && <span className="text-slate-300 text-xs">→</span>}
+              {i < roleOrder.length - 1 && <span className="text-slate-600 text-xs">→</span>}
             </div>
           ))}
         </div>
@@ -187,17 +187,17 @@ export function Employees({ employees, onRefresh }: Props) {
           const emps = sortByHierarchy(byCompany[c.id] || []);
           const isExpanded = expandedCompanies.has(c.id);
           return (
-            <div key={c.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div key={c.id} className="bg-[#0b1428] rounded-2xl border border-[#172545] overflow-hidden shadow-xl">
               <button
                 onClick={() => toggleCompany(c.id)}
-                className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors"
+                className="w-full flex items-center justify-between p-4 hover:bg-[#121f3f] transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shrink-0 border border-blue-400/30">
                     <Building2 className="w-5 h-5 text-white" />
                   </div>
                   <div className="text-left">
-                    <h3 className="font-semibold text-slate-800">{c.name}</h3>
+                    <h3 className="font-bold text-white text-base">{c.name}</h3>
                     <p className="text-xs text-slate-400">
                       {c.code && `${c.code} · `}
                       {emps.length} funcionário(s)
@@ -209,7 +209,7 @@ export function Employees({ employees, onRefresh }: Props) {
               {isExpanded && (
                 <div className="p-4 pt-0 space-y-3">
                   {emps.length === 0 ? (
-                    <p className="text-sm text-slate-400 py-4 text-center">Nenhum funcionário nesta empresa.</p>
+                    <p className="text-xs text-slate-500 py-4 text-center">Nenhum funcionário nesta empresa.</p>
                   ) : (
                     emps.map((emp, idx) => {
                       const prevRole = idx > 0 ? emps[idx - 1].role : null;
@@ -225,9 +225,9 @@ export function Employees({ employees, onRefresh }: Props) {
 
         {/* Employees without company */}
         {noCompany.length > 0 && (
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="p-4 border-b border-slate-100">
-              <h3 className="font-semibold text-slate-700 text-sm">Sem empresa vinculada</h3>
+          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] overflow-hidden shadow-xl">
+            <div className="p-4 border-b border-[#172545]">
+              <h3 className="font-bold text-white text-sm">Sem empresa vinculada</h3>
               <p className="text-xs text-slate-400">{noCompany.length} funcionário(s)</p>
             </div>
             <div className="p-4 space-y-3">
@@ -238,44 +238,44 @@ export function Employees({ employees, onRefresh }: Props) {
       </div>
 
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}>
+          <div className="bg-[#0b1428] border border-[#172545] rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold text-slate-800">Novo Funcionário</h2>
-              <button onClick={() => setShowForm(false)} className="p-2 rounded-lg hover:bg-slate-100">
-                <X className="w-5 h-5 text-slate-500" />
+              <h2 className="text-xl font-bold text-white">Cadastrar Funcionário</h2>
+              <button onClick={() => setShowForm(false)} className="p-2 rounded-lg hover:bg-[#142347] text-slate-400">
+                <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Nome</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Nome Completo</label>
                 <input
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   required
                   autoFocus
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  placeholder="Nome completo"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
+                  placeholder="Nome completo do colaborador"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">E-mail</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">E-mail Corporativo</label>
                 <input
                   type="email"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   required
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
                   placeholder="email@empresa.com"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Empresa / Loja</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Empresa / Loja</label>
                 <select
                   value={form.companyId}
                   onChange={(e) => setForm({ ...form, companyId: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
                 >
                   <option value="">Sem empresa</option>
                   {companies.map((c) => (
@@ -285,11 +285,11 @@ export function Employees({ employees, onRefresh }: Props) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Nível</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Nível / Perfil</label>
                   <select
                     value={form.role}
                     onChange={(e) => setForm({ ...form, role: e.target.value as EmployeeRole })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white"
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
                   >
                     {roleOrder.map((r) => (
                       <option key={r} value={r}>{roleLabels[r]}</option>
@@ -297,40 +297,40 @@ export function Employees({ employees, onRefresh }: Props) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Departamento</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Departamento</label>
                   <input
                     type="text"
                     value={form.department}
                     onChange={(e) => setForm({ ...form, department: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
                     placeholder="Ex: Vendas"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Cargo</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Cargo Específico</label>
                 <input
                   type="text"
                   value={form.position}
                   onChange={(e) => setForm({ ...form, position: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  placeholder="Ex: Gerente Loja 1"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
+                  placeholder="Ex: Gerente da Loja 1"
                 />
               </div>
-              <div className="flex gap-3 pt-2">
+              <div className="flex gap-3 justify-end pt-2">
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-medium hover:bg-slate-50 transition-colors"
+                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 text-sm font-medium hover:bg-[#121f3f] transition-all"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
+                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
                 >
-                  {submitting ? 'Adicionando...' : 'Adicionar'}
+                  {submitting ? 'Adicionando...' : 'Adicionar Colaborador'}
                 </button>
               </div>
             </form>
@@ -340,3 +340,4 @@ export function Employees({ employees, onRefresh }: Props) {
     </div>
   );
 }
+

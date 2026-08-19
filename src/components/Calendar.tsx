@@ -222,83 +222,94 @@ export function Calendar({ currentEmployee, employees }: Props) {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Agenda</h1>
-          <p className="text-slate-500 mt-1">Marque reuniões com pessoas específicas — só elas vejam o evento.</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight">Agenda Corporativa</h1>
+          <p className="text-slate-400 text-sm mt-1">Marque reuniões com participantes específicos e sincronize com o Google Agenda.</p>
         </div>
         <button
           onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors shadow-md shadow-blue-600/20"
+          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-blue-600/30 transition-all"
         >
-          <Plus className="w-5 h-5" />
+          <Plus className="w-4 h-4" />
           Novo Evento
         </button>
       </div>
 
-      {/* Google Calendar connection */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-red-500 flex items-center justify-center">
-            <CalendarCheck className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h3 className="font-semibold text-slate-700 text-sm">Google Agenda</h3>
-            {googleConnected ? (
-              <p className="text-xs text-green-600 flex items-center gap-1">
-                <Check className="w-3.5 h-3.5" />
-                Conectado{googleEmail ? ` · ${googleEmail}` : ''}
-              </p>
-            ) : (
-              <p className="text-xs text-slate-400">Não conectado — sincronize eventos com alerta de 30min</p>
-            )}
-          </div>
+      {/* Search and Google Calendar connection */}
+      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 space-y-4 shadow-xl">
+        <div className="relative">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Pesquisar reuniões por título, local ou detalhes..."
+            className="w-full pl-4 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+          />
         </div>
-        <div className="flex items-center gap-2">
-          {googleConnected ? (
-            <>
+
+        <div className="flex items-center justify-between flex-wrap gap-3 pt-2 border-t border-[#172545]">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center border border-blue-400/30">
+              <GoogleIcon className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-xs">Google Agenda Sync</h3>
+              {googleConnected ? (
+                <p className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                  <Check className="w-3 h-3" />
+                  Conectado{googleEmail ? ` · ${googleEmail}` : ''}
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-400">Não conectado — sincronize eventos automaticamente</p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {googleConnected ? (
+              <>
+                <button
+                  onClick={checkGoogleStatus}
+                  className="text-xs px-3 py-1.5 rounded-xl border border-[#1e2d54] text-slate-300 hover:bg-[#121f3f] transition-colors"
+                >
+                  Verificar Status
+                </button>
+                <button
+                  onClick={handleDisconnectGoogle}
+                  className="text-xs px-3 py-1.5 rounded-xl border border-red-900/50 text-red-400 hover:bg-red-950/40 transition-colors"
+                >
+                  Desconectar
+                </button>
+              </>
+            ) : (
               <button
-                onClick={checkGoogleStatus}
-                className="text-sm px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 transition-colors"
+                onClick={handleConnectGoogle}
+                className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium hover:from-blue-500 hover:to-indigo-500 transition-all shadow-md"
               >
-                Verificar
+                <GoogleIcon className="w-3.5 h-3.5" />
+                Conectar Google Agenda
               </button>
-              <button
-                onClick={handleDisconnectGoogle}
-                className="text-sm px-3 py-1.5 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 transition-colors"
-              >
-                Desconectar
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={handleConnectGoogle}
-              className="flex items-center gap-2 text-sm px-3 py-1.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors"
-            >
-              <CalendarCheck className="w-4 h-4" />
-              Conectar Google
-            </button>
-          )}
+          </div>
         </div>
       </div>
 
       {syncMessage && (
-        <div className="flex items-center gap-2 text-sm text-blue-600 bg-blue-50 rounded-xl px-4 py-2.5 border border-blue-200">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div className="flex items-center gap-2 text-xs font-medium text-blue-300 bg-blue-950/40 rounded-xl px-4 py-3 border border-blue-800/50">
+          <AlertCircle className="w-4 h-4 shrink-0 text-blue-400" />
           {syncMessage}
         </div>
       )}
 
       {loading ? (
-        <div className="text-center py-20 text-slate-400">Carregando...</div>
+        <div className="text-center py-20 text-slate-500">Carregando eventos da agenda...</div>
       ) : events.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-          <CalendarDays className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <p className="text-slate-500">Nenhum evento na sua agenda.</p>
+        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
+          <CalendarDays className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
+          <p className="text-slate-400 text-sm">Nenhum evento na sua agenda.</p>
         </div>
       ) : (
         <div className="space-y-8">
           {Object.entries(grouped).map(([month, evs]) => (
             <div key={month}>
-              <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wide mb-3">{month}</h2>
+              <h2 className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3">{month}</h2>
               <div className="space-y-3">
                 {evs.map((e) => {
                   const d = new Date(e.start_time);
@@ -307,40 +318,40 @@ export function Calendar({ currentEmployee, employees }: Props) {
                   return (
                     <div
                       key={e.id}
-                      className={`bg-white rounded-2xl border border-slate-200 p-4 hover:shadow-md transition-shadow group ${
-                        isPast ? 'opacity-60' : ''
+                      className={`bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl hover:border-blue-500/30 transition-all group ${
+                        isPast ? 'opacity-50' : ''
                       }`}
                     >
                       <div className="flex items-start gap-4">
-                        <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex flex-col items-center justify-center shrink-0 text-white">
-                          <span className="text-xs font-medium opacity-80">{d.toLocaleDateString('pt-BR', { month: 'short' })}</span>
-                          <span className="text-xl font-bold leading-none">{d.getDate()}</span>
+                        <div className="w-14 h-14 rounded-xl bg-gradient-to-b from-blue-600 to-indigo-700 flex flex-col items-center justify-center shrink-0 text-white shadow-lg border border-blue-400/30">
+                          <span className="text-[10px] font-bold uppercase opacity-90">{d.toLocaleDateString('pt-BR', { month: 'short' })}</span>
+                          <span className="text-xl font-extrabold leading-none">{d.getDate()}</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-slate-800">{e.title}</h3>
-                          {e.description && <p className="text-sm text-slate-500 mt-1">{e.description}</p>}
-                          <div className="flex items-center gap-4 mt-2 text-xs text-slate-400 flex-wrap">
-                            <span className="flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5" />
+                          <h3 className="font-bold text-white text-base">{e.title}</h3>
+                          {e.description && <p className="text-xs text-slate-400 mt-1">{e.description}</p>}
+                          <div className="flex items-center gap-4 mt-2.5 text-xs text-slate-400 flex-wrap">
+                            <span className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-blue-400" />
                               {d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                               {e.end_time && ` — ${new Date(e.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
                             </span>
                             {e.location && (
-                              <span className="flex items-center gap-1">
-                                <MapPin className="w-3.5 h-3.5" />
+                              <span className="flex items-center gap-1.5">
+                                <MapPin className="w-3.5 h-3.5 text-cyan-400" />
                                 {e.location}
                               </span>
                             )}
                           </div>
                           {attendees.length > 0 && (
-                            <div className="flex items-center gap-2 mt-2">
+                            <div className="flex items-center gap-2 mt-3 pt-2 border-t border-[#172545]">
                               <Users className="w-3.5 h-3.5 text-slate-400" />
                               <div className="flex -space-x-2">
                                 {attendees.map((a) => (
                                   a.employee && (
                                     <div
                                       key={a.id}
-                                      className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white text-xs font-semibold border-2 border-white"
+                                      className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold border-2 border-[#0b1428]"
                                       title={a.employee.name}
                                     >
                                       {a.employee.name.charAt(0).toUpperCase()}
@@ -348,7 +359,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
                                   )
                                 ))}
                               </div>
-                              <span className="text-xs text-slate-400">
+                              <span className="text-xs text-slate-400 font-medium">
                                 {attendees.length} convidado(s)
                               </span>
                             </div>
@@ -356,7 +367,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
                         </div>
                         <button
                           onClick={() => handleDelete(e.id)}
-                          className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
+                          className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -371,131 +382,138 @@ export function Calendar({ currentEmployee, employees }: Props) {
       )}
 
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => !submitting && setShowForm(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4" onClick={() => !submitting && setShowForm(false)}>
+          <div className="bg-[#0b1428] border border-[#172545] rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold text-slate-800">Novo Evento</h2>
-              <button onClick={() => !submitting && setShowForm(false)} className="p-2 rounded-lg hover:bg-slate-100" disabled={submitting}>
-                <X className="w-5 h-5 text-slate-500" />
+              <h2 className="text-xl font-bold text-white">Novo Evento na Agenda</h2>
+              <button onClick={() => !submitting && setShowForm(false)} className="p-2 rounded-lg hover:bg-[#142347] text-slate-400" disabled={submitting}>
+                <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Título</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Título do Evento</label>
                 <input
                   type="text"
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   required
                   autoFocus
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  placeholder="Nome do evento"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
+                  placeholder="Ex: Reunião de Alinhamento"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Descrição</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Descrição</label>
                 <textarea
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   rows={2}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none"
-                  placeholder="Detalhes do evento..."
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all resize-none"
+                  placeholder="Pauta ou detalhes da reunião..."
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Local</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Local ou Link</label>
                 <input
                   type="text"
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  placeholder="Onde será realizado"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
+                  placeholder="Ex: Sala de Reunião 1 ou Link do Meet"
                 />
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Data</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data</label>
                   <input
                     type="date"
                     value={form.date}
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
                     required
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Hora</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Hora</label>
                   <input
                     type="time"
                     value={form.time}
                     onChange={(e) => setForm({ ...form, time: e.target.value })}
                     required
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Duração (min)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Duração (min)</label>
                   <input
                     type="number"
                     value={form.duration}
                     onChange={(e) => setForm({ ...form, duration: e.target.value })}
                     placeholder="60"
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
                   />
                 </div>
               </div>
+
               {/* Attendees selector */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                   Convidados ({form.selectedAttendees.length} selecionado{form.selectedAttendees.length !== 1 ? 's' : ''})
                 </label>
-                <p className="text-xs text-slate-400 mb-2">Você será incluído automaticamente. Só os convidados verão este evento.</p>
-                <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                <p className="text-xs text-slate-400 mb-2">Apenas você e os convidados visualizarão este evento.</p>
+                <div className="max-h-40 overflow-y-auto border border-[#172545] bg-[#070d1e] rounded-xl divide-y divide-[#172545]">
                   {employees
                     .filter((e) => e.id !== currentEmployee?.id)
                     .map((emp) => (
                       <label
                         key={emp.id}
                         className={`flex items-center gap-3 p-2.5 cursor-pointer transition-colors ${
-                          form.selectedAttendees.includes(emp.id) ? 'bg-blue-50' : 'hover:bg-slate-50'
+                          form.selectedAttendees.includes(emp.id) ? 'bg-blue-950/50' : 'hover:bg-[#121f3f]'
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={form.selectedAttendees.includes(emp.id)}
                           onChange={() => toggleAttendee(emp.id)}
-                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          className="w-4 h-4 rounded border-[#1e2d54] text-blue-600 focus:ring-blue-500 bg-[#070d1e]"
                         />
-                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-400 to-slate-600 flex items-center justify-center text-white text-xs font-semibold">
+                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold">
                           {emp.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-700 truncate">{emp.name}</p>
-                          <p className="text-xs text-slate-400 truncate">{emp.email}</p>
+                          <p className="text-xs font-semibold text-slate-200 truncate">{emp.name}</p>
+                          <p className="text-[11px] text-slate-400 truncate">{emp.email}</p>
                         </div>
                       </label>
                     ))}
                 </div>
               </div>
               {googleConnected && (
+<<<<<<< HEAD
                 <div className="flex items-center gap-2 text-xs text-blue-600 bg-blue-50 rounded-lg px-3 py-2 border border-blue-200">
                   <CalendarCheck className="w-4 h-4" />
                   Este evento será sincronizado com seu Google Agenda (alerta 30min antes).
+=======
+                <div className="flex items-center gap-2 text-xs text-blue-400 bg-blue-950/40 rounded-xl p-3 border border-blue-800/50 font-medium">
+                  <GoogleIcon className="w-4 h-4 shrink-0 text-white" />
+                  Sincronização com o Google Agenda ativa (alerta 30min antes).
+>>>>>>> fe0e555 ( ui/ux)
                 </div>
               )}
-              <div className="flex gap-3 pt-2">
+              <div className="flex gap-3 justify-end pt-2">
                 <button
                   type="button"
                   onClick={() => !submitting && setShowForm(false)}
                   disabled={submitting}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 font-medium text-sm hover:bg-[#121f3f] transition-all disabled:opacity-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
+                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
                 >
                   {submitting ? 'Salvando...' : 'Salvar Evento'}
                 </button>
@@ -507,3 +525,4 @@ export function Calendar({ currentEmployee, employees }: Props) {
     </div>
   );
 }
+

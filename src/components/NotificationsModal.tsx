@@ -34,16 +34,16 @@ export function NotificationsModal({
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-end p-4 sm:p-6 bg-black/30 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col mt-12 sm:mt-14">
+    <div className="fixed inset-0 z-50 flex items-start justify-end p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in">
+      <div className="bg-[#0b1428] w-full max-w-sm rounded-2xl shadow-2xl border border-[#172545] overflow-hidden flex flex-col mt-12 sm:mt-14">
         {/* Header */}
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div className="p-4 border-b border-[#172545] flex items-center justify-between bg-[#070d1e]">
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-blue-100 text-blue-600 rounded-xl">
+            <div className="p-2 bg-blue-500/20 text-blue-400 rounded-xl border border-blue-500/30">
               <Bell className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-semibold text-slate-800 text-sm">Notificações</h3>
+              <h3 className="font-bold text-white text-sm">Notificações</h3>
               <p className="text-xs text-slate-400">
                 {unreadCount > 0 ? `${unreadCount} não lida(s)` : 'Todas as notificações lidas'}
               </p>
@@ -55,7 +55,7 @@ export function NotificationsModal({
               <button
                 type="button"
                 onClick={onMarkAllAsRead}
-                className="p-1.5 text-xs text-blue-600 hover:bg-blue-50 rounded-lg font-medium flex items-center gap-1 transition-colors"
+                className="p-1.5 text-xs text-blue-400 hover:bg-blue-950/40 rounded-lg font-medium flex items-center gap-1 transition-colors"
                 title="Marcar todas como lidas"
               >
                 <Check className="w-3.5 h-3.5" />
@@ -65,7 +65,7 @@ export function NotificationsModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-lg transition-colors"
+              className="p-1.5 text-slate-400 hover:text-white hover:bg-[#142347] rounded-lg transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -73,18 +73,18 @@ export function NotificationsModal({
         </div>
 
         {/* Content */}
-        <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100">
+        <div className="max-h-[380px] overflow-y-auto divide-y divide-[#172545]">
           {notifications.length === 0 ? (
-            <div className="p-8 text-center text-slate-400 text-sm">
-              <Bell className="w-8 h-8 mx-auto mb-2 opacity-40" />
-              Nenhuma notificação por enquanto.
+            <div className="p-8 text-center text-slate-500 text-sm">
+              <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
+              Nenhuma notificação no momento.
             </div>
           ) : (
             notifications.map((item) => {
               const iconMap = {
-                announcement: <Megaphone className="w-4 h-4 text-amber-600" />,
-                chat: <MessageSquare className="w-4 h-4 text-blue-600" />,
-                event: <Calendar className="w-4 h-4 text-emerald-600" />,
+                announcement: <Megaphone className="w-4 h-4 text-amber-400" />,
+                chat: <MessageSquare className="w-4 h-4 text-blue-400" />,
+                event: <Calendar className="w-4 h-4 text-cyan-400" />,
               };
 
               return (
@@ -96,22 +96,22 @@ export function NotificationsModal({
                     onClose();
                   }}
                   className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors ${
-                    !item.read ? 'bg-blue-50/50 hover:bg-blue-50' : 'hover:bg-slate-50'
+                    !item.read ? 'bg-blue-950/30 hover:bg-blue-900/40' : 'hover:bg-[#121f3f]'
                   }`}
                 >
-                  <div className="p-2 rounded-xl bg-white shadow-xs border border-slate-200/60 shrink-0">
+                  <div className="p-2 rounded-xl bg-[#070d1e] border border-[#172545] shrink-0">
                     {iconMap[item.type]}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className={`text-xs font-semibold truncate ${!item.read ? 'text-slate-900' : 'text-slate-700'}`}>
+                      <p className={`text-xs font-semibold truncate ${!item.read ? 'text-white' : 'text-slate-300'}`}>
                         {item.title}
                       </p>
-                      <span className="text-[10px] text-slate-400 shrink-0 ml-1">{item.timestamp}</span>
+                      <span className="text-[10px] text-slate-500 shrink-0 ml-1">{item.timestamp}</span>
                     </div>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">{item.subtitle}</p>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">{item.subtitle}</p>
                   </div>
-                  {!item.read && <div className="w-2 h-2 rounded-full bg-blue-600 shrink-0 mt-1.5" />}
+                  {!item.read && <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5" />}
                 </div>
               );
             })
@@ -121,3 +121,4 @@ export function NotificationsModal({
     </div>
   );
 }
+

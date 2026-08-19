@@ -124,23 +124,23 @@ export function Forms({ currentEmployee }: Props) {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Formulários & Documentos</h1>
-          <p className="text-slate-500 mt-1">Suba documentos e assine por cima com sua assinatura digital.</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight">Formulários & Documentos</h1>
+          <p className="text-slate-400 text-sm mt-1">Gerencie documentos oficiais e aplique sua assinatura digital diretamente no Órbita.</p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowHistory(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-colors"
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#0b1428] border border-[#172545] text-slate-200 rounded-xl font-medium text-sm hover:bg-[#121f3f] transition-all shadow-md"
           >
-            <History className="w-4 h-4 text-blue-600" />
+            <History className="w-4 h-4 text-blue-400" />
             Histórico de Assinaturas
           </button>
           {canUpload && (
             <button
               onClick={() => setShowForm(true)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors shadow-md shadow-blue-600/20"
+              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-blue-600/30 transition-all"
             >
-              <Plus className="w-5 h-5" />
+              <Plus className="w-4 h-4" />
               Subir Formulário
             </button>
           )}
@@ -148,45 +148,45 @@ export function Forms({ currentEmployee }: Props) {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-4">
+      <div className="bg-[#0b1428] p-4 rounded-2xl border border-[#172545] flex items-center justify-between gap-4 shadow-xl">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Pesquisar documentos por nome ou descrição..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-500"
+            className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
           />
         </div>
       </div>
 
       {loading ? (
-        <div className="text-center py-20 text-slate-400">Carregando...</div>
+        <div className="text-center py-20 text-slate-500">Carregando documentos...</div>
       ) : filteredItems.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-          <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <p className="text-slate-500">Nenhum formulário encontrado.</p>
+        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
+          <FileText className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
+          <p className="text-slate-400 text-sm">Nenhum formulário encontrado.</p>
         </div>
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredItems.map((f) => (
-            <div key={f.id} className="bg-white rounded-2xl border border-slate-200 p-5 hover:shadow-md transition-shadow group">
+            <div key={f.id} className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 hover:border-blue-500/30 transition-all shadow-xl group">
               <div className="flex items-start gap-3">
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                  isImageFile(f.file_name) ? 'bg-emerald-50' : 'bg-blue-50'
+                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${
+                  isImageFile(f.file_name) ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-400' : 'bg-blue-950/40 border-blue-500/30 text-blue-400'
                 }`}>
                   {isImageFile(f.file_name) ? (
-                    <ImageIcon className="w-5 h-5 text-emerald-600" />
+                    <ImageIcon className="w-5 h-5" />
                   ) : (
-                    <File className="w-5 h-5 text-blue-600" />
+                    <File className="w-5 h-5" />
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-slate-800 text-sm truncate">{f.title}</h3>
+                  <h3 className="font-bold text-white text-sm truncate">{f.title}</h3>
                   {f.description && <p className="text-xs text-slate-400 mt-1 line-clamp-2">{f.description}</p>}
                   <div className="flex items-center gap-2 mt-2">
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">
+                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#070d1e] border border-[#1e2d54] text-slate-400 font-semibold">
                       Visibilidade: {f.visibility === 'diretoria' ? '🔒 Diretoria' : '🌐 Todos'}
                     </span>
                   </div>
@@ -194,20 +194,20 @@ export function Forms({ currentEmployee }: Props) {
               </div>
 
               {f.signed_at && (
-                <div className="mt-3 p-2 bg-emerald-50/70 border border-emerald-200/60 rounded-xl text-xs text-emerald-700 flex items-center gap-1.5">
-                  <Check className="w-4 h-4 shrink-0 text-emerald-600" />
+                <div className="mt-3 p-2.5 bg-emerald-950/40 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
+                  <Check className="w-4 h-4 shrink-0 text-emerald-400" />
                   <span>Assinado por <strong>{f.signer?.name || 'Funcionário'}</strong> em {new Date(f.signed_at).toLocaleDateString('pt-BR')}</span>
                 </div>
               )}
 
-              <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-between mt-4 pt-3 border-t border-[#172545]">
                 <div className="flex items-center gap-3">
                   <a
                     href={f.signed_file_url || f.file_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     download
-                    className="flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 font-medium"
+                    className="flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 font-semibold"
                   >
                     <Download className="w-4 h-4" />
                     {f.signed_file_url ? 'Baixar Assinado' : 'Baixar'}
@@ -215,7 +215,7 @@ export function Forms({ currentEmployee }: Props) {
                   {(isImageFile(f.file_name) || isPdfFile(f.file_name)) && !f.signed_file_url && (
                     <button
                       onClick={() => setSigningDoc(f)}
-                      className="flex items-center gap-1.5 text-sm text-emerald-600 hover:text-emerald-700 font-medium"
+                      className="flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 font-semibold"
                     >
                       <PenLine className="w-4 h-4" />
                       Assinar
@@ -225,7 +225,7 @@ export function Forms({ currentEmployee }: Props) {
                 {canDelete && (
                   <button
                     onClick={() => handleDelete(f)}
-                    className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
+                    className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -238,63 +238,63 @@ export function Forms({ currentEmployee }: Props) {
 
       {/* Upload Form Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => !submitting && setShowForm(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4" onClick={() => !submitting && setShowForm(false)}>
+          <div className="bg-[#0b1428] border border-[#172545] rounded-2xl w-full max-w-lg p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold text-slate-800">Subir Formulário</h2>
-              <button onClick={() => !submitting && setShowForm(false)} className="p-2 rounded-lg hover:bg-slate-100" disabled={submitting}>
-                <X className="w-5 h-5 text-slate-500" />
+              <h2 className="text-xl font-bold text-white">Subir Formulário / Documento</h2>
+              <button onClick={() => !submitting && setShowForm(false)} className="p-2 rounded-lg hover:bg-[#142347] text-slate-400" disabled={submitting}>
+                <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Título</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Título do Documento</label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required
                   autoFocus
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                  placeholder="Nome do formulário"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
+                  placeholder="Nome do formulário ou documento"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Descrição</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Descrição</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none"
-                  placeholder="Descrição do formulário..."
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all resize-none"
+                  placeholder="Instruções ou resumo do documento..."
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Visibilidade</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Visibilidade</label>
                 <select
                   value={visibility}
                   onChange={(e) => setVisibility(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
                 >
                   <option value="todos">🌐 Todos os funcionários</option>
                   <option value="diretoria">🔒 Apenas Diretoria / Gerência</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Arquivo</label>
-                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-all">
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Arquivo</label>
+                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-[#1e2d54] bg-[#070d1e] rounded-xl cursor-pointer hover:border-blue-500 hover:bg-[#121f3f] transition-all">
                   <div className="flex flex-col items-center gap-2">
                     {file ? (
                       <>
-                        <File className="w-8 h-8 text-blue-500" />
-                        <span className="text-sm text-slate-600 font-medium">{file.name}</span>
-                        <span className="text-xs text-slate-400">{formatFileSize(file.size)}</span>
+                        <File className="w-8 h-8 text-blue-400" />
+                        <span className="text-xs text-slate-200 font-semibold">{file.name}</span>
+                        <span className="text-[11px] text-slate-400">{formatFileSize(file.size)}</span>
                       </>
                     ) : (
                       <>
                         <Upload className="w-8 h-8 text-slate-400" />
-                        <span className="text-sm text-slate-500">Clique para selecionar um arquivo</span>
-                        <span className="text-xs text-slate-400">PDF, JPG, PNG, DOCX, etc.</span>
+                        <span className="text-xs text-slate-300 font-medium">Clique para selecionar um arquivo</span>
+                        <span className="text-[11px] text-slate-500">PDF, JPG, PNG, DOCX, etc.</span>
                       </>
                     )}
                   </div>
