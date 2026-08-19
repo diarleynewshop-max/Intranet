@@ -109,29 +109,31 @@ function App() {
         setEmployees(empData as Employee[]);
       }
 
-      // Check current auth session
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData.session?.user) {
-        setIsAuthenticated(true);
-        await syncUserEmployee(sessionData.session.user);
+      // Check stored user session from localStorage
+      const savedUser = localStorage.getItem('orbita_user_session');
+      if (savedUser) {
+        try {
+          const parsed = JSON.parse(savedUser);
+          if (parsed && parsed.email) {
+            const { data: latestEmp } = await supabase
+              .from('employees')
+              .select('*')
+              .eq('email', parsed.email)
+              .maybeSingle();
+
+            const active = (latestEmp as Employee) || parsed;
+            setCurrentEmployee(active);
+            setEditName(active.name);
+            setEditDept(active.department);
+            setEditPosition(active.position || '');
+            setIsAuthenticated(true);
+          }
+        } catch (e) {
+          console.error('Erro ao recuperar sessão salva:', e);
+        }
       }
       setLoading(false);
     })();
-
-    // Listen to Auth State Changes
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session?.user) {
-        setIsAuthenticated(true);
-        await syncUserEmployee(session.user);
-      } else {
-        setIsAuthenticated(false);
-        setCurrentEmployee(null);
-      }
-    });
-
-    return () => {
-      authListener.subscription.unsubscribe();
-    };
   }, []);
 
   const refreshEmployees = async () => {
@@ -145,10 +147,11 @@ function App() {
     setEditDept(emp.department);
     setEditPosition(emp.position || '');
     setIsAuthenticated(true);
+    localStorage.setItem('orbita_user_session', JSON.stringify(emp));
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    localStorage.removeItem('orbita_user_session');
     setCurrentEmployee(null);
     setIsAuthenticated(false);
   };

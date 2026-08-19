@@ -1,7 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase, type Employee, type EmployeeRole } from '@/lib/supabase';
 import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, UserCheck } from 'lucide-react';
 import { OrbitaLogo } from './OrbitaLogo';
+
+declare global {
+  interface Window {
+    google?: any;
+  }
+}
+
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || import.meta.env.GOOGLE_CLIENT_ID;
 
 interface LoginProps {
   onLoginSuccess: (employee: Employee) => void;
@@ -19,99 +27,183 @@ export function Login({ onLoginSuccess, employees }: LoginProps) {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!googleClientId) return;
+
+    const handleGoogleCredential = async (response: any) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const base64Url = response.credential.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(
+          atob(base64)
+            .split('')
+            .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+            .join('')
+        );
+        const payload = JSON.parse(jsonPayload);
+
+        if (!payload.email) throw new Error('E-mail não retornado pelo Google.');
+
+        const cleanEmail = payload.email.trim().toLowerCase();
+
+        // Check if employee exists in PostgreSQL employees table
+        const { data: existingEmp, error: searchErr } = await supabase
+          .from('employees')
+          .select('*')
+          .eq('email', cleanEmail)
+          .maybeSingle();
+
+        if (searchErr) throw searchErr;
+
+        let emp: Employee;
+        if (existingEmp) {
+          if (payload.picture && !existingEmp.avatar_url) {
+            await supabase.from('employees').update({ avatar_url: payload.picture }).eq('id', existingEmp.id);
+          }
+          emp = existingEmp as Employee;
+        } else {
+          // Create new employee automatically in Postgres
+          const { data: inserted, error: insertErr } = await supabase
+            .from('employees')
+            .insert({
+              email: cleanEmail,
+              name: payload.name || cleanEmail.split('@')[0],
+              avatar_url: payload.picture || null,
+              role: 'funcionario',
+              department: 'Geral',
+            })
+            .select('*')
+            .single();
+
+          if (insertErr) throw insertErr;
+          emp = inserted as Employee;
+        }
+
+        onLoginSuccess(emp);
+      } catch (err: any) {
+        setError(err.message || 'Erro ao realizar autenticação com o Google.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: handleGoogleCredential,
+        });
+
+        const btnDiv = document.getElementById('googleButtonContainer');
+        if (btnDiv) {
+          window.google.accounts.id.renderButton(btnDiv, {
+            theme: 'outline',
+            size: 'large',
+            width: '100%',
+            text: 'continue_with',
+            shape: 'rectangular',
+          });
+        }
+      }
+    };
+    document.body.appendChild(script);
+
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     setSuccessMsg(null);
 
+    const cleanEmail = email.trim().toLowerCase();
+
     try {
       if (isSignUp) {
-        // Register in Supabase Auth
-        const { data: authData, error: authError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { name, role, department },
-          },
-        });
-
-        if (authError) throw authError;
-
-        // Create or update employee record in database
-        const userId = authData.user?.id;
-        const { data: existingEmp } = await supabase
+        // Direct Postgres SignUp into employees table
+        const { data: existingEmp, error: searchErr } = await supabase
           .from('employees')
           .select('*')
-          .eq('email', email)
+          .eq('email', cleanEmail)
           .maybeSingle();
+
+        if (searchErr) throw searchErr;
 
         let emp: Employee;
         if (existingEmp) {
           const { data: updated, error: updateErr } = await supabase
             .from('employees')
-            .update({ user_id: userId, name, role, department })
+            .update({
+              password,
+              name: name.trim(),
+              role,
+              department: department.trim(),
+            })
             .eq('id', existingEmp.id)
             .select('*')
             .single();
+
           if (updateErr) throw updateErr;
           emp = updated as Employee;
         } else {
           const { data: inserted, error: insertErr } = await supabase
             .from('employees')
-            .insert({ user_id: userId, email, name, role, department })
+            .insert({
+              email: cleanEmail,
+              password,
+              name: name.trim(),
+              role,
+              department: department.trim(),
+            })
             .select('*')
             .single();
+
           if (insertErr) throw insertErr;
           emp = inserted as Employee;
         }
 
-        setSuccessMsg('Conta criada com sucesso! Faça login abaixo.');
+        setSuccessMsg('Conta criada com sucesso no banco de dados! Você já pode entrar.');
         setIsSignUp(false);
       } else {
-        // Login with Supabase Auth
-        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-
-        if (authError) {
-          // If auth fails, fallback search by email in employees table (for demo accounts)
-          const matched = employees.find((e) => e.email.toLowerCase() === email.toLowerCase());
-          if (matched) {
-            onLoginSuccess(matched);
-            return;
-          }
-          throw authError;
-        }
-
-        // Fetch employee by email or user_id
-        const { data: empData } = await supabase
+        // Direct Postgres SignIn query on employees table
+        const { data: empData, error: fetchErr } = await supabase
           .from('employees')
           .select('*')
-          .or(`user_id.eq.${authData.user.id},email.eq.${authData.user.email}`)
+          .eq('email', cleanEmail)
           .maybeSingle();
 
+        if (fetchErr) throw fetchErr;
+
         if (empData) {
+          if (empData.password && empData.password !== password) {
+            throw new Error('Senha incorreta. Verifique suas credenciais.');
+          }
           onLoginSuccess(empData as Employee);
-        } else {
-          // Fallback create employee record if missing
-          const { data: newEmp } = await supabase
-            .from('employees')
-            .insert({
-              user_id: authData.user.id,
-              email: authData.user.email!,
-              name: authData.user.user_metadata?.name || email.split('@')[0],
-              role: 'funcionario',
-              department: 'Geral',
-            })
-            .select('*')
-            .single();
-          if (newEmp) onLoginSuccess(newEmp as Employee);
+          return;
         }
+
+        // Fallback match in demo list
+        const matched = employees.find((e) => e.email.toLowerCase() === cleanEmail);
+        if (matched) {
+          onLoginSuccess(matched);
+          return;
+        }
+
+        throw new Error('Usuário não encontrado. Verifique seu e-mail ou crie uma conta.');
       }
     } catch (err: any) {
-      setError(err.message || 'Erro ao realizar autenticação.');
+      setError(err.message || 'Erro ao realizar autenticação no banco de dados.');
     } finally {
       setLoading(false);
     }
@@ -171,6 +263,19 @@ export function Login({ onLoginSuccess, employees }: LoginProps) {
             Cadastrar Conta
           </button>
         </div>
+
+        {/* Google Identity Sign-In Button Container */}
+        {googleClientId && (
+          <div className="mb-5">
+            <div id="googleButtonContainer" className="w-full flex justify-center min-h-[44px]"></div>
+            <div className="relative flex items-center justify-center my-4">
+              <div className="border-t border-[#172545] w-full"></div>
+              <span className="bg-[#0b1428] px-3 text-[11px] text-slate-400 font-semibold uppercase tracking-wider absolute">
+                ou via credenciais
+              </span>
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
