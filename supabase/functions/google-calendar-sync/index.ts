@@ -21,6 +21,17 @@ Deno.serve(async (req: Request) => {
     const url = new URL(req.url);
     const action = url.searchParams.get("action") || "sync";
 
+    // Check if Google OAuth secrets are configured
+    if (!googleClientId || !googleClientSecret) {
+      return new Response(JSON.stringify({
+        error: "GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET não configurados no Supabase. Configure as variáveis GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas Secrets do Supabase.",
+        needsConfig: true,
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // OAuth callback - exchange code for tokens
     if (action === "callback") {
       const code = url.searchParams.get("code");
@@ -171,14 +182,6 @@ Deno.serve(async (req: Request) => {
     // Get auth URL
     if (action === "auth-url") {
       const employeeId = url.searchParams.get("employeeId");
-
-      if (!googleClientId) {
-        return new Response(
-          JSON.stringify({ error: "GOOGLE_CLIENT_ID não configurado no Supabase. Configure as variáveis GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET nas Secrets do Supabase." }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
       const redirectUri = `${supabaseUrl}/functions/v1/google-calendar-sync?action=callback`;
 
       const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?` + new URLSearchParams({
