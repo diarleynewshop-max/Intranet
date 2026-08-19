@@ -260,7 +260,7 @@ export function Chat({ currentEmployee, employees }: Props) {
                             className={`px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${
                               isMe
                                 ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-br-xs shadow-md shadow-blue-600/20 font-medium'
-                                ? 'bg-[#070d1e] border border-[#1e2d54] text-slate-100 rounded-bl-xs shadow-sm'
+                                : 'bg-[#070d1e] border border-[#1e2d54] text-slate-100 rounded-bl-xs shadow-sm'
                             }`}
                           >
                             {m.content}

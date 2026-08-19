@@ -287,6 +287,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
                 <GoogleIcon className="w-3.5 h-3.5" />
                 Conectar Google Agenda
               </button>
+            )}
           </div>
         </div>
       </div>
@@ -490,15 +491,9 @@ export function Calendar({ currentEmployee, employees }: Props) {
                 </div>
               </div>
               {googleConnected && (
-<<<<<<< HEAD
-                <div className="flex items-center gap-2 text-xs text-blue-600 bg-blue-50 rounded-lg px-3 py-2 border border-blue-200">
-                  <CalendarCheck className="w-4 h-4" />
-                  Este evento será sincronizado com seu Google Agenda (alerta 30min antes).
-=======
                 <div className="flex items-center gap-2 text-xs text-blue-400 bg-blue-950/40 rounded-xl p-3 border border-blue-800/50 font-medium">
                   <GoogleIcon className="w-4 h-4 shrink-0 text-white" />
                   Sincronização com o Google Agenda ativa (alerta 30min antes).
->>>>>>> fe0e555 ( ui/ux)
                 </div>
               )}
               <div className="flex gap-3 justify-end pt-2">
