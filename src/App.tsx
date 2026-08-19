@@ -53,6 +53,55 @@ function App() {
     },
   ]);
 
+  const syncUserEmployee = async (user: any) => {
+    if (!user || !user.email) return;
+
+    // Fetch existing employees
+    const { data: empData } = await supabase.from('employees').select('*').order('name');
+    if (empData) setEmployees(empData as Employee[]);
+
+    // Find by user_id or email
+    const { data: matched } = await supabase
+      .from('employees')
+      .select('*')
+      .or(`user_id.eq.${user.id},email.eq.${user.email}`)
+      .maybeSingle();
+
+    if (matched) {
+      setCurrentEmployee(matched as Employee);
+      setEditName(matched.name);
+      setEditDept(matched.department);
+      setEditPosition(matched.position || '');
+    } else {
+      // Auto create employee for Google login user
+      const userMeta = user.user_metadata || {};
+      const name = userMeta.full_name || userMeta.name || user.email.split('@')[0];
+      const avatarUrl = userMeta.avatar_url || userMeta.picture || null;
+
+      const { data: newEmp } = await supabase
+        .from('employees')
+        .insert({
+          user_id: user.id,
+          email: user.email,
+          name,
+          role: 'funcionario',
+          department: 'Geral',
+          avatar_url: avatarUrl,
+        })
+        .select('*')
+        .single();
+
+      if (newEmp) {
+        setCurrentEmployee(newEmp as Employee);
+        setEditName(newEmp.name);
+        setEditDept(newEmp.department);
+        setEditPosition(newEmp.position || '');
+        const { data: updatedList } = await supabase.from('employees').select('*').order('name');
+        if (updatedList) setEmployees(updatedList as Employee[]);
+      }
+    }
+  };
+
   useEffect(() => {
     (async () => {
       const { data: empData } = await supabase.from('employees').select('*').order('name');
@@ -62,26 +111,21 @@ function App() {
 
       // Check current auth session
       const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData.session) {
+      if (sessionData.session?.user) {
         setIsAuthenticated(true);
-        const email = sessionData.session.user.email;
-        const matched = (empData || []).find((e: Employee) => e.email.toLowerCase() === email?.toLowerCase());
-        if (matched) {
-          setCurrentEmployee(matched as Employee);
-          setEditName(matched.name);
-          setEditDept(matched.department);
-          setEditPosition(matched.position || '');
-        }
+        await syncUserEmployee(sessionData.session.user);
       }
       setLoading(false);
     })();
 
     // Listen to Auth State Changes
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session) {
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
         setIsAuthenticated(true);
+        await syncUserEmployee(session.user);
       } else {
         setIsAuthenticated(false);
+        setCurrentEmployee(null);
       }
     });
 
