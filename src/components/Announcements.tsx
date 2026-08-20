@@ -1,8 +1,56 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Megaphone, Trash2, X, AlertCircle, Search, MessageSquare, Send, ThumbsUp, Heart, Sparkles, PartyPopper, Lightbulb } from 'lucide-react';
-import { supabase, type Announcement, type Employee, type AnnouncementComment, type AnnouncementReaction, priorityLabels, priorityColors } from '@/lib/supabase';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import {
+  Plus,
+  Megaphone,
+  Trash2,
+  X,
+  Search,
+  MessageSquare,
+  Send,
+  ThumbsUp,
+  Heart,
+  Sparkles,
+  PartyPopper,
+  Lightbulb,
+  Flame,
+  Rocket,
+  Handshake,
+  Pin,
+  Image as ImageIcon,
+  Link as LinkIcon,
+  BarChart3,
+  Building2,
+  Calendar,
+  Filter,
+  CheckCircle2,
+  AlertTriangle,
+  Award,
+  Eye,
+  UserCheck,
+  UserX,
+  Shield,
+  Layers,
+} from 'lucide-react';
+import {
+  supabase,
+  type Announcement,
+  type Employee,
+  type AnnouncementComment,
+  type AnnouncementReaction,
+  type AnnouncementCategory,
+  type AnnouncementPriority,
+  type AnnouncementPoll,
+  type Company,
+  priorityLabels,
+  priorityColors,
+  categoryLabels,
+  categoryColors,
+} from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
 import { CampaignBanner } from './CampaignBanner';
+import { BirthdayWidget } from './BirthdayWidget';
+import { RichTextEditor, RichContentRenderer } from './RichTextEditor';
+import { PollWidget } from './PollWidget';
 
 interface Props {
   currentEmployee: Employee | null;
@@ -12,99 +60,298 @@ const EMOJI_OPTIONS = [
   { emoji: '👍', label: 'Curtir', Icon: ThumbsUp },
   { emoji: '❤️', label: 'Amei', Icon: Heart },
   { emoji: '👏', label: 'Parabéns', Icon: Sparkles },
-  { emoji: '🎉', label: 'Festa', Icon: PartyPopper },
+  { emoji: '🎉', label: 'Comemorar', Icon: PartyPopper },
   { emoji: '💡', label: 'Ideia', Icon: Lightbulb },
+  { emoji: '🔥', label: 'Fogo', Icon: Flame },
+  { emoji: '🚀', label: 'Inovação', Icon: Rocket },
+  { emoji: '🤝', label: 'Apoio', Icon: Handshake },
 ];
 
 export function Announcements({ currentEmployee }: Props) {
+  // Navigation Tabs
+  const [activeTab, setActiveTab] = useState<'feed' | 'birthdays' | 'campaigns' | 'polls'>('feed');
+
+  // Main Data
   const [items, setItems] = useState<Announcement[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [commentsMap, setCommentsMap] = useState<Record<string, AnnouncementComment[]>>({});
   const [reactionsMap, setReactionsMap] = useState<Record<string, AnnouncementReaction[]>>({});
+  const [pollsMap, setPollsMap] = useState<Record<string, AnnouncementPoll>>({});
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
 
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [search, setSearch] = useState('');
-  const [selectedPriority, setSelectedPriority] = useState<string>('todos');
+  const [showCampaignForm, setShowCampaignForm] = useState(false);
+  const [selectedImageModal, setSelectedImageModal] = useState<string | null>(null);
 
+  // Filters
+  const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('todos');
+  const [selectedPriority, setSelectedPriority] = useState<string>('todos');
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('todos');
+
+  // New Announcement Form State
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [priority, setPriority] = useState<'alta' | 'media' | 'baixa'>('media');
+  const [category, setCategory] = useState<AnnouncementCategory>('geral');
+  const [priority, setPriority] = useState<AnnouncementPriority>('media');
+  const [targetCompanyId, setTargetCompanyId] = useState<string>('todos');
+  const [targetDepartment, setTargetDepartment] = useState<string>('todos');
+  const [targetRole, setTargetRole] = useState<string>('todos');
+  const [imageUrl, setImageUrl] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState('');
+  const [isPinned, setIsPinned] = useState(false);
+  const [showOnHome, setShowOnHome] = useState(true);
+
+  // Poll sub-form
+  const [includePoll, setIncludePoll] = useState(false);
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState<string[]>(['Opção 1', 'Opção 2']);
+  const [pollMultipleChoice, setPollMultipleChoice] = useState(false);
+
+  // Campaign sub-form
+  const [campaignTitle, setCampaignTitle] = useState('');
+  const [campaignSubtitle, setCampaignSubtitle] = useState('');
+  const [campaignType, setCampaignType] = useState<'outubro_rosa' | 'novembro_azul' | 'natal' | 'geral' | 'treinamento'>('geral');
+  const [campaignBannerUrl, setCampaignBannerUrl] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
 
   const canCreate = hasPermission(currentEmployee?.role, 'create_announcements');
   const canDelete = hasPermission(currentEmployee?.role, 'delete_announcements');
+  const isManagerOrAdmin = currentEmployee?.role === 'admin' || currentEmployee?.role === 'gerente';
 
+  // Load All Data
   const load = useCallback(async () => {
     setLoading(true);
-    const { data: annData } = await supabase
-      .from('announcements')
-      .select('*, author:employees(*)')
-      .order('created_at', { ascending: false });
-    const loadedAnn = (annData || []) as Announcement[];
-    setItems(loadedAnn);
+    try {
+      const [
+        { data: annData },
+        { data: compData },
+        { data: empData },
+      ] = await Promise.all([
+        supabase
+          .from('announcements')
+          .select('*, author:employees(*), company:companies(*)')
+          .order('is_pinned', { ascending: false })
+          .order('created_at', { ascending: false }),
+        supabase.from('companies').select('*').order('name'),
+        supabase.from('employees').select('*, company:companies(*)').order('name'),
+      ]);
 
-    if (loadedAnn.length > 0) {
-      const ids = loadedAnn.map((a) => a.id);
-      
-      // Load comments
-      const { data: comData } = await supabase
-        .from('announcement_comments')
-        .select('*, author:employees(*)')
-        .in('announcement_id', ids)
-        .order('created_at', { ascending: true });
+      const loadedAnn = (annData || []) as Announcement[];
+      setItems(loadedAnn);
+      if (compData) setCompanies(compData as Company[]);
+      if (empData) setEmployees(empData as Employee[]);
 
-      const cMap: Record<string, AnnouncementComment[]> = {};
-      (comData || []).forEach((c: any) => {
-        if (!cMap[c.announcement_id]) cMap[c.announcement_id] = [];
-        cMap[c.announcement_id].push(c);
-      });
-      setCommentsMap(cMap);
+      if (loadedAnn.length > 0) {
+        const ids = loadedAnn.map((a) => a.id);
 
-      // Load reactions
-      const { data: reactData } = await supabase
-        .from('announcement_reactions')
-        .select('*')
-        .in('announcement_id', ids);
+        // 1. Comments
+        const { data: comData } = await supabase
+          .from('announcement_comments')
+          .select('*, author:employees(*)')
+          .in('announcement_id', ids)
+          .order('created_at', { ascending: true });
 
-      const rMap: Record<string, AnnouncementReaction[]> = {};
-      (reactData || []).forEach((r: any) => {
-        if (!rMap[r.announcement_id]) rMap[r.announcement_id] = [];
-        rMap[r.announcement_id].push(r);
-      });
-      setReactionsMap(rMap);
+        const cMap: Record<string, AnnouncementComment[]> = {};
+        (comData || []).forEach((c: any) => {
+          if (!cMap[c.announcement_id]) cMap[c.announcement_id] = [];
+          cMap[c.announcement_id].push(c);
+        });
+        setCommentsMap(cMap);
+
+        // 2. Reactions
+        const { data: reactData } = await supabase
+          .from('announcement_reactions')
+          .select('*')
+          .in('announcement_id', ids);
+
+        const rMap: Record<string, AnnouncementReaction[]> = {};
+        (reactData || []).forEach((r: any) => {
+          if (!rMap[r.announcement_id]) rMap[r.announcement_id] = [];
+          rMap[r.announcement_id].push(r);
+        });
+        setReactionsMap(rMap);
+
+        // 3. Polls
+        const { data: pollsData } = await supabase
+          .from('announcement_polls')
+          .select('*, options:announcement_poll_options(*), votes:announcement_poll_votes(*)')
+          .in('announcement_id', ids);
+
+        const pMap: Record<string, AnnouncementPoll> = {};
+        (pollsData || []).forEach((p: any) => {
+          pMap[p.announcement_id] = p as AnnouncementPoll;
+        });
+        setPollsMap(pMap);
+      }
+    } catch (err) {
+      console.error('Erro ao carregar dados do mural:', err);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
     load();
+
+    // Supabase Realtime Subscriptions
+    const channel = supabase
+      .channel('announcements-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcement_comments' }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcement_reactions' }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcement_poll_votes' }, () => load())
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [load]);
 
+  // Form Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim()) return;
     setSubmitting(true);
-    await supabase.from('announcements').insert({
-      title: title.trim(),
-      content: content.trim(),
-      priority,
-      author_id: currentEmployee?.id || null,
-    });
-    setTitle('');
-    setContent('');
-    setPriority('media');
-    setShowForm(false);
-    setSubmitting(false);
-    load();
+
+    try {
+      // 1. Insert announcement
+      const { data: newAnn, error: annError } = await supabase
+        .from('announcements')
+        .insert({
+          title: title.trim(),
+          content: content.trim(),
+          formatted_content: content.trim(),
+          category,
+          priority,
+          author_id: currentEmployee?.id || null,
+          target_company_id: targetCompanyId === 'todos' ? null : targetCompanyId,
+          target_department: targetDepartment === 'todos' ? null : targetDepartment,
+          target_role: targetRole === 'todos' ? null : targetRole,
+          image_url: imageUrl.trim() || null,
+          link_url: linkUrl.trim() || null,
+          link_label: linkLabel.trim() || null,
+          is_pinned: isPinned,
+          show_on_home: showOnHome,
+        })
+        .select()
+        .single();
+
+      if (annError) throw annError;
+
+      // 2. If poll is included, insert poll and options
+      if (includePoll && newAnn && pollQuestion.trim()) {
+        const validOptions = pollOptions.filter((opt) => opt.trim().length > 0);
+        if (validOptions.length >= 2) {
+          const { data: newPoll, error: pollError } = await supabase
+            .from('announcement_polls')
+            .insert({
+              announcement_id: newAnn.id,
+              question: pollQuestion.trim(),
+              multiple_choice: pollMultipleChoice,
+              is_active: true,
+            })
+            .select()
+            .single();
+
+          if (!pollError && newPoll) {
+            const optionsToInsert = validOptions.map((optText, idx) => ({
+              poll_id: newPoll.id,
+              option_text: optText.trim(),
+              position: idx,
+            }));
+            await supabase.from('announcement_poll_options').insert(optionsToInsert);
+          }
+        }
+      }
+
+      // Reset form
+      setTitle('');
+      setContent('');
+      setCategory('geral');
+      setPriority('media');
+      setTargetCompanyId('todos');
+      setTargetDepartment('todos');
+      setTargetRole('todos');
+      setImageUrl('');
+      setLinkUrl('');
+      setLinkLabel('');
+      setIsPinned(false);
+      setShowOnHome(true);
+      setIncludePoll(false);
+      setPollQuestion('');
+      setPollOptions(['Opção 1', 'Opção 2']);
+      setShowForm(false);
+
+      await load();
+    } catch (err: any) {
+      alert('Erro ao publicar comunicado: ' + err.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
+  // Submit Institutional Campaign
+  const handleSaveCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!campaignTitle.trim()) return;
+    setSubmitting(true);
+
+    try {
+      await supabase.from('campaign_banners').insert({
+        title: campaignTitle.trim(),
+        subtitle: campaignSubtitle.trim() || null,
+        campaign_type: campaignType,
+        banner_url: campaignBannerUrl.trim() || null,
+        active: true,
+        created_by: currentEmployee?.id || null,
+      });
+
+      // Also create an announcement under category 'campanha'
+      await supabase.from('announcements').insert({
+        title: `🌸 Campanha: ${campaignTitle.trim()}`,
+        content: campaignSubtitle.trim() || `Participe da nova campanha institucional ${campaignTitle.trim()}`,
+        formatted_content: campaignSubtitle.trim(),
+        category: 'campanha',
+        priority: 'alta',
+        author_id: currentEmployee?.id || null,
+        image_url: campaignBannerUrl.trim() || null,
+        is_pinned: true,
+        show_on_home: true,
+      });
+
+      setCampaignTitle('');
+      setCampaignSubtitle('');
+      setCampaignBannerUrl('');
+      setShowCampaignForm(false);
+      await load();
+      alert('Campanha Institucional criada e publicada no Mural com sucesso!');
+    } catch (err: any) {
+      alert('Erro ao criar campanha: ' + err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Delete Announcement
   const handleDelete = async (id: string) => {
+    if (!window.confirm('Tem certeza que deseja remover este comunicado?')) return;
     await supabase.from('announcements').delete().eq('id', id);
     load();
   };
 
+  // Toggle Pinned
+  const handleTogglePin = async (id: string, currentPinStatus?: boolean) => {
+    await supabase.from('announcements').update({ is_pinned: !currentPinStatus }).eq('id', id);
+    load();
+  };
+
+  // Toggle Reaction
   const handleToggleReaction = async (announcementId: string, emoji: string) => {
     if (!currentEmployee) return;
     const existing = reactionsMap[announcementId]?.find(
@@ -123,13 +370,14 @@ export function Announcements({ currentEmployee }: Props) {
     load();
   };
 
+  // Add Comment
   const handleAddComment = async (announcementId: string) => {
     const text = commentInputs[announcementId]?.trim();
-    if (!text) return;
+    if (!text || !currentEmployee) return;
 
     await supabase.from('announcement_comments').insert({
       announcement_id: announcementId,
-      author_id: currentEmployee?.id || null,
+      author_id: currentEmployee.id,
       content: text,
     });
 
@@ -137,300 +385,1162 @@ export function Announcements({ currentEmployee }: Props) {
     load();
   };
 
-  const filteredItems = items.filter((a) => {
-    const matchesSearch =
-      a.title.toLowerCase().includes(search.toLowerCase()) ||
-      a.content.toLowerCase().includes(search.toLowerCase());
-    const matchesPriority = selectedPriority === 'todos' || a.priority === selectedPriority;
-    return matchesSearch && matchesPriority;
-  });
+  // Delete Comment
+  const handleDeleteComment = async (commentId: string) => {
+    await supabase.from('announcement_comments').delete().eq('id', commentId);
+    load();
+  };
+
+  // Filter and Target Audience Matching
+  const filteredItems = useMemo(() => {
+    return items.filter((a) => {
+      // 1. Audience filter (unless admin/manager is viewing all)
+      if (currentEmployee && !isManagerOrAdmin) {
+        if (a.target_company_id && a.target_company_id !== currentEmployee.company_id) {
+          return false;
+        }
+        if (a.target_department && a.target_department !== currentEmployee.department) {
+          return false;
+        }
+      }
+
+      // 2. Search filter
+      const matchesSearch =
+        search === '' ||
+        a.title.toLowerCase().includes(search.toLowerCase()) ||
+        a.content.toLowerCase().includes(search.toLowerCase()) ||
+        (a.author?.name && a.author.name.toLowerCase().includes(search.toLowerCase()));
+
+      // 3. Category filter
+      const matchesCategory =
+        selectedCategory === 'todos' || a.category === selectedCategory;
+
+      // 4. Priority filter
+      const matchesPriority =
+        selectedPriority === 'todos' ||
+        (selectedPriority === 'fixados' ? a.is_pinned : a.priority === selectedPriority);
+
+      // 5. Store filter
+      const matchesCompany =
+        selectedCompanyId === 'todos' || a.target_company_id === selectedCompanyId;
+
+      return matchesSearch && matchesCategory && matchesPriority && matchesCompany;
+    });
+  }, [items, search, selectedCategory, selectedPriority, selectedCompanyId, currentEmployee, isManagerOrAdmin]);
+
+  // Distinct departments for filter & select
+  const distinctDepartments = useMemo(() => {
+    const set = new Set<string>();
+    employees.forEach((e) => {
+      if (e.department) set.add(e.department);
+    });
+    return Array.from(set);
+  }, [employees]);
+
+  // Category Icon helper
+  const renderCategoryIcon = (cat?: AnnouncementCategory) => {
+    switch (cat) {
+      case 'demissao':
+        return <UserX className="w-3.5 h-3.5" />;
+      case 'contratacao':
+        return <UserCheck className="w-3.5 h-3.5 text-emerald-400" />;
+      case 'aniversario':
+        return <PartyPopper className="w-3.5 h-3.5 text-pink-400" />;
+      case 'regras':
+        return <Shield className="w-3.5 h-3.5 text-amber-400" />;
+      case 'campanha':
+        return <Sparkles className="w-3.5 h-3.5 text-indigo-400" />;
+      case 'novidades':
+        return <Flame className="w-3.5 h-3.5 text-purple-400" />;
+      default:
+        return <Megaphone className="w-3.5 h-3.5 text-blue-400" />;
+    }
+  };
 
   return (
     <div className="space-y-6">
-      {/* Campaign Banner */}
+      {/* Campaign Banner Header */}
       <CampaignBanner currentEmployee={currentEmployee} />
 
-      {/* Header */}
+      {/* Main Module Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <Megaphone className="w-7 h-7 text-blue-400" />
+            <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/30 text-white">
+              <Megaphone className="w-6 h-6" />
+            </div>
             Comunicados & Mural Corporativo
           </h1>
-          <p className="text-slate-400 text-sm mt-1">Avisos oficiais, notícias e informes corporativos da Órbita.</p>
+          <p className="text-slate-400 text-sm mt-1">
+            Mural oficial da Órbita: notícias, contratações, novas regras, aniversariantes e votações em tempo real.
+          </p>
         </div>
-        {canCreate && (
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium shadow-lg shadow-blue-600/30 transition-all text-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Novo Comunicado
-          </button>
-        )}
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {isManagerOrAdmin && (
+            <button
+              onClick={() => setShowCampaignForm(true)}
+              className="flex items-center gap-2 px-3.5 py-2.5 bg-[#0b1428] hover:bg-[#121f3f] text-pink-400 border border-pink-500/30 rounded-xl font-semibold transition-all text-xs shadow-md shadow-pink-950/20"
+            >
+              <Sparkles className="w-4 h-4 text-pink-400" />
+              Nova Campanha
+            </button>
+          )}
+
+          {canCreate && (
+            <button
+              onClick={() => setShowForm(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-semibold shadow-lg shadow-blue-600/30 transition-all text-xs"
+            >
+              <Plus className="w-4 h-4" />
+              Novo Comunicado
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-[#0b1428] p-4 rounded-2xl border border-[#172545] flex items-center justify-between gap-4 flex-wrap shadow-xl">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar comunicados por título ou conteúdo..."
-            className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-[#172545] pb-2 overflow-x-auto">
+        <button
+          onClick={() => setActiveTab('feed')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'feed'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          <span>Feed de Comunicados ({filteredItems.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('birthdays')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'birthdays'
+              ? 'bg-pink-600 text-white shadow-md shadow-pink-600/30'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <PartyPopper className="w-4 h-4" />
+          <span>Aniversariantes do Mês</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('campaigns')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'campaigns'
+              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>Campanhas Institucionais</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('polls')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'polls'
+              ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>Enquetes & Votações</span>
+        </button>
+      </div>
+
+      {/* Tab: Aniversariantes */}
+      {activeTab === 'birthdays' && (
+        <div className="space-y-6">
+          <BirthdayWidget
+            employees={employees}
+            companies={companies}
+            currentEmployee={currentEmployee}
           />
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-400">Prioridade:</span>
-          <select
-            value={selectedPriority}
-            onChange={(e) => setSelectedPriority(e.target.value)}
-            className="bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500 transition-all"
-          >
-            <option value="todos">Todas as prioridades</option>
-            <option value="alta">Alta</option>
-            <option value="media">Média</option>
-            <option value="baixa">Baixa</option>
-          </select>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="text-center py-20 text-slate-500">Carregando comunicados...</div>
-      ) : filteredItems.length === 0 ? (
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
-          <Megaphone className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
-          <p className="text-slate-400 text-sm">Nenhum comunicado encontrado.</p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {filteredItems.map((a) => {
-            const comments = commentsMap[a.id] || [];
-            const reactions = reactionsMap[a.id] || [];
-            const isCommentsExpanded = expandedComments[a.id];
-
-            // Group reactions count
-            const reactionCounts: Record<string, number> = {};
-            reactions.forEach((r) => {
-              reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
-            });
-
-            return (
-              <div key={a.id} className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl hover:border-blue-500/30 transition-all group">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap mb-2">
-                      <h3 className="font-bold text-white text-lg">{a.title}</h3>
-                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase ${priorityColors[a.priority]}`}>
-                        {priorityLabels[a.priority]}
-                      </span>
-                    </div>
-                    <p className="text-slate-300 whitespace-pre-wrap leading-relaxed text-sm">{a.content}</p>
-                    <div className="flex items-center gap-3 mt-3 text-xs text-slate-400">
-                      {a.author && (
-                        <div className="flex items-center gap-1.5 bg-[#070d1e] px-2.5 py-1 rounded-lg border border-[#172545]">
-                          {a.author.avatar_url ? (
-                            <img
-                              src={a.author.avatar_url}
-                              alt={a.author.name}
-                              className="w-5 h-5 rounded-full object-cover border border-blue-400/50"
-                            />
-                          ) : (
-                            <div className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
-                              {a.author.name.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                          <span className="font-medium text-slate-300">Por {a.author.name}</span>
-                        </div>
-                      )}
-                      <span>{new Date(a.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                    </div>
-                  </div>
-                  {canDelete && (
-                    <button
-                      onClick={() => handleDelete(a.id)}
-                      className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Reactions and Comment Bar */}
-                <div className="mt-4 pt-3 border-t border-[#172545] flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {/* Reaction buttons */}
-                    <div className="flex items-center gap-1 bg-[#070d1e] p-1 rounded-xl border border-[#1e2d54]">
-                      {EMOJI_OPTIONS.map(({ emoji, label }) => {
-                        const count = reactionCounts[emoji] || 0;
-                        const userReacted = reactions.some(
-                          (r) => r.employee_id === currentEmployee?.id && r.emoji === emoji
-                        );
-                        return (
-                          <button
-                            key={emoji}
-                            onClick={() => handleToggleReaction(a.id, emoji)}
-                            title={label}
-                            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs transition-all ${
-                              userReacted
-                                ? 'bg-blue-600/30 text-blue-400 border border-blue-500/40'
-                                : 'hover:bg-[#121f3f] text-slate-400'
-                            }`}
-                          >
-                            <span>{emoji}</span>
-                            {count > 0 && <span className="text-[10px] font-bold">{count}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Toggle comments button */}
-                  <button
-                    onClick={() => setExpandedComments((prev) => ({ ...prev, [a.id]: !prev[a.id] }))}
-                    className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-xl hover:bg-[#121f3f] transition-all"
-                  >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>{comments.length} comentário(s)</span>
-                  </button>
-                </div>
-
-                {/* Comments Section */}
-                {isCommentsExpanded && (
-                  <div className="mt-3 pt-3 border-t border-[#172545] space-y-3 animate-in fade-in duration-200">
-                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                      {comments.length === 0 ? (
-                        <p className="text-xs text-slate-500 py-2 text-center">Nenhum comentário ainda. Seja o primeiro!</p>
-                      ) : (
-                        comments.map((c) => (
-                          <div key={c.id} className="bg-[#070d1e] p-3 rounded-xl border border-[#1e2d54] text-xs">
-                            <div className="flex items-center justify-between mb-1">
-                              <div className="flex items-center gap-1.5">
-                                {c.author?.avatar_url ? (
-                                  <img
-                                    src={c.author.avatar_url}
-                                    alt={c.author.name}
-                                    className="w-4 h-4 rounded-full object-cover border border-blue-400/40"
-                                  />
-                                ) : (
-                                  <div className="w-4 h-4 rounded-full bg-blue-600 text-white font-bold text-[9px] flex items-center justify-center">
-                                    {c.author?.name ? c.author.name.charAt(0).toUpperCase() : '?'}
-                                  </div>
-                                )}
-                                <span className="font-semibold text-slate-200">{c.author?.name || 'Funcionário'}</span>
-                              </div>
-                              <span className="text-[10px] text-slate-500">
-                                {new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                            </div>
-                            <p className="text-slate-300 ml-5">{c.content}</p>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                    
-                    {/* Add comment form */}
-                    <div className="flex items-center gap-2 pt-1">
-                      <input
-                        type="text"
-                        placeholder="Escreva um comentário..."
-                        value={commentInputs[a.id] || ''}
-                        onChange={(e) =>
-                          setCommentInputs((prev) => ({ ...prev, [a.id]: e.target.value }))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleAddComment(a.id);
-                        }}
-                        className="flex-1 bg-[#0b1428] border border-[#1e2d54] text-slate-100 placeholder-slate-500 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-500"
-                      />
-                      <button
-                        onClick={() => handleAddComment(a.id)}
-                        className="p-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl transition-all"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
         </div>
       )}
 
-      {/* Modal */}
+      {/* Tab: Campanhas */}
+      {activeTab === 'campaigns' && (
+        <div className="space-y-6">
+          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-indigo-400" />
+                  Campanhas & Endomarketing Corporativo
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  Iniciativas corporativas de saúde, metas, integração e cultura empresarial Órbita.
+                </p>
+              </div>
+              {isManagerOrAdmin && (
+                <button
+                  onClick={() => setShowCampaignForm(true)}
+                  className="px-4 py-2 bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-pink-600/20 flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  Criar Nova Campanha
+                </button>
+              )}
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4 pt-2">
+              <div className="bg-gradient-to-br from-pink-950/50 to-[#070d1e] p-5 rounded-2xl border border-pink-500/30 space-y-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/40 uppercase">
+                  Saúde & Prevenção
+                </span>
+                <h3 className="text-base font-bold text-white">🌸 Outubro Rosa — Cuidado & Conscientização</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Apoio integral à prevenção do câncer de mama. Todos os colaboradores têm acesso a exames preventivos pelo convênio de saúde da Órbita.
+                </p>
+              </div>
+
+              <div className="bg-gradient-to-br from-blue-950/50 to-[#070d1e] p-5 rounded-2xl border border-blue-500/30 space-y-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 uppercase">
+                  Desenvolvimento & Carreira
+                </span>
+                <h3 className="text-base font-bold text-white">🚀 Programa de Crescimento Interno</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Prioridade para vagas internas e plano de sucessão. Confira os editais no módulo de RH e candidate-se com seu perfil.
+                </p>
+              </div>
+
+              <div className="bg-gradient-to-br from-amber-950/50 to-[#070d1e] p-5 rounded-2xl border border-amber-500/30 space-y-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase">
+                  Governança & Riscos
+                </span>
+                <h3 className="text-base font-bold text-white">🛡️ Gestão de Riscos & Segurança Operacional</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Treinamentos obrigatórios de prevenção de perdas e conformidade nas unidades. Garanta a segurança de toda a equipe.
+                </p>
+              </div>
+
+              <div className="bg-gradient-to-br from-emerald-950/50 to-[#070d1e] p-5 rounded-2xl border border-emerald-500/30 space-y-2">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase">
+                  Benefícios & Qualidade de Vida
+                </span>
+                <h3 className="text-base font-bold text-white">🥗 Vale Refeição & Bem-Estar Nutricional</h3>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Atualização dos cartões e novos estabelecimentos credenciados na rede parceira. Consulte no menu de Benefícios.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab: Enquetes Ativas */}
+      {activeTab === 'polls' && (
+        <div className="space-y-4">
+          {Object.keys(pollsMap).length === 0 ? (
+            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
+              <BarChart3 className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
+              <p className="text-slate-400 text-sm font-semibold">Nenhuma enquete ativa no momento.</p>
+              <p className="text-slate-500 text-xs mt-1">
+                Crie um novo comunicado e marque a opção "Anexar Enquete / Votação".
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {Object.values(pollsMap).map((poll) => {
+                const parentAnn = items.find((a) => a.id === poll.announcement_id);
+                return (
+                  <div key={poll.id} className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl space-y-3">
+                    {parentAnn && (
+                      <div className="flex items-center gap-2 text-xs text-slate-400">
+                        <Megaphone className="w-3.5 h-3.5 text-blue-400" />
+                        <span>Comunicado associado: </span>
+                        <strong className="text-slate-200">{parentAnn.title}</strong>
+                      </div>
+                    )}
+                    <PollWidget
+                      poll={poll}
+                      currentEmployee={currentEmployee}
+                      onVoteChanged={load}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab: Feed Principal do Mural */}
+      {activeTab === 'feed' && (
+        <div className="space-y-5">
+          {/* Advanced Filter and Search Bar */}
+          <div className="bg-[#0b1428] p-4 rounded-2xl border border-[#172545] space-y-3 shadow-xl">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              {/* Search */}
+              <div className="relative flex-1 min-w-[240px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Pesquisar comunicados, notícias, pessoas, regras..."
+                  className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                />
+              </div>
+
+              {/* Loja / Unidade Filter */}
+              <div className="flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                <select
+                  value={selectedCompanyId}
+                  onChange={(e) => setSelectedCompanyId(e.target.value)}
+                  className="bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500"
+                >
+                  <option value="todos">Todas as Lojas</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Priority Filter */}
+              <div className="flex items-center gap-1.5">
+                <Filter className="w-3.5 h-3.5 text-slate-400" />
+                <select
+                  value={selectedPriority}
+                  onChange={(e) => setSelectedPriority(e.target.value)}
+                  className="bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500"
+                >
+                  <option value="todos">Todas as Prioridades</option>
+                  <option value="fixados">📌 Apenas Fixados</option>
+                  <option value="urgente">🚨 Urgente / Alerta</option>
+                  <option value="alta">Alta</option>
+                  <option value="media">Média</option>
+                  <option value="baixa">Baixa</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Category Quick Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-1">
+              <button
+                onClick={() => setSelectedCategory('todos')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                  selectedCategory === 'todos'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Todas Categorias
+              </button>
+
+              {(
+                [
+                  'geral',
+                  'contratacao',
+                  'demissao',
+                  'aniversario',
+                  'regras',
+                  'novidades',
+                  'campanha',
+                ] as AnnouncementCategory[]
+              ).map((cat) => {
+                const isActive = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                      isActive
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {renderCategoryIcon(cat)}
+                    <span>{categoryLabels[cat]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Feed Content */}
+          {loading ? (
+            <div className="text-center py-20 text-slate-500 flex flex-col items-center gap-3">
+              <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs">Carregando feed de comunicados...</span>
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
+              <Megaphone className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
+              <p className="text-slate-300 font-semibold text-sm">Nenhum comunicado encontrado.</p>
+              <p className="text-slate-500 text-xs mt-1">
+                Tente ajustar os filtros ou publique um novo comunicado corporativo.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredItems.map((a) => {
+                const comments = commentsMap[a.id] || [];
+                const reactions = reactionsMap[a.id] || [];
+                const poll = pollsMap[a.id];
+                const isCommentsExpanded = expandedComments[a.id];
+
+                // Group reaction counts
+                const reactionCounts: Record<string, number> = {};
+                reactions.forEach((r) => {
+                  reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
+                });
+
+                const isUrgent = a.priority === 'urgente';
+                const isAuthor = currentEmployee?.id === a.author_id;
+
+                return (
+                  <div
+                    key={a.id}
+                    className={`rounded-2xl border p-5 shadow-xl transition-all group ${
+                      a.is_pinned
+                        ? 'bg-gradient-to-b from-[#101b38] to-[#0b1428] border-indigo-500/50 ring-1 ring-indigo-500/30'
+                        : isUrgent
+                        ? 'bg-gradient-to-b from-rose-950/30 to-[#0b1428] border-rose-500/50 shadow-rose-950/20'
+                        : 'bg-[#0b1428] border-[#172545] hover:border-blue-500/40'
+                    }`}
+                  >
+                    {/* Top Badges & Actions */}
+                    <div className="flex items-start justify-between gap-3 mb-3 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {/* Pinned Badge */}
+                        {a.is_pinned && (
+                          <span className="flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 uppercase">
+                            <Pin className="w-3 h-3" />
+                            Fixado
+                          </span>
+                        )}
+
+                        {/* Category Badge */}
+                        {a.category && (
+                          <span
+                            className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase ${
+                              categoryColors[a.category] || categoryColors.geral
+                            }`}
+                          >
+                            {renderCategoryIcon(a.category)}
+                            {categoryLabels[a.category] || a.category}
+                          </span>
+                        )}
+
+                        {/* Priority Badge */}
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase ${
+                            priorityColors[a.priority] || priorityColors.media
+                          }`}
+                        >
+                          {priorityLabels[a.priority] || a.priority}
+                        </span>
+
+                        {/* Target Store / Department Badge */}
+                        {a.target_company_id && a.company && (
+                          <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                            <Building2 className="w-3 h-3 text-slate-400" />
+                            {a.company.name}
+                          </span>
+                        )}
+                        {a.target_department && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                            Setor: {a.target_department}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Header Actions: Pin, Delete */}
+                      <div className="flex items-center gap-1">
+                        {isManagerOrAdmin && (
+                          <button
+                            onClick={() => handleTogglePin(a.id, a.is_pinned)}
+                            title={a.is_pinned ? 'Desafixar do topo' : 'Fixar no topo'}
+                            className={`p-1.5 rounded-lg transition-all text-xs ${
+                              a.is_pinned
+                                ? 'text-indigo-400 hover:text-indigo-300 bg-indigo-950/40'
+                                : 'text-slate-500 hover:text-slate-300 hover:bg-[#142347]'
+                            }`}
+                          >
+                            <Pin className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
+                        {(canDelete || isAuthor) && (
+                          <button
+                            onClick={() => handleDelete(a.id)}
+                            title="Remover comunicado"
+                            className="opacity-60 hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Announcement Title */}
+                    <h3 className="font-bold text-white text-base sm:text-lg tracking-tight mb-2">
+                      {a.title}
+                    </h3>
+
+                    {/* Attached Image (Banner) */}
+                    {a.image_url && (
+                      <div className="my-3 rounded-xl overflow-hidden border border-[#1e2d54] bg-[#070d1e] max-h-80 flex items-center justify-center group/img relative">
+                        <img
+                          src={a.image_url}
+                          alt={a.title}
+                          className="w-full object-cover max-h-80 cursor-pointer hover:scale-[1.01] transition-transform"
+                          onClick={() => setSelectedImageModal(a.image_url || null)}
+                        />
+                        <div
+                          onClick={() => setSelectedImageModal(a.image_url || null)}
+                          className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 flex items-center justify-center gap-2 text-white text-xs font-semibold cursor-pointer transition-opacity backdrop-blur-xs"
+                        >
+                          <Eye className="w-4 h-4" />
+                          <span>Clique para ampliar imagem</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Content Renderer (Rich text) */}
+                    <div className="text-slate-200">
+                      <RichContentRenderer content={a.formatted_content || a.content} />
+                    </div>
+
+                    {/* Attached Action Link (CTA Button) */}
+                    {a.link_url && (
+                      <div className="mt-3.5">
+                        <a
+                          href={a.link_url.startsWith('http') ? a.link_url : `https://${a.link_url}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#070d1e] hover:bg-blue-600/20 border border-blue-500/40 text-blue-400 hover:text-blue-300 text-xs font-bold transition-all shadow-sm group/link"
+                        >
+                          <LinkIcon className="w-3.5 h-3.5 group-hover/link:translate-x-0.5 transition-transform" />
+                          <span>{a.link_label || 'Acessar Link Oficial'}</span>
+                          <span>↗</span>
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Attached Poll */}
+                    {poll && (
+                      <PollWidget
+                        poll={poll}
+                        currentEmployee={currentEmployee}
+                        onVoteChanged={load}
+                      />
+                    )}
+
+                    {/* Author & Timestamp Footer */}
+                    <div className="flex items-center justify-between flex-wrap gap-2 mt-4 pt-3 border-t border-[#172545] text-xs text-slate-400">
+                      <div className="flex items-center gap-2">
+                        {a.author && (
+                          <div className="flex items-center gap-2 bg-[#070d1e] px-2.5 py-1 rounded-xl border border-[#172545]">
+                            {a.author.avatar_url ? (
+                              <img
+                                src={a.author.avatar_url}
+                                alt={a.author.name}
+                                className="w-5 h-5 rounded-full object-cover border border-blue-400/50"
+                              />
+                            ) : (
+                              <div className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[9px] flex items-center justify-center">
+                                {a.author.name.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <span className="font-semibold text-slate-300 text-[11px]">
+                              {a.author.name}
+                            </span>
+                            {a.author.position && (
+                              <span className="text-[10px] text-slate-500">
+                                • {a.author.position}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <span className="text-[11px] text-slate-500">
+                        {new Date(a.created_at).toLocaleString('pt-BR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+
+                    {/* Reactions and Comments Actions */}
+                    <div className="mt-3 pt-2.5 border-t border-[#172545] flex items-center justify-between flex-wrap gap-2">
+                      {/* Emojis Reactions */}
+                      <div className="flex items-center gap-1 bg-[#070d1e] p-1 rounded-xl border border-[#1e2d54] flex-wrap">
+                        {EMOJI_OPTIONS.map(({ emoji, label }) => {
+                          const count = reactionCounts[emoji] || 0;
+                          const userReacted = reactions.some(
+                            (r) => r.employee_id === currentEmployee?.id && r.emoji === emoji
+                          );
+                          return (
+                            <button
+                              key={emoji}
+                              onClick={() => handleToggleReaction(a.id, emoji)}
+                              title={label}
+                              className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs transition-all ${
+                                userReacted
+                                  ? 'bg-blue-600/30 text-blue-400 border border-blue-500/40 font-bold scale-105'
+                                  : 'hover:bg-[#121f3f] text-slate-400'
+                              }`}
+                            >
+                              <span className="text-sm leading-none">{emoji}</span>
+                              {count > 0 && <span className="text-[10px] font-bold">{count}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Comments Toggle */}
+                      <button
+                        onClick={() =>
+                          setExpandedComments((prev) => ({ ...prev, [a.id]: !prev[a.id] }))
+                        }
+                        className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-xl hover:bg-[#121f3f] transition-all"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
+                        <span>{comments.length} comentário(s)</span>
+                      </button>
+                    </div>
+
+                    {/* Comments Thread Section */}
+                    {isCommentsExpanded && (
+                      <div className="mt-3 pt-3 border-t border-[#172545] space-y-3 animate-in fade-in duration-200">
+                        <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                          {comments.length === 0 ? (
+                            <p className="text-xs text-slate-500 py-3 text-center">
+                              Nenhum comentário ainda. Deixe sua mensagem ou feedback!
+                            </p>
+                          ) : (
+                            comments.map((c) => {
+                              const isCommentAuthor = currentEmployee?.id === c.author_id;
+                              return (
+                                <div
+                                  key={c.id}
+                                  className="bg-[#070d1e] p-3 rounded-xl border border-[#1e2d54] text-xs relative group/c"
+                                >
+                                  <div className="flex items-center justify-between mb-1">
+                                    <div className="flex items-center gap-2">
+                                      {c.author?.avatar_url ? (
+                                        <img
+                                          src={c.author.avatar_url}
+                                          alt={c.author.name}
+                                          className="w-4 h-4 rounded-full object-cover border border-blue-400/40"
+                                        />
+                                      ) : (
+                                        <div className="w-4 h-4 rounded-full bg-blue-600 text-white font-bold text-[9px] flex items-center justify-center">
+                                          {c.author?.name ? c.author.name.charAt(0).toUpperCase() : '?'}
+                                        </div>
+                                      )}
+                                      <span className="font-semibold text-slate-200">
+                                        {c.author?.name || 'Funcionário'}
+                                      </span>
+                                      {c.author?.department && (
+                                        <span className="text-[10px] text-slate-500">
+                                          • {c.author.department}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[10px] text-slate-500">
+                                        {new Date(c.created_at).toLocaleTimeString('pt-BR', {
+                                          hour: '2-digit',
+                                          minute: '2-digit',
+                                        })}
+                                      </span>
+                                      {(isCommentAuthor || isManagerOrAdmin) && (
+                                        <button
+                                          onClick={() => handleDeleteComment(c.id)}
+                                          title="Excluir comentário"
+                                          className="opacity-0 group-hover/c:opacity-100 text-slate-500 hover:text-red-400 p-0.5 transition-opacity"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <p className="text-slate-300 ml-6 leading-relaxed">{c.content}</p>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+
+                        {/* Add Comment Input */}
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            placeholder="Escreva um comentário ou resposta..."
+                            value={commentInputs[a.id] || ''}
+                            onChange={(e) =>
+                              setCommentInputs((prev) => ({ ...prev, [a.id]: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleAddComment(a.id);
+                            }}
+                            className="flex-1 bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-500 transition-all"
+                          />
+                          <button
+                            onClick={() => handleAddComment(a.id)}
+                            className="px-3.5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl transition-all flex items-center gap-1 text-xs font-semibold shadow-md shadow-blue-600/30"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>Enviar</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Modal: Novo Comunicado Supercharged */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}>
-          <div className="bg-[#0b1428] border border-[#172545] rounded-2xl w-full max-w-lg p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold text-white">Novo Comunicado</h2>
-              <button onClick={() => setShowForm(false)} className="p-2 rounded-lg hover:bg-[#142347] text-slate-400">
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setShowForm(false)}
+        >
+          <div
+            className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl w-full max-w-2xl p-6 shadow-2xl space-y-5 my-8 animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-[#172545]">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400">
+                  <Megaphone className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-white">Criar Novo Comunicado Oficial</h2>
+                  <p className="text-xs text-slate-400">
+                    Defina categoria, audiência, formatação de texto e enquetes.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowForm(false)}
+                className="p-1.5 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Title */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Título do Comunicado</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Título do Comunicado *
+                </label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required
                   autoFocus
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
-                  placeholder="Título do aviso oficial"
+                  placeholder="Ex: Boas-vindas ao novo Gerente, Atualização de Horários..."
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all font-semibold"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Conteúdo do Comunicado</label>
-                <textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  required
-                  rows={5}
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all resize-none"
-                  placeholder="Escreva a mensagem..."
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Nível de Prioridade</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['alta', 'media', 'baixa'] as const).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setPriority(p)}
-                      className={`py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all border ${
-                        priority === p
-                          ? 'bg-blue-600 text-white border-blue-500 shadow-md'
-                          : 'bg-[#070d1e] text-slate-400 border-[#1e2d54] hover:bg-[#121f3f]'
-                      }`}
-                    >
-                      {priorityLabels[p]}
-                    </button>
-                  ))}
+
+              {/* Category & Priority Grid */}
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Categoria do Comunicado
+                  </label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as AnnouncementCategory)}
+                    className="w-full bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="geral">📢 Geral & Comunicados</option>
+                    <option value="contratacao">🤝 Contratação / Boas-Vindas</option>
+                    <option value="demissao">🚪 Desligamento / Ciclos</option>
+                    <option value="aniversario">🎂 Aniversários & Celebrações</option>
+                    <option value="regras">📜 Novas Regras & Compliance</option>
+                    <option value="novidades">📰 Novidades & Destaques</option>
+                    <option value="campanha">🌸 Campanha Institucional</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Nível de Prioridade
+                  </label>
+                  <select
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value as AnnouncementPriority)}
+                    className="w-full bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500 font-semibold"
+                  >
+                    <option value="urgente">🚨 Urgente / Alerta Máximo</option>
+                    <option value="alta">⚡ Alta Prioridade</option>
+                    <option value="media">🔹 Média Prioridade</option>
+                    <option value="baixa">☕ Baixa / Informativo</option>
+                  </select>
                 </div>
               </div>
-              <div className="flex gap-3 justify-end pt-2">
+
+              {/* Target Audience Control */}
+              <div className="p-3.5 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-2.5">
+                <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <Building2 className="w-4 h-4 text-blue-400" />
+                  Segmentação de Público (Quem vai ver este comunicado?)
+                </span>
+
+                <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Loja / Unidade Alvo</label>
+                    <select
+                      value={targetCompanyId}
+                      onChange={(e) => setTargetCompanyId(e.target.value)}
+                      className="w-full bg-[#0b1428] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="todos">🌐 Todas as Lojas (Geral)</option>
+                      {companies.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Departamento Alvo</label>
+                    <select
+                      value={targetDepartment}
+                      onChange={(e) => setTargetDepartment(e.target.value)}
+                      className="w-full bg-[#0b1428] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="todos">👥 Todos os Departamentos</option>
+                      {distinctDepartments.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Rich Text Content Editor */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Conteúdo do Comunicado (com formatação e emojis) *
+                </label>
+                <RichTextEditor
+                  value={content}
+                  onChange={setContent}
+                  placeholder="Escreva a mensagem com negrito (**texto**), itálico (*texto*), sublinhado (<u>texto</u>), destaque (<mark>texto</mark>) e emojis..."
+                  rows={5}
+                />
+              </div>
+
+              {/* Media & Link Attachment Inputs */}
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1">
+                    <ImageIcon className="w-3.5 h-3.5 text-blue-400" />
+                    Imagem / Banner (URL)
+                  </label>
+                  <input
+                    type="text"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="https://exemplo.com/banner.jpg"
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1">
+                    <LinkIcon className="w-3.5 h-3.5 text-blue-400" />
+                    Link de Ação (URL Externa)
+                  </label>
+                  <input
+                    type="text"
+                    value={linkUrl}
+                    onChange={(e) => setLinkUrl(e.target.value)}
+                    placeholder="https://link-do-formulario-ou-manual.com"
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              {linkUrl && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Texto do Botão de Ação (CTA)
+                  </label>
+                  <input
+                    type="text"
+                    value={linkLabel}
+                    onChange={(e) => setLinkLabel(e.target.value)}
+                    placeholder="Ex: Acessar Manual, Preencher Formulário"
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              )}
+
+              {/* Pin & Home Highlights Toggles */}
+              <div className="flex items-center gap-4 flex-wrap bg-[#070d1e] p-3 rounded-2xl border border-[#1e2d54]">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isPinned}
+                    onChange={(e) => setIsPinned(e.target.checked)}
+                    className="rounded border-[#1e2d54] text-blue-600 focus:ring-0"
+                  />
+                  <span>📌 Fixar no topo do Mural</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showOnHome}
+                    onChange={(e) => setShowOnHome(e.target.checked)}
+                    className="rounded border-[#1e2d54] text-blue-600 focus:ring-0"
+                  />
+                  <span>🏠 Exibir em destaque na página inicial (Home)</span>
+                </label>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-indigo-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includePoll}
+                    onChange={(e) => setIncludePoll(e.target.checked)}
+                    className="rounded border-[#1e2d54] text-indigo-600 focus:ring-0"
+                  />
+                  <span>📊 Anexar Enquete / Votação</span>
+                </label>
+              </div>
+
+              {/* Poll Configuration Area */}
+              {includePoll && (
+                <div className="p-4 bg-indigo-950/20 border border-indigo-500/30 rounded-2xl space-y-3 animate-in fade-in duration-200">
+                  <h4 className="text-xs font-bold text-indigo-300 flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4" />
+                    Configuração da Enquete / Votação
+                  </h4>
+
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1">Pergunta da Enquete *</label>
+                    <input
+                      type="text"
+                      value={pollQuestion}
+                      onChange={(e) => setPollQuestion(e.target.value)}
+                      placeholder="Ex: Qual tema você prefere para o próximo workshop?"
+                      className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-xs text-slate-300">Opções de Resposta</label>
+                    {pollOptions.map((opt, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-400 w-4">{idx + 1}.</span>
+                        <input
+                          type="text"
+                          value={opt}
+                          onChange={(e) => {
+                            const updated = [...pollOptions];
+                            updated[idx] = e.target.value;
+                            setPollOptions(updated);
+                          }}
+                          placeholder={`Opção ${idx + 1}`}
+                          className="flex-1 px-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                        />
+                        {pollOptions.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => setPollOptions(pollOptions.filter((_, i) => i !== idx))}
+                            className="p-1.5 text-slate-400 hover:text-red-400 rounded-lg"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {pollOptions.length < 6 && (
+                      <button
+                        type="button"
+                        onClick={() => setPollOptions([...pollOptions, `Opção ${pollOptions.length + 1}`])}
+                        className="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1 pt-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Adicionar outra opção</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={pollMultipleChoice}
+                      onChange={(e) => setPollMultipleChoice(e.target.checked)}
+                      className="rounded border-[#1e2d54] text-indigo-600"
+                    />
+                    <span>Permitir múltipla escolha (marcar mais de uma opção)</span>
+                  </label>
+                </div>
+              )}
+
+              {/* Form Footer */}
+              <div className="flex gap-3 justify-end pt-3 border-t border-[#172545]">
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
-                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 text-sm font-medium hover:bg-[#121f3f] transition-all"
+                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 text-xs font-semibold hover:bg-[#121f3f] transition-all"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
+                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
                 >
                   {submitting ? 'Publicando...' : 'Publicar Comunicado'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Nova Campanha Institucional */}
+      {showCampaignForm && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={() => setShowCampaignForm(false)}
+        >
+          <div
+            className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#172545]">
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-pink-400" />
+                Nova Campanha Institucional & Endomarketing
+              </h2>
+              <button
+                onClick={() => setShowCampaignForm(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCampaign} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Título da Campanha *
+                </label>
+                <input
+                  type="text"
+                  value={campaignTitle}
+                  onChange={(e) => setCampaignTitle(e.target.value)}
+                  placeholder="Ex: 🌸 Outubro Rosa 2026, Campanha de Vacinação..."
+                  required
+                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Subtítulo / Descrição da Campanha
+                </label>
+                <textarea
+                  value={campaignSubtitle}
+                  onChange={(e) => setCampaignSubtitle(e.target.value)}
+                  rows={3}
+                  placeholder="Explique os objetivos, incentivos e orientações da campanha..."
+                  className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-500 resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Tipo de Campanha
+                  </label>
+                  <select
+                    value={campaignType}
+                    onChange={(e) => setCampaignType(e.target.value as any)}
+                    className="w-full bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-pink-500"
+                  >
+                    <option value="geral">Geral / Institucional</option>
+                    <option value="outubro_rosa">🌸 Outubro Rosa</option>
+                    <option value="novembro_azul">💙 Novembro Azul</option>
+                    <option value="treinamento">🎓 Treinamento & Qualificação</option>
+                    <option value="natal">🎄 Festas de Fim de Ano</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Banner URL (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={campaignBannerUrl}
+                    onChange={(e) => setCampaignBannerUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#172545]">
+                <button
+                  type="button"
+                  onClick={() => setShowCampaignForm(false)}
+                  className="px-3.5 py-2 rounded-xl border border-[#1e2d54] text-slate-400 hover:text-white text-xs font-semibold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-pink-600/30"
+                >
+                  {submitting ? 'Salvando...' : 'Criar Campanha'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Lightbox / Image Viewer Modal */}
+      {selectedImageModal && (
+        <div
+          className="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setSelectedImageModal(null)}
+        >
+          <div className="relative max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl border border-white/20 shadow-2xl">
+            <button
+              onClick={() => setSelectedImageModal(null)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors z-10"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={selectedImageModal}
+              alt="Ampliada"
+              className="w-full h-full object-contain max-h-[85vh]"
+            />
           </div>
         </div>
       )}

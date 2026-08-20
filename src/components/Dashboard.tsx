@@ -13,8 +13,27 @@ import {
   Gift,
   Landmark,
   ShieldAlert,
+  Pin,
+  AlertTriangle,
+  ChevronRight,
+  UserCheck,
+  UserX,
+  Shield,
+  Flame,
+  PartyPopper,
 } from 'lucide-react';
-import { supabase, type Employee, type Announcement, type CompanyEvent, type Company } from '@/lib/supabase';
+import {
+  supabase,
+  type Employee,
+  type Announcement,
+  type CompanyEvent,
+  type Company,
+  type AnnouncementCategory,
+  priorityLabels,
+  priorityColors,
+  categoryLabels,
+  categoryColors,
+} from '@/lib/supabase';
 import type { View } from '@/App';
 import { CampaignBanner } from './CampaignBanner';
 import { BirthdayWidget } from './BirthdayWidget';
@@ -43,21 +62,37 @@ export function Dashboard({ employees, currentEmployee, setView }: DashboardProp
         { count: pc },
         { count: jc },
       ] = await Promise.all([
-        supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(5),
+        supabase
+          .from('announcements')
+          .select('*, author:employees(*), company:companies(*)')
+          .order('is_pinned', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(8),
         supabase.from('events').select('*').gte('start_time', new Date().toISOString()).order('start_time').limit(5),
         supabase.from('companies').select('*').order('name'),
         supabase.from('chat_groups').select('*', { count: 'exact', head: true }),
         supabase.from('payment_requests').select('*', { count: 'exact', head: true }).eq('status', 'pendente_aprovacao'),
         supabase.from('job_postings').select('*', { count: 'exact', head: true }).eq('status', 'aberta'),
       ]);
-      if (ann) setAnnouncements(ann as Announcement[]);
+
+      if (ann) {
+        // Filter by target store if specified
+        const filtered = (ann as Announcement[]).filter((a) => {
+          if (!currentEmployee) return true;
+          if (a.target_company_id && a.target_company_id !== currentEmployee.company_id) {
+            return false;
+          }
+          return true;
+        });
+        setAnnouncements(filtered);
+      }
       if (ev) setEvents(ev as CompanyEvent[]);
       if (comp) setCompanies(comp as Company[]);
       setGroupCount(gc || 0);
       setPendingPaymentsCount(pc || 0);
       setOpenJobsCount(jc || 0);
     })();
-  }, []);
+  }, [currentEmployee]);
 
   const stats = [
     { label: 'Orçamentos Pendentes', value: pendingPaymentsCount, icon: Receipt, color: 'from-emerald-600 to-teal-600', view: 'payments' as View },
@@ -77,10 +112,81 @@ export function Dashboard({ employees, currentEmployee, setView }: DashboardProp
     { label: 'Painel da Diretoria', icon: Landmark, view: 'executive' as View },
   ];
 
+  // Check for urgent or pinned announcement for top alert banner
+  const urgentOrPinned = announcements.find(
+    (a) => a.priority === 'urgente' || a.is_pinned
+  );
+
+  const renderCategoryIcon = (cat?: AnnouncementCategory) => {
+    switch (cat) {
+      case 'demissao':
+        return <UserX className="w-3 h-3 text-slate-400" />;
+      case 'contratacao':
+        return <UserCheck className="w-3 h-3 text-emerald-400" />;
+      case 'aniversario':
+        return <PartyPopper className="w-3 h-3 text-pink-400" />;
+      case 'regras':
+        return <Shield className="w-3 h-3 text-amber-400" />;
+      case 'campanha':
+        return <Sparkles className="w-3 h-3 text-indigo-400" />;
+      case 'novidades':
+        return <Flame className="w-3 h-3 text-purple-400" />;
+      default:
+        return <Megaphone className="w-3 h-3 text-blue-400" />;
+    }
+  };
+
   return (
     <div className="space-y-8">
       {/* Campaign Banner */}
       <CampaignBanner currentEmployee={currentEmployee} onActionClick={() => setView('announcements')} />
+
+      {/* Urgent / Pinned Top Banner */}
+      {urgentOrPinned && (
+        <div
+          onClick={() => setView('announcements')}
+          className={`p-4 rounded-2xl border transition-all cursor-pointer shadow-xl flex items-center justify-between gap-4 flex-wrap ${
+            urgentOrPinned.priority === 'urgente'
+              ? 'bg-gradient-to-r from-rose-950/90 via-red-900/60 to-[#0b1428] border-rose-500/60 shadow-rose-950/30 ring-1 ring-rose-500/40 animate-pulse'
+              : 'bg-gradient-to-r from-indigo-950/90 via-blue-900/60 to-[#0b1428] border-indigo-500/60 shadow-indigo-950/30'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 shrink-0">
+              {urgentOrPinned.priority === 'urgente' ? (
+                <AlertTriangle className="w-5 h-5 text-rose-400" />
+              ) : (
+                <Pin className="w-5 h-5 text-indigo-400" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-0.5">
+                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-white uppercase tracking-wider">
+                  {urgentOrPinned.priority === 'urgente' ? '🚨 Comunicado Urgente' : '📌 Comunicado Fixado'}
+                </span>
+                {urgentOrPinned.category && (
+                  <span className="text-[10px] text-slate-300 font-semibold">
+                    • {categoryLabels[urgentOrPinned.category]}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-sm font-bold text-white truncate">{urgentOrPinned.title}</h3>
+              <p className="text-xs text-slate-300 truncate max-w-2xl">{urgentOrPinned.content}</p>
+            </div>
+          </div>
+
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setView('announcements');
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white transition-all flex items-center gap-1 shrink-0"
+          >
+            <span>Ver no Mural</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Welcome Banner */}
       <div className="relative overflow-hidden bg-gradient-to-r from-[#0b1428] via-[#101e3d] to-[#0b1428] rounded-3xl border border-[#172545] p-6 sm:p-8 shadow-2xl">
@@ -108,10 +214,11 @@ export function Dashboard({ employees, currentEmployee, setView }: DashboardProp
               Bater Ponto
             </button>
             <button
-              onClick={() => setView('chat')}
-              className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all shrink-0"
+              onClick={() => setView('announcements')}
+              className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all shrink-0 flex items-center gap-1.5"
             >
-              Chat Interno
+              <Megaphone className="w-4 h-4" />
+              Ver Mural
             </button>
           </div>
         </div>
@@ -176,25 +283,62 @@ export function Dashboard({ employees, currentEmployee, setView }: DashboardProp
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-slate-200 flex items-center gap-2 text-sm">
               <TrendingUp className="w-4 h-4 text-blue-400" />
-              Comunicados Recentes
+              Comunicados do Mural
             </h2>
-            <button onClick={() => setView('announcements')} className="text-xs text-blue-400 hover:text-blue-300 font-medium">
-              Ver todos
+            <button onClick={() => setView('announcements')} className="text-xs text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1">
+              <span>Mural completo</span>
+              <ChevronRight className="w-3 h-3" />
             </button>
           </div>
           {announcements.length === 0 ? (
             <p className="text-xs text-slate-500 py-8 text-center">Nenhum comunicado cadastrado ainda.</p>
           ) : (
             <div className="space-y-3">
-              {announcements.map((a) => (
-                <div key={a.id} className="p-3.5 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-blue-500/30 transition-all">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold text-slate-200 text-sm truncate">{a.title}</p>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-950 text-blue-400 border border-blue-800/50 font-bold uppercase shrink-0">
-                      {a.priority}
+              {announcements.slice(0, 5).map((a) => (
+                <div
+                  key={a.id}
+                  onClick={() => setView('announcements')}
+                  className="p-3.5 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-blue-500/40 hover:bg-[#101e3d]/50 transition-all cursor-pointer group"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {a.is_pinned && (
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                          📌 Fixado
+                        </span>
+                      )}
+                      {a.category && (
+                        <span
+                          className={`flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.2 rounded border uppercase ${
+                            categoryColors[a.category] || categoryColors.geral
+                          }`}
+                        >
+                          {renderCategoryIcon(a.category)}
+                          {categoryLabels[a.category]}
+                        </span>
+                      )}
+                    </div>
+
+                    <span
+                      className={`text-[9px] px-2 py-0.5 rounded-full border font-bold uppercase shrink-0 ${
+                        priorityColors[a.priority] || priorityColors.media
+                      }`}
+                    >
+                      {priorityLabels[a.priority] || a.priority}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-2">{a.content}</p>
+
+                  <p className="font-bold text-slate-100 text-xs truncate group-hover:text-blue-400 transition-colors">
+                    {a.title}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-0.5 line-clamp-2 leading-relaxed">
+                    {a.content}
+                  </p>
+
+                  <div className="flex items-center justify-between text-[10px] text-slate-500 mt-2 pt-1.5 border-t border-[#172545]">
+                    <span>{a.author?.name ? `Por ${a.author.name}` : 'Comunicado Oficial'}</span>
+                    <span>{new Date(a.created_at).toLocaleDateString('pt-BR')}</span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -208,8 +352,9 @@ export function Dashboard({ employees, currentEmployee, setView }: DashboardProp
               <Clock className="w-4 h-4 text-cyan-400" />
               Próximos Eventos da Agenda
             </h2>
-            <button onClick={() => setView('calendar')} className="text-xs text-blue-400 hover:text-blue-300 font-medium">
-              Ver agenda
+            <button onClick={() => setView('calendar')} className="text-xs text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1">
+              <span>Ver agenda</span>
+              <ChevronRight className="w-3 h-3" />
             </button>
           </div>
           {events.length === 0 ? (
@@ -219,13 +364,19 @@ export function Dashboard({ employees, currentEmployee, setView }: DashboardProp
               {events.map((e) => {
                 const d = new Date(e.start_time);
                 return (
-                  <div key={e.id} className="flex items-start gap-3.5 p-3.5 rounded-xl bg-[#070d1e] border border-[#172545]">
+                  <div
+                    key={e.id}
+                    onClick={() => setView('calendar')}
+                    className="flex items-start gap-3.5 p-3.5 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-blue-500/40 hover:bg-[#101e3d]/50 transition-all cursor-pointer group"
+                  >
                     <div className="w-12 h-12 rounded-xl bg-gradient-to-b from-blue-600/30 to-indigo-900/30 border border-blue-500/30 flex flex-col items-center justify-center shrink-0">
                       <span className="text-[10px] font-bold text-blue-400 uppercase">{d.toLocaleDateString('pt-BR', { month: 'short' })}</span>
                       <span className="text-base font-extrabold text-white leading-none">{d.getDate()}</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-slate-200 text-sm truncate">{e.title}</p>
+                      <p className="font-semibold text-slate-200 text-sm truncate group-hover:text-blue-400 transition-colors">
+                        {e.title}
+                      </p>
                       <p className="text-xs text-slate-400 mt-0.5">
                         {d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                         {e.location && ` · ${e.location}`}

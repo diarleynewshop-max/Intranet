@@ -45,14 +45,63 @@ export interface CampaignBanner {
   created_at: string;
 }
 
+export type AnnouncementCategory =
+  | 'geral'
+  | 'demissao'
+  | 'contratacao'
+  | 'aniversario'
+  | 'regras'
+  | 'novidades'
+  | 'campanha';
+
+export type AnnouncementPriority = 'urgente' | 'alta' | 'media' | 'baixa';
+
 export interface Announcement {
   id: string;
   title: string;
   content: string;
+  formatted_content?: string | null;
+  category?: AnnouncementCategory;
   author_id: string | null;
-  priority: 'alta' | 'media' | 'baixa';
+  priority: AnnouncementPriority;
+  target_company_id?: string | null;
+  target_department?: string | null;
+  target_role?: string | null;
+  image_url?: string | null;
+  link_url?: string | null;
+  link_label?: string | null;
+  is_pinned?: boolean;
+  show_on_home?: boolean;
   created_at: string;
   author?: Employee | null;
+  company?: Company | null;
+  poll?: AnnouncementPoll | null;
+}
+
+export interface AnnouncementPoll {
+  id: string;
+  announcement_id: string;
+  question: string;
+  multiple_choice: boolean;
+  is_active: boolean;
+  created_at: string;
+  options?: AnnouncementPollOption[];
+  votes?: AnnouncementPollVote[];
+}
+
+export interface AnnouncementPollOption {
+  id: string;
+  poll_id: string;
+  option_text: string;
+  position: number;
+}
+
+export interface AnnouncementPollVote {
+  id: string;
+  poll_id: string;
+  option_id: string;
+  employee_id: string;
+  created_at: string;
 }
 
 export interface AnnouncementComment {
@@ -583,13 +632,35 @@ export const roleHierarchy: Record<EmployeeRole, number> = {
 export const roleOrder: EmployeeRole[] = ['admin', 'gerente', 'supervisor', 'operador', 'funcionario'];
 
 export const priorityLabels: Record<string, string> = {
+  urgente: 'Urgente / Alerta',
   alta: 'Alta Prioridade',
   media: 'Média Prioridade',
-  baixa: 'Baixa Prioridade',
+  baixa: 'Baixa / Informativo',
 };
 
 export const priorityColors: Record<string, string> = {
-  alta: 'bg-red-950 text-red-400 border-red-800/50',
-  media: 'bg-amber-950 text-amber-400 border-amber-800/50',
-  baixa: 'bg-green-950 text-green-400 border-green-800/50',
+  urgente: 'bg-rose-950/80 text-rose-300 border-rose-600/60 shadow-xs shadow-rose-900/40 animate-pulse',
+  alta: 'bg-amber-950/80 text-amber-300 border-amber-600/50',
+  media: 'bg-blue-950/80 text-blue-300 border-blue-600/40',
+  baixa: 'bg-emerald-950/80 text-emerald-300 border-emerald-600/40',
+};
+
+export const categoryLabels: Record<AnnouncementCategory, string> = {
+  geral: 'Geral & Comunicados',
+  demissao: 'Desligamento / Ciclos',
+  contratacao: 'Novos Colaboradores',
+  aniversario: 'Aniversários & Celebração',
+  regras: 'Novas Regras & Compliance',
+  novidades: 'Novidades & Destaques',
+  campanha: 'Campanha Institucional',
+};
+
+export const categoryColors: Record<AnnouncementCategory, string> = {
+  geral: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+  demissao: 'bg-slate-500/10 text-slate-300 border-slate-500/30',
+  contratacao: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+  aniversario: 'bg-pink-500/10 text-pink-300 border-pink-500/30',
+  regras: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
+  novidades: 'bg-purple-500/10 text-purple-300 border-purple-500/30',
+  campanha: 'bg-gradient-to-r from-pink-500/20 to-indigo-500/20 text-indigo-300 border-indigo-500/40',
 };
