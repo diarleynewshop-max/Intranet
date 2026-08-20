@@ -13,6 +13,11 @@ import {
   UserCircle,
   Bell,
   LogOut,
+  Briefcase,
+  Clock,
+  Gift,
+  Landmark,
+  ShieldAlert,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -27,15 +32,20 @@ interface SidebarProps {
   onLogout?: () => void;
 }
 
-const navItems: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
+const navItems: { id: View; label: string; icon: typeof LayoutDashboard; badge?: string }[] = [
   { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
-  { id: 'payments', label: 'Pagamentos', icon: Receipt },
-  { id: 'announcements', label: 'Comunicados', icon: Megaphone },
-  { id: 'calendar', label: 'Agenda', icon: CalendarDays },
-  { id: 'forms', label: 'Formulários', icon: FileText },
+  { id: 'payments', label: 'Pagamentos & Custos', icon: Receipt },
+  { id: 'announcements', label: 'Comunicados & Mural', icon: Megaphone },
+  { id: 'calendar', label: 'Agenda Corporativa', icon: CalendarDays },
+  { id: 'rh', label: 'Recursos Humanos (RH)', icon: Briefcase },
+  { id: 'dp', label: 'Departamento Pessoal (DP)', icon: Clock },
+  { id: 'benefits', label: 'Benefícios & Convênios', icon: Gift },
+  { id: 'executive', label: 'Diretoria & Governança', icon: Landmark },
+  { id: 'gris', label: 'Gestão de Riscos (GRIS)', icon: ShieldAlert },
+  { id: 'forms', label: 'Formulários & Arquivos', icon: FileText },
   { id: 'chat', label: 'Chat Interno', icon: MessageSquare },
   { id: 'employees', label: 'Funcionários', icon: Users },
-  { id: 'companies', label: 'Empresas / Lojas', icon: Store },
+  { id: 'companies', label: 'Empresas & Lojas', icon: Store },
   { id: 'profile', label: 'Meu Perfil', icon: UserCircle },
 ];
 
@@ -112,7 +122,7 @@ export function Sidebar({
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
@@ -120,14 +130,14 @@ export function Sidebar({
               <button
                 key={item.id}
                 onClick={() => handleNav(item.id)}
-                className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                   active
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 font-semibold'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 font-bold'
                     : 'text-slate-400 hover:text-slate-100 hover:bg-[#121f3f]'
                 }`}
               >
-                <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
-                {item.label}
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
+                <span className="truncate">{item.label}</span>
               </button>
             );
           })}
@@ -172,4 +182,3 @@ export function Sidebar({
     </>
   );
 }
-

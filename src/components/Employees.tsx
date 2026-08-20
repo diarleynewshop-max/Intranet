@@ -16,6 +16,8 @@ import {
   Image as ImageIcon,
   Check,
   Sparkles,
+  Cake,
+  Calendar,
 } from 'lucide-react';
 import {
   supabase,
@@ -56,6 +58,8 @@ export function Employees({ employees, onRefresh }: Props) {
     position: '',
     companyId: '',
     avatarUrl: '',
+    birthDate: '',
+    admissionDate: '',
   });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string>('');
@@ -79,6 +83,8 @@ export function Employees({ employees, onRefresh }: Props) {
       position: '',
       companyId: companies[0]?.id || '',
       avatarUrl: '',
+      birthDate: '',
+      admissionDate: '',
     });
     setAvatarFile(null);
     setAvatarPreview('');
@@ -95,6 +101,8 @@ export function Employees({ employees, onRefresh }: Props) {
       position: emp.position || '',
       companyId: emp.company_id || '',
       avatarUrl: emp.avatar_url || '',
+      birthDate: emp.birth_date || '',
+      admissionDate: emp.admission_date || '',
     });
     setAvatarFile(null);
     setAvatarPreview(emp.avatar_url || '');
@@ -133,34 +141,26 @@ export function Employees({ employees, onRefresh }: Props) {
           const { data: urlData } = supabase.storage.from('forms').getPublicUrl(fileName);
           finalAvatarUrl = urlData.publicUrl;
         } else if (avatarPreview) {
-          // Fallback to data URL if storage upload has issues
           finalAvatarUrl = avatarPreview;
         }
       }
 
+      const payload = {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        role: form.role,
+        department: form.department.trim() || 'Geral',
+        position: form.position.trim() || null,
+        company_id: form.companyId || null,
+        avatar_url: finalAvatarUrl,
+        birth_date: form.birthDate || null,
+        admission_date: form.admissionDate || null,
+      };
+
       if (editingEmployee) {
-        await supabase
-          .from('employees')
-          .update({
-            name: form.name.trim(),
-            email: form.email.trim(),
-            role: form.role,
-            department: form.department.trim() || 'Geral',
-            position: form.position.trim() || null,
-            company_id: form.companyId || null,
-            avatar_url: finalAvatarUrl,
-          })
-          .eq('id', editingEmployee.id);
+        await supabase.from('employees').update(payload).eq('id', editingEmployee.id);
       } else {
-        await supabase.from('employees').insert({
-          name: form.name.trim(),
-          email: form.email.trim(),
-          role: form.role,
-          department: form.department.trim() || 'Geral',
-          position: form.position.trim() || null,
-          company_id: form.companyId || null,
-          avatar_url: finalAvatarUrl,
-        });
+        await supabase.from('employees').insert(payload);
       }
 
       setShowModal(false);
@@ -217,7 +217,7 @@ export function Employees({ employees, onRefresh }: Props) {
     }
   });
 
-  // Sort employees within each company by hierarchy (highest first)
+  // Sort employees within each company by hierarchy
   const sortByHierarchy = (emps: Employee[]) =>
     [...emps].sort(
       (a, b) => roleHierarchy[b.role] - roleHierarchy[a.role] || a.name.localeCompare(b.name)
@@ -231,7 +231,7 @@ export function Employees({ employees, onRefresh }: Props) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3.5 min-w-0 flex-1">
-          {/* Avatar with image or initial letter */}
+          {/* Avatar */}
           <div className="relative shrink-0">
             {emp.avatar_url ? (
               <img
@@ -239,7 +239,6 @@ export function Employees({ employees, onRefresh }: Props) {
                 alt={emp.name}
                 className="w-12 h-12 rounded-full object-cover border-2 border-blue-500/60 shadow-md"
                 onError={(e) => {
-                  // Fallback if image fails to load
                   (e.target as HTMLElement).style.display = 'none';
                 }}
               />
@@ -261,7 +260,7 @@ export function Employees({ employees, onRefresh }: Props) {
             {emp.position && (
               <p className="text-xs text-blue-300/90 mt-0.5 font-semibold">{emp.position}</p>
             )}
-            <div className="flex items-center gap-2 mt-2">
+            <div className="flex items-center gap-2 mt-2 flex-wrap">
               <span
                 className={`text-[11px] px-2.5 py-0.5 rounded-full border flex items-center gap-1 font-semibold ${
                   roleColors[emp.role]
@@ -275,11 +274,20 @@ export function Employees({ employees, onRefresh }: Props) {
                   {emp.department}
                 </span>
               )}
+              {emp.birth_date && (
+                <span className="text-[11px] text-pink-400 bg-pink-950/40 px-2 py-0.5 rounded-md border border-pink-800/40 flex items-center gap-1">
+                  <Cake className="w-3 h-3" />
+                  {new Date(emp.birth_date + 'T00:00:00').toLocaleDateString('pt-BR', {
+                    day: '2-digit',
+                    month: '2-digit',
+                  })}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Action buttons (Edit & Delete) */}
+        {/* Action buttons */}
         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
           <button
             onClick={() => openEditModal(emp)}
@@ -315,7 +323,6 @@ export function Employees({ employees, onRefresh }: Props) {
             </button>
           ))}
         </div>
-        {/* Company selector */}
         <select
           value={emp.company_id || ''}
           onChange={(e) => handleCompanyChange(emp, e.target.value)}
@@ -338,7 +345,7 @@ export function Employees({ employees, onRefresh }: Props) {
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Equipe & Hierarquia</h1>
           <p className="text-slate-400 text-sm mt-1">
-            Gestão de colaboradores da Órbita organizada por empresas, cargos e fotos de perfil.
+            Gestão de colaboradores da Órbita organizada por empresas, cargos e datas de aniversário.
           </p>
         </div>
         <button
@@ -454,7 +461,7 @@ export function Employees({ employees, onRefresh }: Props) {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Photo Uploader / Preview */}
+              {/* Photo Uploader */}
               <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-3">
                 <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
                   Foto de Perfil / Avatar
@@ -566,6 +573,32 @@ export function Employees({ employees, onRefresh }: Props) {
                   className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
                   placeholder="email@empresa.com"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Data de Nascimento
+                  </label>
+                  <input
+                    type="date"
+                    value={form.birthDate}
+                    onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-xs focus:outline-none focus:border-blue-500 transition-all"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Data de Admissão
+                  </label>
+                  <input
+                    type="date"
+                    value={form.admissionDate}
+                    onChange={(e) => setForm({ ...form, admissionDate: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-xs focus:outline-none focus:border-blue-500 transition-all"
+                  />
+                </div>
               </div>
 
               <div>

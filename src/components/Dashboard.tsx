@@ -1,50 +1,87 @@
 import { useEffect, useState } from 'react';
-import { Megaphone, CalendarDays, Receipt, FileText, MessageSquare, Users, TrendingUp, Clock, Sparkles } from 'lucide-react';
-import { supabase, type Employee, type Announcement, type CompanyEvent } from '@/lib/supabase';
+import {
+  Megaphone,
+  CalendarDays,
+  Receipt,
+  FileText,
+  MessageSquare,
+  Users,
+  TrendingUp,
+  Clock,
+  Sparkles,
+  Briefcase,
+  Gift,
+  Landmark,
+  ShieldAlert,
+} from 'lucide-react';
+import { supabase, type Employee, type Announcement, type CompanyEvent, type Company } from '@/lib/supabase';
 import type { View } from '@/App';
+import { CampaignBanner } from './CampaignBanner';
+import { BirthdayWidget } from './BirthdayWidget';
 
 interface DashboardProps {
   employees: Employee[];
+  currentEmployee?: Employee | null;
   setView: (v: View) => void;
 }
 
-export function Dashboard({ employees, setView }: DashboardProps) {
+export function Dashboard({ employees, currentEmployee, setView }: DashboardProps) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [events, setEvents] = useState<CompanyEvent[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [groupCount, setGroupCount] = useState(0);
   const [pendingPaymentsCount, setPendingPaymentsCount] = useState(0);
+  const [openJobsCount, setOpenJobsCount] = useState(0);
 
   useEffect(() => {
     (async () => {
-      const [{ data: ann }, { data: ev }, { count: gc }, { count: pc }] = await Promise.all([
+      const [
+        { data: ann },
+        { data: ev },
+        { data: comp },
+        { count: gc },
+        { count: pc },
+        { count: jc },
+      ] = await Promise.all([
         supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(5),
         supabase.from('events').select('*').gte('start_time', new Date().toISOString()).order('start_time').limit(5),
+        supabase.from('companies').select('*').order('name'),
         supabase.from('chat_groups').select('*', { count: 'exact', head: true }),
         supabase.from('payment_requests').select('*', { count: 'exact', head: true }).eq('status', 'pendente_aprovacao'),
+        supabase.from('job_postings').select('*', { count: 'exact', head: true }).eq('status', 'aberta'),
       ]);
       if (ann) setAnnouncements(ann as Announcement[]);
       if (ev) setEvents(ev as CompanyEvent[]);
+      if (comp) setCompanies(comp as Company[]);
       setGroupCount(gc || 0);
       setPendingPaymentsCount(pc || 0);
+      setOpenJobsCount(jc || 0);
     })();
   }, []);
 
   const stats = [
     { label: 'Orçamentos Pendentes', value: pendingPaymentsCount, icon: Receipt, color: 'from-emerald-600 to-teal-600', view: 'payments' as View },
     { label: 'Próximos Eventos', value: events.length, icon: CalendarDays, color: 'from-cyan-500 to-blue-600', view: 'calendar' as View },
-    { label: 'Equipe em Órbita', value: employees.length, icon: Users, color: 'from-indigo-600 to-purple-600', view: 'employees' as View },
-    { label: 'Canais de Chat', value: groupCount, icon: MessageSquare, color: 'from-sky-500 to-indigo-600', view: 'chat' as View },
+    { label: 'Vagas Abertas (RH)', value: openJobsCount, icon: Briefcase, color: 'from-indigo-600 to-purple-600', view: 'rh' as View },
+    { label: 'Equipe em Órbita', value: employees.length, icon: Users, color: 'from-pink-600 to-rose-600', view: 'employees' as View },
   ];
 
   const quickActions = [
+    { label: 'Bater Ponto (DP)', icon: Clock, view: 'dp' as View },
+    { label: 'Vagas de Carreira (RH)', icon: Briefcase, view: 'rh' as View },
+    { label: 'Meus Benefícios (VR/VT)', icon: Gift, view: 'benefits' as View },
     { label: 'Novo Orçamento', icon: Receipt, view: 'payments' as View },
     { label: 'Novo Comunicado', icon: Megaphone, view: 'announcements' as View },
     { label: 'Novo Evento', icon: CalendarDays, view: 'calendar' as View },
-    { label: 'Subir Formulário', icon: FileText, view: 'forms' as View },
+    { label: 'Gestão de Riscos (GRIS)', icon: ShieldAlert, view: 'gris' as View },
+    { label: 'Painel da Diretoria', icon: Landmark, view: 'executive' as View },
   ];
 
   return (
     <div className="space-y-8">
+      {/* Campaign Banner */}
+      <CampaignBanner currentEmployee={currentEmployee} onActionClick={() => setView('announcements')} />
+
       {/* Welcome Banner */}
       <div className="relative overflow-hidden bg-gradient-to-r from-[#0b1428] via-[#101e3d] to-[#0b1428] rounded-3xl border border-[#172545] p-6 sm:p-8 shadow-2xl">
         <div className="absolute top-0 right-0 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -54,18 +91,29 @@ export function Dashboard({ employees, setView }: DashboardProps) {
               <Sparkles className="w-3.5 h-3.5" />
               <span>Painel Geral Órbita</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Bem-vindo à Órbita</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+              Olá, {currentEmployee?.name ? currentEmployee.name.split(' ')[0] : 'Colaborador'}!
+            </h1>
             <p className="text-slate-400 text-sm mt-1 max-w-xl">
-              Plataforma unificada para comunicação facilitada, avisos oficiais, agenda e colaboração da equipe.
+              Plataforma unificada para RH, ponto eletrônico, benefícios, comunicação e governança corporativa.
             </p>
           </div>
 
-          <button
-            onClick={() => setView('chat')}
-            className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all shrink-0"
-          >
-            Abrir Chat Interno
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setView('dp')}
+              className="px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-600/30 transition-all shrink-0 flex items-center gap-1.5"
+            >
+              <Clock className="w-4 h-4" />
+              Bater Ponto
+            </button>
+            <button
+              onClick={() => setView('chat')}
+              className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all shrink-0"
+            >
+              Chat Interno
+            </button>
+          </div>
         </div>
       </div>
 
@@ -89,12 +137,20 @@ export function Dashboard({ employees, setView }: DashboardProps) {
         })}
       </div>
 
+      {/* Aniversariantes do Mês Widget */}
+      <BirthdayWidget
+        employees={employees}
+        companies={companies}
+        currentEmployee={currentEmployee || null}
+        onSendWish={() => setView('chat')}
+      />
+
       {/* Quick Actions */}
       <div>
         <h2 className="text-base font-semibold text-slate-200 mb-3 flex items-center gap-2">
-          Ações Rápidas
+          Ações & Setores Rápidos
         </h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {quickActions.map((a) => {
             const Icon = a.icon;
             return (
@@ -185,4 +241,3 @@ export function Dashboard({ employees, setView }: DashboardProps) {
     </div>
   );
 }
-

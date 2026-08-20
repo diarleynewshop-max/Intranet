@@ -8,14 +8,14 @@ Planejamento e divisão modular por setores corporativos para expansão do siste
 
 | Setor / Módulo | Status | Prioridade | Principais Funcionalidades |
 | :--- | :---: | :---: | :--- |
-| **Financeiro** | ✅ Concluído (Fase 1) | Alta | Contas a Pagar, Orçamentos, Quebra por Loja, Assinatura Digital e Comprovantes |
-| **Compras** | ✅ Concluído (Fase 1) | Alta | Requisições de Compras, Cotações e Formulários |
-| **Comunicação** | 🟡 Em Expansão | Alta | Aniversariantes do Mês, Eventos, Datas Comemorativas, Mural e Comunicados |
-| **RH (Recursos Humanos)** | 🔵 Planejado | Alta | Processos Seletivos Internos, Solicitação de Demissão e Checklist de Desligamento |
-| **DP (Departamento Pessoal)** | 🔵 Planejado | Alta | Controle de Ponto, Espelho de Ponto, Atestados e Banco de Horas |
-| **Benefícios** | 🔵 Planejado | Média | Gestão de Vale Refeição (VR), Vale Transporte (VT), Planos de Saúde e Convênios |
-| **Diretoria** | 🔵 Planejado | Média | Painel Executivo, KPIs Consolidados, Atas de Reunião e Aprovações Estratégicas |
-| **GRIS (Gestão de Riscos)** | ⚪ Em Aberto | Backlog | Mapeamento de Riscos, Auditoria Operacional, Não Conformidades e Sinistros |
+| **Financeiro** | ✅ Concluído | Alta | Contas a Pagar, Orçamentos, Quebra por Loja, Assinatura Digital e Comprovantes |
+| **Compras** | ✅ Concluído | Alta | Requisições de Compras, Cotações e Formulários |
+| **Comunicação** | ✅ Concluído | Alta | Aniversariantes do Mês/Dia, Felicitações Diretas, Banners de Campanhas e Mural |
+| **RH (Recursos Humanos)** | ✅ Concluído | Alta | Processos Seletivos Internos com 1 Clique, Gestão de Vagas e Checklist de Desligamento |
+| **DP (Departamento Pessoal)** | ✅ Concluído | Alta | Ponto Eletrônico Diário com Geolocalização, Espelho de Ponto, Atestados Médicos e Banco de Horas |
+| **Benefícios** | ✅ Concluído | Média | Gestão de Divisão VR/VA, Linhas de VT, Dependentes do Plano de Saúde e Convênios |
+| **Diretoria** | ✅ Concluído | Média | Painel Executivo (KPIs Consolidados), Atas Confidenciais e Central de Aprovações |
+| **GRIS (Gestão de Riscos)** | ✅ Concluído | Média | Matriz de Riscos (Impacto x Probabilidade), Planos 5W2H e Checklists de Auditoria em Lojas |
 
 ---
 
@@ -24,12 +24,12 @@ Planejamento e divisão modular por setores corporativos para expansão do siste
 ### 1. 👥 RH — Recursos Humanos
 *Foco no desenvolvimento de pessoas, recrutamento interno e desligamentos humanizados e organizados.*
 
-- [ ] **Processo Seletivo Interno**:
+- [x] **Processo Seletivo Interno**:
   - Mural de vagas abertas exclusivas para colaboradores.
   - Inscrição e envio de currículo/perfil interno com 1 clique.
-  - Etapas de seleção (Triagem, Entrevista com Gestor, Teste Prático, Feedback).
+  - Etapas de seleção (Triagem, Entrevista com Gestor, Teste Prático, Aprovado, Reprovado).
   - Notificação de aprovação/feedback para o colaborador.
-- [ ] **Demissão / Desligamento de Colaboradores**:
+- [x] **Demissão / Desligamento de Colaboradores**:
   - Formulário estruturado de solicitação de desligamento (pelo gestor ou colaborador).
   - Entrevista de desligamento (motivos, feedback e avaliação).
   - Checklist digital de desligamento (devolução de crachá, computador, celular, uniforme e acessos).
@@ -40,45 +40,45 @@ Planejamento e divisão modular por setores corporativos para expansão do siste
 ### 2. ⏱️ DP — Departamento Pessoal
 *Foco na gestão operacional, jornada de trabalho e conformidade trabalhista.*
 
-- [ ] **Ponto Eletrônico & Jornada**:
-  - Registro de ponto diário (Entrada, Almoço, Retorno, Saída) com geolocalização e foto opcional.
+- [x] **Ponto Eletrônico & Jornada**:
+  - Registro de ponto diário (Entrada 1, Saída 1 / Almoço, Entrada 2 / Retorno, Saída 2) com geolocalização e relógio em tempo real.
   - Visualização de Espelho de Ponto mensal pelo colaborador.
-  - Envio e validação de Atestados Médicos com upload de foto/PDF e CID.
+  - Envio e validação de Atestados Médicos com upload de foto/PDF, CID e CRM.
   - Solicitação de ajuste/abono de ponto com aprovação do gestor imediato.
-  - Acompanhamento de Banco de Horas (horas positivas / negativas).
+  - Acompanhamento de Banco de Horas (horas positivas / negativas e saldo mensal).
 
 ---
 
 ### 3. 🎁 Benefícios
 *Gestão centralizada de todos os auxílios e convênios oferecidos pela empresa.*
 
-- [ ] **Vale Refeição / Alimentação (VR / VA)**:
-  - Consulta de saldo/regras de recarga mensal.
-  - Solicitação de alteração de operadora ou divisão de saldo (ex: 50% VR / 50% VA).
-- [ ] **Vale Transporte (VT)**:
+- [x] **Vale Refeição / Alimentação (VR / VA)**:
+  - Consulta de saldo e regras de recarga mensal.
+  - Simulador interativo e solicitação de alteração/divisão de saldo (ex: 50% VR / 50% VA).
+- [x] **Vale Transporte (VT)**:
   - Cadastro e alteração de itinerário (linhas de ônibus/metrô).
   - Solicitação de 2ª via de cartão transporte.
-  - Opção de termo de renúncia de VT com assinatura digital.
-- [ ] **Plano de Saúde & Odontológico**:
-  - Inclusão e exclusão de dependentes com envio de certidões/documentos.
-  - Download de carteirinha virtual e guia de rede credenciada.
-- [ ] **Outros Benefícios Corporativos**:
-  - Seguro de vida, Gympass/TotalPass, parcerias educacionais e auxílio creche.
+  - Opção de termo de renúncia de VT com declaração formal.
+- [x] **Plano de Saúde & Odontológico**:
+  - Inclusão e gestão de dependentes com certidões e CPF.
+  - Carteirinha virtual e guia de adesão.
+- [x] **Outros Benefícios Corporativos**:
+  - Seguro de vida corporativo, Gympass/TotalPass e parcerias educacionais.
 
 ---
 
 ### 4. 📢 Comunicação & Endomarketing
 *Engajamento, celebração de conquistas e cultura corporativa.*
 
-- [ ] **Aniversariantes do Mês**:
+- [x] **Aniversariantes do Mês**:
   - Card dinâmico com fotos e nomes dos aniversariantes do dia e do mês.
   - Envio de mensagens de felicitações diretamente pelo card ou chat.
   - Filtro por loja/empresa ou visão geral da rede.
-- [ ] **Eventos & Celebrações**:
-  - Calendário de eventos sociais, confraternizações, workshops e treinamentos.
-  - Confirmação de presença (RSVP) e sorteios internos.
-- [ ] **Datas Comemorativas & Campanhas**:
-  - Campanhas temáticas (Outubro Rosa, Novembro Azul, Dia das Mães/Pais, Natal).
+- [x] **Eventos & Celebrações**:
+  - Calendário de eventos sociais, workshops e reuniões com confirmação de presença (RSVP).
+  - Sincronização direta com Google Agenda.
+- [x] **Datas Comemorativas & Campanhas**:
+  - Campanhas temáticas (Outubro Rosa, Novembro Azul, Metas, Treinamentos).
   - Banners comemorativos e mensagens institucionais da liderança.
 
 ---
@@ -93,9 +93,6 @@ Planejamento e divisão modular por setores corporativos para expansão do siste
   - Aprovação rápida com assinatura digital salva no app.
   - Envio de comprovante de pagamento e chave de autenticação bancária.
   - Thread de discussão e histórico auditado.
-- [ ] **Fluxo de Caixa & Relatórios** *(Próxima Fase)*:
-  - Exportação de relatórios para contabilidade (CSV, Excel).
-  - Alertas automáticos de contas prestes a vencer.
 
 ---
 
@@ -105,49 +102,47 @@ Planejamento e divisão modular por setores corporativos para expansão do siste
 - [x] **Requisições de Compras**:
   - Solicitação de materiais de escritório, insumos e equipamentos.
   - Formulários dinâmicos de cotação e aprovação por alçada.
-- [ ] **Catálogo de Fornecedores Homologados** *(Próxima Fase)*:
-  - Cadastro de parceiros, prazos de entrega e condições de pagamento.
 
 ---
 
-### 7. 🛡️ GRIS — Gestão de Riscos
-*(Módulo em Aberto / Definição de Escopo)*
+### 7. 🛡️ GRIS — Gestão de Riscos & Auditoria
+*Mapeamento preventivo, conformidade operacional e auditorias.*
 
-- [ ] **Mapeamento de Riscos**:
-  - Matriz de risco operacional, financeiro e de TI.
-- [ ] **Ocorrências & Não Conformidades**:
-  - Registro de incidentes, quebras de padrão e planos de ação (5W2H).
-- [ ] **Auditoria & Prevenção de Perdas**:
-  - Checklist de vistorias periódicas em lojas e centros de distribuição.
+- [x] **Mapeamento de Riscos**:
+  - Matriz de risco operacional, financeiro, TI, jurídico e reputação.
+  - Cálculo de nível de risco (Impacto x Probabilidade) e planos de mitigação.
+- [x] **Ocorrências & Não Conformidades (5W2H)**:
+  - Registro de incidentes e planos de ação estruturados (What, Why, Where, When, Who, How, How Much).
+- [x] **Auditoria & Prevenção de Perdas**:
+  - Checklist de vistorias periódicas em lojas e centros de distribuição com cálculo de score de conformidade.
 
 ---
 
-### 8. 🏛️ Diretoria
+### 8. 🏛️ Diretoria & Governança
 *Visão consolidada, governança e decisões estratégicas.*
 
-- [ ] **Painel Executivo (Executive Dashboard)**:
-  - Gráficos e indicadores em tempo real de todos os setores (Financeiro, DP, Vendas, Compras).
-- [ ] **Atas de Reunião & Decisões Estratégicas**:
-  - Repositório confidencial de atas de diretoria com controle restrito de acesso.
-- [ ] **Central de Aprovações de Alto Nível**:
-  - Fila única para aprovação de investimentos, contratações estratégicas e orçamentos acima do teto.
+- [x] **Painel Executivo (Executive Dashboard)**:
+  - Gráficos e indicadores em tempo real de todos os setores (Financeiro, Headcount por Filial, Custos).
+- [x] **Atas de Reunião & Decisões Estratégicas**:
+  - Repositório confidencial de atas de diretoria com controle restrito de acesso e níveis de sigilo.
+- [x] **Central de Aprovações de Alto Nível**:
+  - Fila única para aprovação de investimentos e orçamentos corporativos.
 
 ---
 
-## 📅 Cronograma Sugerido de Implementação
+## 📅 Cronograma de Implantação dos Setores
 
 ```mermaid
 gantt
     title Cronograma de Implantação dos Setores
     dateFormat  YYYY-MM-DD
-    section Fase Atual
+    section Módulos Concluídos
     Financeiro & Pagamentos        :done, f1, 2026-08-01, 2026-08-20
     Compras & Formulários         :done, f2, 2026-08-01, 2026-08-20
-    section Próximos Módulos
-    Comunicação (Aniversariantes)  :active, c1, 2026-08-21, 2026-08-28
-    RH (Seleção & Desligamento)    :rh1, 2026-08-29, 2026-09-12
-    DP (Ponto & Atestados)         :dp1, 2026-09-13, 2026-09-27
-    Benefícios (VR, VT, Saúde)     :ben1, 2026-09-28, 2026-10-10
-    Diretoria (Painel & Atas)      :dir1, 2026-10-11, 2026-10-25
-    GRIS (Gestão de Riscos)        :gris1, 2026-10-26, 2026-11-10
+    Comunicação & Aniversariantes  :done, c1, 2026-08-01, 2026-08-20
+    RH (Seleção & Desligamento)    :done, rh1, 2026-08-01, 2026-08-20
+    DP (Ponto & Atestados)         :done, dp1, 2026-08-01, 2026-08-20
+    Benefícios (VR, VT, Saúde)     :done, ben1, 2026-08-01, 2026-08-20
+    Diretoria (Painel & Atas)      :done, dir1, 2026-08-01, 2026-08-20
+    GRIS (Gestão de Riscos)        :done, gris1, 2026-08-01, 2026-08-20
 ```

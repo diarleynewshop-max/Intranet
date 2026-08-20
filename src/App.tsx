@@ -9,6 +9,11 @@ import { Forms } from '@/components/Forms';
 import { Chat } from '@/components/Chat';
 import { Employees } from '@/components/Employees';
 import { Companies } from '@/components/Companies';
+import { HumanResources } from '@/components/HumanResources';
+import { DepartmentPersonnel } from '@/components/DepartmentPersonnel';
+import { Benefits } from '@/components/Benefits';
+import { ExecutiveBoard } from '@/components/ExecutiveBoard';
+import { RiskManagement } from '@/components/RiskManagement';
 import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
 import { NotificationsModal, type NotificationItem } from '@/components/NotificationsModal';
@@ -20,6 +25,11 @@ export type View =
   | 'payments'
   | 'announcements'
   | 'calendar'
+  | 'rh'
+  | 'dp'
+  | 'benefits'
+  | 'executive'
+  | 'gris'
   | 'forms'
   | 'chat'
   | 'employees'
@@ -438,7 +448,14 @@ function App() {
 
       <main className="flex-1 lg:ml-72 min-h-screen pt-16 lg:pt-0">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-          {view === 'dashboard' && <Dashboard employees={employees} setView={setView} />}
+          {view === 'dashboard' && (
+            <Dashboard
+              employees={employees}
+              currentEmployee={currentEmployee}
+              setView={setView}
+            />
+          )}
+
           {view === 'payments' && (
             <Payments
               currentEmployee={currentEmployee}
@@ -446,7 +463,9 @@ function App() {
               initialSelectedId={selectedPaymentId}
             />
           )}
+
           {view === 'announcements' && <Announcements currentEmployee={currentEmployee} />}
+
           {view === 'calendar' && (
             <Calendar
               currentEmployee={currentEmployee}
@@ -454,6 +473,27 @@ function App() {
               initialSelectedEventId={selectedCalendarEventId}
             />
           )}
+
+          {view === 'rh' && (
+            <HumanResources currentEmployee={currentEmployee} employees={employees} />
+          )}
+
+          {view === 'dp' && (
+            <DepartmentPersonnel currentEmployee={currentEmployee} employees={employees} />
+          )}
+
+          {view === 'benefits' && (
+            <Benefits currentEmployee={currentEmployee} employees={employees} />
+          )}
+
+          {view === 'executive' && (
+            <ExecutiveBoard currentEmployee={currentEmployee} employees={employees} />
+          )}
+
+          {view === 'gris' && (
+            <RiskManagement currentEmployee={currentEmployee} employees={employees} />
+          )}
+
           {view === 'forms' && <Forms currentEmployee={currentEmployee} />}
           {view === 'chat' && <Chat currentEmployee={currentEmployee} employees={employees} />}
           {view === 'employees' && <Employees employees={employees} onRefresh={refreshEmployees} />}

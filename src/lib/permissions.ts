@@ -18,7 +18,18 @@ export type ResourceAction =
   | 'create_payments'
   | 'approve_payments'
   | 'pay_payments'
-  | 'delete_payments';
+  | 'delete_payments'
+  | 'manage_rh'
+  | 'create_jobs'
+  | 'manage_offboarding'
+  | 'manage_dp'
+  | 'approve_time_adjustments'
+  | 'review_medical_certificates'
+  | 'manage_benefits'
+  | 'view_executive'
+  | 'manage_executive'
+  | 'manage_risks'
+  | 'manage_audits';
 
 export function hasPermission(role: EmployeeRole | undefined | null, action: ResourceAction): boolean {
   if (!role) return false;
@@ -37,13 +48,30 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
     case 'upload_forms':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'create_payments':
-      return true; // Any authenticated employee can submit a budget/payment request
+      return true; // Qualquer colaborador autenticado pode criar solicitação
     case 'approve_payments':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'pay_payments':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'delete_payments':
       return role === 'admin';
+    case 'manage_rh':
+    case 'create_jobs':
+    case 'manage_offboarding':
+      return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
+    case 'manage_dp':
+    case 'approve_time_adjustments':
+    case 'review_medical_certificates':
+      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
+    case 'manage_benefits':
+      return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
+    case 'view_executive':
+      return role === 'admin' || role === 'gerente';
+    case 'manage_executive':
+      return role === 'admin';
+    case 'manage_risks':
+    case 'manage_audits':
+      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     default:
       return true;
   }

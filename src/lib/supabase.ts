@@ -26,8 +26,23 @@ export interface Employee {
   position: string | null;
   company_id: string | null;
   avatar_url: string | null;
+  birth_date?: string | null;
+  admission_date?: string | null;
   created_at: string;
   company?: Company | null;
+}
+
+export interface CampaignBanner {
+  id: string;
+  title: string;
+  subtitle?: string | null;
+  banner_url?: string | null;
+  campaign_type: 'outubro_rosa' | 'novembro_azul' | 'natal' | 'geral' | 'treinamento';
+  active: boolean;
+  start_date?: string | null;
+  end_date?: string | null;
+  created_by?: string | null;
+  created_at: string;
 }
 
 export interface Announcement {
@@ -83,7 +98,7 @@ export interface EventAttendee {
 export interface DbNotification {
   id: string;
   employee_id: string;
-  type: 'event' | 'announcement' | 'chat' | 'general' | 'payment';
+  type: 'event' | 'announcement' | 'chat' | 'general' | 'payment' | 'rh' | 'dp' | 'benefit';
   title: string;
   subtitle?: string | null;
   target_view: string;
@@ -248,6 +263,213 @@ export interface PaymentRequest {
   comments?: PaymentRequestComment[];
 }
 
+// --- RH (Recursos Humanos) ---
+export interface JobPosting {
+  id: string;
+  title: string;
+  department: string;
+  company_id?: string | null;
+  description: string;
+  requirements?: string | null;
+  salary_range?: string | null;
+  status: 'aberta' | 'em_processo' | 'encerrada' | 'cancelada';
+  created_by?: string | null;
+  created_at: string;
+  updated_at?: string;
+  company?: Company | null;
+  creator?: Employee | null;
+}
+
+export interface JobApplication {
+  id: string;
+  job_id: string;
+  employee_id: string;
+  cover_letter?: string | null;
+  resume_url?: string | null;
+  stage: 'triagem' | 'entrevista_gestor' | 'teste_pratico' | 'aprovado' | 'reprovado';
+  feedback?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+  job?: JobPosting | null;
+}
+
+export interface OffboardingRequest {
+  id: string;
+  employee_id: string;
+  requested_by?: string | null;
+  reason: string;
+  last_working_day: string;
+  status: 'pendente' | 'em_andamento' | 'concluido' | 'cancelado';
+  interview_feedback?: string | null;
+  checklist: {
+    cracha_devolvido: boolean;
+    notebook_devolvido: boolean;
+    celular_devolvido: boolean;
+    acessos_revogados: boolean;
+    uniforme_devolvido: boolean;
+  };
+  signed_termination_url?: string | null;
+  notes?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+  requester?: Employee | null;
+}
+
+// --- DP (Departamento Pessoal) ---
+export interface TimeRecord {
+  id: string;
+  employee_id: string;
+  record_date: string;
+  clock_in_1?: string | null;
+  clock_out_1?: string | null;
+  clock_in_2?: string | null;
+  clock_out_2?: string | null;
+  total_minutes: number;
+  location_lat?: number | null;
+  location_lng?: number | null;
+  photo_url?: string | null;
+  status: 'normal' | 'ajuste_solicitado' | 'aprovado_gestor' | 'rejeitado';
+  notes?: string | null;
+  created_at: string;
+  employee?: Employee | null;
+}
+
+export interface MedicalCertificate {
+  id: string;
+  employee_id: string;
+  start_date: string;
+  days_off: number;
+  cid?: string | null;
+  doctor_name?: string | null;
+  doctor_crm?: string | null;
+  file_url?: string | null;
+  file_name?: string | null;
+  status: 'pendente' | 'homologado' | 'recusado';
+  notes?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  employee?: Employee | null;
+  reviewer?: Employee | null;
+}
+
+export interface TimeAdjustment {
+  id: string;
+  employee_id: string;
+  record_date: string;
+  adjustment_type: 'esquecimento' | 'servico_externo' | 'falha_sistema' | 'abono_declaracao' | 'outro';
+  time_type: 'clock_in_1' | 'clock_out_1' | 'clock_in_2' | 'clock_out_2' | 'dia_todo';
+  requested_time?: string | null;
+  reason: string;
+  status: 'pendente' | 'aprovado' | 'recusado';
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  reviewer_feedback?: string | null;
+  created_at: string;
+  employee?: Employee | null;
+  reviewer?: Employee | null;
+}
+
+// --- Benefícios ---
+export interface BenefitRequest {
+  id: string;
+  employee_id: string;
+  benefit_type: 'vr_va' | 'vt' | 'plano_saude' | 'plano_odonto' | 'seguro_vida' | 'gympass' | 'outro';
+  request_type: string;
+  details: Record<string, any>;
+  status: 'pendente' | 'em_analise' | 'atendido' | 'recusado';
+  notes?: string | null;
+  reviewed_by?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+  reviewer?: Employee | null;
+}
+
+export interface EmployeeDependent {
+  id: string;
+  employee_id: string;
+  name: string;
+  kinship: string;
+  birth_date: string;
+  cpf?: string | null;
+  document_url?: string | null;
+  health_plan_enrolled: boolean;
+  dental_plan_enrolled: boolean;
+  created_at: string;
+}
+
+// --- Diretoria & Atas ---
+export interface ExecutiveMinute {
+  id: string;
+  title: string;
+  meeting_date: string;
+  attendees: string[];
+  content: string;
+  document_url?: string | null;
+  confidentiality_level: 'publico_gerencia' | 'restrito_diretoria' | 'altamente_confidencial';
+  created_by?: string | null;
+  created_at: string;
+  creator?: Employee | null;
+}
+
+// --- GRIS (Gestão de Riscos) ---
+export interface RiskMatrixItem {
+  id: string;
+  title: string;
+  category: 'operacional' | 'financeiro' | 'ti_seguranca' | 'juridico' | 'reputacao';
+  impact: 'baixo' | 'medio' | 'alto' | 'critico';
+  probability: 'baixa' | 'media' | 'alta' | 'quase_certa';
+  mitigation_plan: string;
+  owner_id?: string | null;
+  status: 'ativo' | 'mitigado' | 'monitorado' | 'encerrado';
+  created_at: string;
+  owner?: Employee | null;
+}
+
+export interface NonConformity {
+  id: string;
+  title: string;
+  store_id?: string | null;
+  severity: 'baixa' | 'media' | 'alta' | 'grave';
+  description: string;
+  root_cause?: string | null;
+  action_plan: {
+    what: string;
+    why: string;
+    where: string;
+    when: string;
+    who: string;
+    how: string;
+    how_much: string;
+  };
+  responsible_id?: string | null;
+  deadline?: string | null;
+  status: 'aberto' | 'em_tratamento' | 'resolvido' | 'cancelado';
+  created_by?: string | null;
+  created_at: string;
+  company?: Company | null;
+  responsible?: Employee | null;
+}
+
+export interface AuditChecklist {
+  id: string;
+  title: string;
+  store_id?: string | null;
+  auditor_id?: string | null;
+  audit_date: string;
+  items: { id: string; item: string; checked: boolean; observation?: string }[];
+  score: number;
+  notes?: string | null;
+  status: 'agendado' | 'em_andamento' | 'concluido';
+  created_at: string;
+  company?: Company | null;
+  auditor?: Employee | null;
+}
+
+// Labels & Mappings
 export const paymentStatusLabels: Record<PaymentRequestStatus, string> = {
   rascunho: 'Rascunho',
   pendente_aprovacao: 'Pendente de Aprovação',
@@ -295,14 +517,13 @@ export const roleLabels: Record<EmployeeRole, string> = {
 };
 
 export const roleColors: Record<EmployeeRole, string> = {
-  admin: 'bg-red-100 text-red-700 border-red-200',
-  gerente: 'bg-blue-100 text-blue-700 border-blue-200',
-  supervisor: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  operador: 'bg-amber-100 text-amber-700 border-amber-200',
-  funcionario: 'bg-gray-100 text-gray-600 border-gray-200',
+  admin: 'bg-red-950/80 text-red-300 border-red-800/60',
+  gerente: 'bg-blue-950/80 text-blue-300 border-blue-800/60',
+  supervisor: 'bg-emerald-950/80 text-emerald-300 border-emerald-800/60',
+  operador: 'bg-amber-950/80 text-amber-300 border-amber-800/60',
+  funcionario: 'bg-slate-800 text-slate-300 border-slate-700',
 };
 
-// Hierarchy order: higher number = higher rank
 export const roleHierarchy: Record<EmployeeRole, number> = {
   admin: 5,
   gerente: 4,
@@ -320,7 +541,7 @@ export const priorityLabels: Record<string, string> = {
 };
 
 export const priorityColors: Record<string, string> = {
-  alta: 'bg-red-100 text-red-700 border-red-200',
-  media: 'bg-amber-100 text-amber-700 border-amber-200',
-  baixa: 'bg-green-100 text-green-700 border-green-200',
+  alta: 'bg-red-950 text-red-400 border-red-800/50',
+  media: 'bg-amber-950 text-amber-400 border-amber-800/50',
+  baixa: 'bg-green-950 text-green-400 border-green-800/50',
 };

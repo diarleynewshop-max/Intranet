@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Plus, Megaphone, Trash2, X, AlertCircle, Search, MessageSquare, Send, ThumbsUp, Heart, Sparkles, PartyPopper, Lightbulb } from 'lucide-react';
 import { supabase, type Announcement, type Employee, type AnnouncementComment, type AnnouncementReaction, priorityLabels, priorityColors } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
+import { CampaignBanner } from './CampaignBanner';
 
 interface Props {
   currentEmployee: Employee | null;
@@ -146,10 +147,16 @@ export function Announcements({ currentEmployee }: Props) {
 
   return (
     <div className="space-y-6">
+      {/* Campaign Banner */}
+      <CampaignBanner currentEmployee={currentEmployee} />
+
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Comunicados</h1>
+          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
+            <Megaphone className="w-7 h-7 text-blue-400" />
+            Comunicados & Mural Corporativo
+          </h1>
           <p className="text-slate-400 text-sm mt-1">Avisos oficiais, notícias e informes corporativos da Órbita.</p>
         </div>
         {canCreate && (
