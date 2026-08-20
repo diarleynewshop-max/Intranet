@@ -73,8 +73,23 @@ export interface EventAttendee {
   id: string;
   event_id: string;
   employee_id: string;
+  status: 'pending' | 'accepted' | 'declined';
+  responded_at?: string | null;
+  google_event_id?: string | null;
   created_at: string;
   employee?: Employee | null;
+}
+
+export interface DbNotification {
+  id: string;
+  employee_id: string;
+  type: 'event' | 'announcement' | 'chat' | 'general';
+  title: string;
+  subtitle?: string | null;
+  target_view: string;
+  read: boolean;
+  metadata?: Record<string, any> | null;
+  created_at: string;
 }
 
 export interface EmployeeSignature {

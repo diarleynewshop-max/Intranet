@@ -1,10 +1,38 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { Plus, CalendarDays, Trash2, X, MapPin, Clock, Users, Check, AlertCircle, RefreshCw, ExternalLink } from 'lucide-react';
-import { supabase, type CompanyEvent, type Employee, type EventAttendee } from '@/lib/supabase';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import {
+  Plus,
+  CalendarDays,
+  Trash2,
+  X,
+  MapPin,
+  Clock,
+  Users,
+  Check,
+  AlertCircle,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  CheckCircle2,
+  XCircle,
+  HelpCircle,
+  FileText,
+  Calendar as CalendarIcon,
+  Video,
+  ExternalLink,
+  Filter,
+} from 'lucide-react';
+import {
+  supabase,
+  type CompanyEvent,
+  type Employee,
+  type EventAttendee,
+} from '@/lib/supabase';
 
 interface Props {
   currentEmployee: Employee | null;
   employees: Employee[];
+  initialSelectedEventId?: string | null;
 }
 
 declare global {
@@ -21,73 +49,157 @@ const GOOGLE_CLIENT_ID =
 function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24">
-      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/>
-      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/>
+      <path
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+        fill="#4285F4"
+      />
+      <path
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+        fill="#34A853"
+      />
+      <path
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+        fill="#FBBC05"
+      />
+      <path
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+        fill="#EA4335"
+      />
     </svg>
   );
 }
 
-export function Calendar({ currentEmployee, employees }: Props) {
+// Helpers for Calendar calculation
+const WEEK_DAYS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+
+function formatDuration(startTime: string, endTime: string | null): string {
+  if (!endTime) return '1 hora';
+  const start = new Date(startTime).getTime();
+  const end = new Date(endTime).getTime();
+  const diffMinutes = Math.max(0, Math.round((end - start) / (1000 * 60)));
+
+  if (diffMinutes < 60) return `${diffMinutes} min`;
+  const hours = Math.floor(diffMinutes / 60);
+  const minutes = diffMinutes % 60;
+  if (minutes === 0) {
+    return hours === 1 ? '1 hora' : `${hours} horas`;
+  }
+  return `${hours}h ${minutes}min`;
+}
+
+function formatTimeString(isoString: string): string {
+  const d = new Date(isoString);
+  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDateString(isoString: string): string {
+  const d = new Date(isoString);
+  return d.toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+function getLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function Calendar({ currentEmployee, employees, initialSelectedEventId }: Props) {
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [attendeesMap, setAttendeesMap] = useState<Record<string, EventAttendee[]>>({});
   const [loading, setLoading] = useState(true);
+
+  // View state
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [viewMode, setViewMode] = useState<'month' | 'list'>('month');
+  const [search, setSearch] = useState('');
+
+  // Selected Date / Event Details Modal
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<CompanyEvent | null>(null);
+
+  // Create Event Form State
   const [showForm, setShowForm] = useState(false);
+  const [attendeeSearch, setAttendeeSearch] = useState('');
   const [form, setForm] = useState({
     title: '',
     description: '',
     location: '',
-    date: '',
-    time: '',
+    date: getLocalDateKey(new Date()),
+    time: '09:00',
     duration: '60',
     selectedAttendees: [] as string[],
   });
   const [submitting, setSubmitting] = useState(false);
+
+  // Google Calendar State
   const [googleConnected, setGoogleConnected] = useState(false);
   const [googleEmail, setGoogleEmail] = useState<string | null>(null);
   const [syncingEventId, setSyncingEventId] = useState<string | null>(null);
   const [syncMessage, setSyncMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
-  const [search, setSearch] = useState('');
   const tokenClientRef = useRef<any>(null);
 
+  // Load Events & Attendees
   const load = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from('events').select('*').order('start_time', { ascending: true });
-    const allEvents = (data || []) as CompanyEvent[];
+    try {
+      const { data } = await supabase.from('events').select('*').order('start_time', { ascending: true });
+      const allEvents = (data || []) as CompanyEvent[];
 
-    // Filter events: show events created by current user OR events where user is an attendee
-    let visibleEvents = allEvents;
-    if (currentEmployee) {
-      const { data: myAttendances } = await supabase
-        .from('event_attendees')
-        .select('event_id')
-        .eq('employee_id', currentEmployee.id);
-      const myEventIds = new Set((myAttendances || []).map((a: { event_id: string }) => a.event_id));
-      visibleEvents = allEvents.filter(
-        (e) => e.created_by === currentEmployee.id || myEventIds.has(e.id)
-      );
-    }
-    setEvents(visibleEvents);
-
-    // Load attendees for all visible events
-    const attendees: Record<string, EventAttendee[]> = {};
-    if (visibleEvents.length > 0) {
-      const { data: attData } = await supabase
-        .from('event_attendees')
-        .select('*, employee:employees(*)')
-        .in('event_id', visibleEvents.map((e) => e.id));
-      if (attData) {
-        (attData as EventAttendee[]).forEach((a) => {
-          if (!attendees[a.event_id]) attendees[a.event_id] = [];
-          attendees[a.event_id].push(a);
-        });
+      // Filter visible events: created by current user OR user is attendee
+      let visibleEvents = allEvents;
+      if (currentEmployee) {
+        const { data: myAttendances } = await supabase
+          .from('event_attendees')
+          .select('event_id')
+          .eq('employee_id', currentEmployee.id);
+        const myEventIds = new Set((myAttendances || []).map((a: { event_id: string }) => a.event_id));
+        visibleEvents = allEvents.filter(
+          (e) => e.created_by === currentEmployee.id || myEventIds.has(e.id)
+        );
       }
-    }
-    setAttendeesMap(attendees);
-    setLoading(false);
-  }, [currentEmployee]);
+      setEvents(visibleEvents);
 
+      // Load attendees with full employee info
+      const attendees: Record<string, EventAttendee[]> = {};
+      if (visibleEvents.length > 0) {
+        const { data: attData } = await supabase
+          .from('event_attendees')
+          .select('*, employee:employees(*)')
+          .in('event_id', visibleEvents.map((e) => e.id));
+
+        if (attData) {
+          (attData as EventAttendee[]).forEach((a) => {
+            if (!attendees[a.event_id]) attendees[a.event_id] = [];
+            attendees[a.event_id].push(a);
+          });
+        }
+      }
+      setAttendeesMap(attendees);
+
+      // If initialSelectedEventId was provided, select that event
+      if (initialSelectedEventId) {
+        const target = visibleEvents.find((e) => e.id === initialSelectedEventId);
+        if (target) {
+          setSelectedEvent(target);
+          const d = new Date(target.start_time);
+          setCurrentDate(d);
+          setSelectedDateKey(getLocalDateKey(d));
+        }
+      }
+    } catch (err) {
+      console.error('Erro ao carregar agenda:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [currentEmployee, initialSelectedEventId]);
+
+  // Check Google Calendar connection status
   const checkGoogleStatus = useCallback(async () => {
     if (!currentEmployee) return;
     try {
@@ -108,7 +220,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
         setGoogleEmail(data.google_email || null);
         if (isExpired) {
           setSyncMessage({
-            text: 'A autorização do Google Agenda expirou. Clique em Reconectar.',
+            text: 'A autorização do Google Agenda expirou. Clique em Reconectar para renovar.',
             type: 'info',
           });
         }
@@ -150,7 +262,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
             const userInfo = await userRes.json();
             if (userInfo.email) email = userInfo.email;
           } catch {
-            // fallback to employee email
+            // fallback
           }
 
           const { error: upsertErr } = await supabase.from('google_calendar_tokens').upsert(
@@ -179,7 +291,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
         },
       });
     } catch (err: any) {
-      console.warn('Erro ao inicializar Google OAuth Token Client:', err);
+      console.warn('Erro ao inicializar Google OAuth:', err);
     }
   }, [currentEmployee]);
 
@@ -187,15 +299,12 @@ export function Calendar({ currentEmployee, employees }: Props) {
     load();
     checkGoogleStatus();
 
-    // Check if Google script is loaded or dynamically load it
     if (!window.google?.accounts?.oauth2) {
       const script = document.createElement('script');
       script.src = 'https://accounts.google.com/gsi/client';
       script.async = true;
       script.defer = true;
-      script.onload = () => {
-        initGoogleAuth();
-      };
+      script.onload = () => initGoogleAuth();
       document.body.appendChild(script);
       return () => {
         if (document.body.contains(script)) {
@@ -209,7 +318,6 @@ export function Calendar({ currentEmployee, employees }: Props) {
 
   const handleConnectGoogle = () => {
     if (!currentEmployee) return;
-
     if (!GOOGLE_CLIENT_ID) {
       setSyncMessage({
         text: 'VITE_GOOGLE_CLIENT_ID não configurado no arquivo .env.',
@@ -217,18 +325,11 @@ export function Calendar({ currentEmployee, employees }: Props) {
       });
       return;
     }
-
     if (!tokenClientRef.current) {
       initGoogleAuth();
     }
-
     if (tokenClientRef.current) {
       tokenClientRef.current.requestAccessToken({ prompt: 'consent' });
-    } else {
-      setSyncMessage({
-        text: 'Serviço de autenticação do Google carregando... tente novamente em alguns segundos.',
-        type: 'info',
-      });
     }
   };
 
@@ -243,31 +344,30 @@ export function Calendar({ currentEmployee, employees }: Props) {
     });
   };
 
-  const syncToGoogle = async (eventId: string, eventData: CompanyEvent, attendeeIds: string[]) => {
-    if (!currentEmployee) return { error: 'Usuário não autenticado' };
+  // Sync event to Google Calendar for a specific user
+  const syncToGoogle = async (eventId: string, eventData: CompanyEvent, attendeeIds: string[], forEmployeeId?: string) => {
+    const targetEmpId = forEmployeeId || currentEmployee?.id;
+    if (!targetEmpId) return { error: 'Usuário não especificado' };
 
     const { data: tokenRow } = await supabase
       .from('google_calendar_tokens')
       .select('*')
-      .eq('employee_id', currentEmployee.id)
+      .eq('employee_id', targetEmpId)
       .maybeSingle();
 
     if (!tokenRow || !tokenRow.access_token) {
-      setGoogleConnected(false);
-      return { error: 'Google Agenda não conectado', needsAuth: true };
+      if (targetEmpId === currentEmployee?.id) setGoogleConnected(false);
+      return { error: 'Google Agenda não conectado nesta conta', needsAuth: true };
     }
 
     if (tokenRow.token_expires_at && new Date(tokenRow.token_expires_at) < new Date()) {
-      setGoogleConnected(false);
-      return { error: 'Conexão com Google expirada. Clique em Conectar para renovar.', needsAuth: true };
+      if (targetEmpId === currentEmployee?.id) setGoogleConnected(false);
+      return { error: 'Conexão com Google expirada. Reconecte para sincronizar.', needsAuth: true };
     }
 
     const attendeeEmails = attendeeIds
       .map((id) => employees.find((e) => e.id === id)?.email)
       .filter(Boolean) as string[];
-    if (currentEmployee.email && !attendeeEmails.includes(currentEmployee.email)) {
-      attendeeEmails.push(currentEmployee.email);
-    }
 
     const startTime = new Date(eventData.start_time).toISOString();
     const endTime = eventData.end_time
@@ -309,14 +409,22 @@ export function Calendar({ currentEmployee, employees }: Props) {
       const gData = await gRes.json();
 
       if (!gRes.ok) {
-        if (gRes.status === 401) {
+        if (gRes.status === 401 && targetEmpId === currentEmployee?.id) {
           setGoogleConnected(false);
-          return { error: 'Sessão do Google expirada. Reconecte para sincronizar.', needsAuth: true };
+          return { error: 'Sessão do Google expirada.', needsAuth: true };
         }
         return { error: gData.error?.message || 'Erro ao sincronizar com Google Agenda.' };
       }
 
+      // Update event or attendee with google_event_id
       await supabase.from('events').update({ google_event_id: gData.id }).eq('id', eventId);
+      if (forEmployeeId) {
+        await supabase
+          .from('event_attendees')
+          .update({ google_event_id: gData.id })
+          .eq('event_id', eventId)
+          .eq('employee_id', forEmployeeId);
+      }
 
       setEvents((prev) =>
         prev.map((item) => (item.id === eventId ? { ...item, google_event_id: gData.id } : item))
@@ -324,115 +432,220 @@ export function Calendar({ currentEmployee, employees }: Props) {
 
       return { success: true, googleEventId: gData.id };
     } catch (err: any) {
-      return { error: err.message || 'Falha de conexão com a API do Google.' };
+      return { error: err.message || 'Falha ao comunicar com a API do Google.' };
     }
   };
 
-  const handleSyncSingleEvent = async (e: CompanyEvent) => {
-    if (!googleConnected) {
-      handleConnectGoogle();
-      return;
-    }
-    setSyncingEventId(e.id);
-    setSyncMessage({
-      text: `Sincronizando "${e.title}" com o Google Agenda...`,
-      type: 'info',
-    });
-    const atts = (attendeesMap[e.id] || []).map((a) => a.employee_id);
-    const result = await syncToGoogle(e.id, e, atts);
-    if (result.success) {
-      setSyncMessage({
-        text: `Evento "${e.title}" sincronizado com sucesso no Google Agenda (alerta de 30min ativo)!`,
-        type: 'success',
+  // RSVP: Accept or Decline event invitation
+  const handleRsvp = async (eventId: string, newStatus: 'accepted' | 'declined') => {
+    if (!currentEmployee) return;
+
+    try {
+      const { error } = await supabase
+        .from('event_attendees')
+        .update({
+          status: newStatus,
+          responded_at: new Date().toISOString(),
+        })
+        .eq('event_id', eventId)
+        .eq('employee_id', currentEmployee.id);
+
+      if (error) {
+        setSyncMessage({ text: `Erro ao atualizar presença: ${error.message}`, type: 'error' });
+        return;
+      }
+
+      // Update local state
+      setAttendeesMap((prev) => {
+        const list = prev[eventId] || [];
+        return {
+          ...prev,
+          [eventId]: list.map((a) =>
+            a.employee_id === currentEmployee.id
+              ? { ...a, status: newStatus, responded_at: new Date().toISOString() }
+              : a
+          ),
+        };
       });
-    } else {
-      setSyncMessage({
-        text: result.error || 'Erro ao sincronizar evento.',
-        type: 'error',
-      });
+
+      const ev = events.find((e) => e.id === eventId);
+
+      // If accepted & Google is connected, sync to user's Google Calendar!
+      if (newStatus === 'accepted' && ev) {
+        if (googleConnected) {
+          setSyncMessage({ text: 'Presença confirmada! Sincronizando com seu Google Agenda...', type: 'info' });
+          const syncRes = await syncToGoogle(eventId, ev, [currentEmployee.id], currentEmployee.id);
+          if (syncRes.success) {
+            setSyncMessage({
+              text: `Presença confirmada e salva no seu Google Agenda com alerta de 30min!`,
+              type: 'success',
+            });
+          } else {
+            setSyncMessage({
+              text: `Presença confirmada! (Não sincronizou no Google: ${syncRes.error})`,
+              type: 'info',
+            });
+          }
+        } else {
+          setSyncMessage({
+            text: `Presença confirmada com sucesso no evento "${ev.title}"!`,
+            type: 'success',
+          });
+        }
+
+        // Notify event creator
+        if (ev.created_by && ev.created_by !== currentEmployee.id) {
+          await supabase.from('notifications').insert({
+            employee_id: ev.created_by,
+            type: 'event',
+            title: `Presença Confirmada: ${ev.title}`,
+            subtitle: `${currentEmployee.name} confirmou presença no seu evento.`,
+            target_view: 'calendar',
+            read: false,
+            metadata: { event_id: ev.id, attendee_id: currentEmployee.id, status: 'accepted' },
+          });
+        }
+      } else if (newStatus === 'declined' && ev) {
+        setSyncMessage({ text: `Você recusou o convite para "${ev.title}".`, type: 'info' });
+        if (ev.created_by && ev.created_by !== currentEmployee.id) {
+          await supabase.from('notifications').insert({
+            employee_id: ev.created_by,
+            type: 'event',
+            title: `Convite Recusado: ${ev.title}`,
+            subtitle: `${currentEmployee.name} não poderá comparecer ao evento.`,
+            target_view: 'calendar',
+            read: false,
+            metadata: { event_id: ev.id, attendee_id: currentEmployee.id, status: 'declined' },
+          });
+        }
+      }
+    } catch (err: any) {
+      setSyncMessage({ text: `Erro: ${err.message}`, type: 'error' });
     }
-    setSyncingEventId(null);
   };
 
+  // Create Event Form Submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim() || !form.date || !form.time || !currentEmployee) return;
     setSubmitting(true);
-    const startTime = new Date(`${form.date}T${form.time}`);
-    const endTime = form.duration
-      ? new Date(startTime.getTime() + parseInt(form.duration) * 60 * 1000)
-      : null;
 
-    const { data: eventData, error: insertErr } = await supabase
-      .from('events')
-      .insert({
-        title: form.title.trim(),
-        description: form.description.trim() || null,
-        location: form.location.trim() || null,
-        start_time: startTime.toISOString(),
-        end_time: endTime ? endTime.toISOString() : null,
-        created_by: currentEmployee.id,
-      })
-      .select()
-      .single();
+    try {
+      const startTime = new Date(`${form.date}T${form.time}`);
+      const endTime = form.duration
+        ? new Date(startTime.getTime() + parseInt(form.duration) * 60 * 1000)
+        : null;
 
-    if (insertErr) {
-      setSyncMessage({
-        text: `Erro ao criar evento: ${insertErr.message}`,
-        type: 'error',
-      });
-      setSubmitting(false);
-      return;
-    }
+      const { data: eventData, error: insertErr } = await supabase
+        .from('events')
+        .insert({
+          title: form.title.trim(),
+          description: form.description.trim() || null,
+          location: form.location.trim() || null,
+          start_time: startTime.toISOString(),
+          end_time: endTime ? endTime.toISOString() : null,
+          created_by: currentEmployee.id,
+        })
+        .select()
+        .single();
 
-    if (eventData) {
-      // Add attendees
-      const allAttendees = [...new Set([currentEmployee.id, ...form.selectedAttendees])];
-      const attendeeRecords = allAttendees.map((empId) => ({
-        event_id: eventData.id,
-        employee_id: empId,
-      }));
-      await supabase.from('event_attendees').insert(attendeeRecords);
-
-      // Sync to Google if connected
-      if (googleConnected) {
+      if (insertErr) {
         setSyncMessage({
-          text: 'Evento criado! Sincronizando com Google Agenda...',
-          type: 'info',
+          text: `Erro ao criar evento: ${insertErr.message}`,
+          type: 'error',
         });
-        const result = await syncToGoogle(eventData.id, eventData as CompanyEvent, allAttendees);
-        if (result.success) {
-          setSyncMessage({
-            text: 'Evento criado e sincronizado com o Google Agenda (alerta de 30min configurado)!',
-            type: 'success',
-          });
-        } else if (result.needsAuth) {
-          setSyncMessage({
-            text: 'Evento criado, mas a conexão com o Google expirou. Reconecte para sincronizar.',
-            type: 'info',
-          });
+        setSubmitting(false);
+        return;
+      }
+
+      if (eventData) {
+        // Prepare attendees list (creator is auto-accepted, others are pending)
+        const otherInvitees = form.selectedAttendees.filter((id) => id !== currentEmployee.id);
+        const attendeeRecords = [
+          {
+            event_id: eventData.id,
+            employee_id: currentEmployee.id,
+            status: 'accepted',
+            responded_at: new Date().toISOString(),
+          },
+          ...otherInvitees.map((empId) => ({
+            event_id: eventData.id,
+            employee_id: empId,
+            status: 'pending',
+          })),
+        ];
+
+        await supabase.from('event_attendees').insert(attendeeRecords);
+
+        // Send notifications to all invited employees
+        if (otherInvitees.length > 0) {
+          const notifRecords = otherInvitees.map((empId) => ({
+            employee_id: empId,
+            type: 'event',
+            title: `Convite: ${eventData.title}`,
+            subtitle: `${currentEmployee.name} convidou você para uma reunião em ${startTime.toLocaleDateString('pt-BR')} às ${startTime.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`,
+            target_view: 'calendar',
+            read: false,
+            metadata: {
+              event_id: eventData.id,
+              start_time: eventData.start_time,
+              inviter_name: currentEmployee.name,
+              location: eventData.location,
+            },
+          }));
+
+          try {
+            await supabase.from('notifications').insert(notifRecords);
+          } catch (notifErr) {
+            console.warn('Erro ao disparar notificações de convite:', notifErr);
+          }
+        }
+
+        // Sync to Creator's Google Calendar if connected
+        if (googleConnected) {
+          const allAttendeeIds = [currentEmployee.id, ...otherInvitees];
+          const result = await syncToGoogle(eventData.id, eventData as CompanyEvent, allAttendeeIds);
+          if (result.success) {
+            setSyncMessage({
+              text: `Evento criado com sucesso e sincronizado no Google Agenda (${otherInvitees.length} convidado(s) notificados)!`,
+              type: 'success',
+            });
+          } else {
+            setSyncMessage({
+              text: `Evento criado com sucesso! Notificações enviadas aos convidados.`,
+              type: 'success',
+            });
+          }
         } else {
           setSyncMessage({
-            text: `Evento criado, mas falhou ao sincronizar: ${result.error}`,
-            type: 'error',
+            text: `Evento criado com sucesso! ${otherInvitees.length} convite(s) e notificação(ões) enviados.`,
+            type: 'success',
           });
         }
-      } else {
-        setSyncMessage({
-          text: 'Evento criado com sucesso na agenda corporativa!',
-          type: 'success',
-        });
       }
-    }
 
-    setForm({ title: '', description: '', location: '', date: '', time: '', duration: '60', selectedAttendees: [] });
-    setShowForm(false);
-    setSubmitting(false);
-    load();
+      setForm({
+        title: '',
+        description: '',
+        location: '',
+        date: getLocalDateKey(new Date()),
+        time: '09:00',
+        duration: '60',
+        selectedAttendees: [],
+      });
+      setShowForm(false);
+      load();
+    } catch (err: any) {
+      setSyncMessage({ text: `Erro: ${err.message}`, type: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
+    if (!confirm('Deseja realmente excluir este evento da agenda?')) return;
     await supabase.from('events').delete().eq('id', id);
+    if (selectedEvent?.id === id) setSelectedEvent(null);
     load();
   };
 
@@ -445,102 +658,244 @@ export function Calendar({ currentEmployee, employees }: Props) {
     }));
   };
 
-  // Group events by month
-  const grouped: Record<string, CompanyEvent[]> = {};
-  const filteredEvents = events.filter((e) => {
-    if (!search.trim()) return true;
-    const term = search.toLowerCase();
-    return (
-      e.title.toLowerCase().includes(term) ||
-      (e.description && e.description.toLowerCase().includes(term)) ||
-      (e.location && e.location.toLowerCase().includes(term))
-    );
-  });
+  const handleSelectAllAttendees = () => {
+    const selectable = employees.filter((e) => e.id !== currentEmployee?.id).map((e) => e.id);
+    setForm((prev) => ({
+      ...prev,
+      selectedAttendees: prev.selectedAttendees.length === selectable.length ? [] : selectable,
+    }));
+  };
 
-  filteredEvents.forEach((e) => {
-    const d = new Date(e.start_time);
-    const key = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-    if (!grouped[key]) grouped[key] = [];
-    grouped[key].push(e);
-  });
+  // Calendar Grid generation
+  const calendarGrid = useMemo(() => {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+    const firstDayOfMonth = new Date(year, month, 1);
+    const lastDayOfMonth = new Date(year, month + 1, 0);
+
+    const firstDayWeekday = firstDayOfMonth.getDay(); // 0 = Sun, 1 = Mon ...
+    const totalDaysInMonth = lastDayOfMonth.getDate();
+
+    const days = [];
+
+    // Previous month padding days
+    const prevMonthLastDay = new Date(year, month, 0).getDate();
+    for (let i = firstDayWeekday - 1; i >= 0; i--) {
+      const d = new Date(year, month - 1, prevMonthLastDay - i);
+      days.push({
+        date: d,
+        dateKey: getLocalDateKey(d),
+        dayNumber: d.getDate(),
+        isCurrentMonth: false,
+        isToday: getLocalDateKey(d) === getLocalDateKey(new Date()),
+      });
+    }
+
+    // Current month days
+    for (let i = 1; i <= totalDaysInMonth; i++) {
+      const d = new Date(year, month, i);
+      days.push({
+        date: d,
+        dateKey: getLocalDateKey(d),
+        dayNumber: i,
+        isCurrentMonth: true,
+        isToday: getLocalDateKey(d) === getLocalDateKey(new Date()),
+      });
+    }
+
+    // Next month padding days to complete 35 or 42 grid cells
+    const remainingDays = 42 - days.length;
+    for (let i = 1; i <= (remainingDays >= 7 ? remainingDays : remainingDays + 7); i++) {
+      if (days.length >= 42) break;
+      const d = new Date(year, month + 1, i);
+      days.push({
+        date: d,
+        dateKey: getLocalDateKey(d),
+        dayNumber: d.getDate(),
+        isCurrentMonth: false,
+        isToday: getLocalDateKey(d) === getLocalDateKey(new Date()),
+      });
+    }
+
+    return days;
+  }, [currentDate]);
+
+  // Filter events
+  const filteredEvents = useMemo(() => {
+    return events.filter((e) => {
+      if (!search.trim()) return true;
+      const term = search.toLowerCase();
+      return (
+        e.title.toLowerCase().includes(term) ||
+        (e.description && e.description.toLowerCase().includes(term)) ||
+        (e.location && e.location.toLowerCase().includes(term))
+      );
+    });
+  }, [events, search]);
+
+  // Events indexed by date key (YYYY-MM-DD)
+  const eventsByDate = useMemo(() => {
+    const map: Record<string, CompanyEvent[]> = {};
+    filteredEvents.forEach((e) => {
+      const key = getLocalDateKey(new Date(e.start_time));
+      if (!map[key]) map[key] = [];
+      map[key].push(e);
+    });
+    return map;
+  }, [filteredEvents]);
+
+  // Events for selected date
+  const selectedDateEvents = useMemo(() => {
+    if (!selectedDateKey) return [];
+    return eventsByDate[selectedDateKey] || [];
+  }, [selectedDateKey, eventsByDate]);
+
+  // Month navigation
+  const handlePrevMonth = () => {
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+  };
+  const handleNextMonth = () => {
+    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+  };
+  const handleGoToday = () => {
+    const now = new Date();
+    setCurrentDate(now);
+    setSelectedDateKey(getLocalDateKey(now));
+  };
+
+  const openNewEventForDate = (dateKey: string) => {
+    setForm({
+      title: '',
+      description: '',
+      location: '',
+      date: dateKey,
+      time: '09:00',
+      duration: '60',
+      selectedAttendees: [],
+    });
+    setShowForm(true);
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      {/* Top Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Agenda Corporativa</h1>
-          <p className="text-slate-400 text-sm mt-1">Marque reuniões com participantes específicos e sincronize com o Google Agenda.</p>
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20">
+              <CalendarDays className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-white tracking-tight">Agenda Corporativa</h1>
+              <p className="text-slate-400 text-xs mt-0.5">
+                Google Calendar Dark UI • Convites com lista de funcionários, notificações e confirmação de presença.
+              </p>
+            </div>
+          </div>
         </div>
-        <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Novo Evento
-        </button>
+
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* View Toggle */}
+          <div className="bg-[#0b1428] p-1 rounded-xl border border-[#172545] flex items-center gap-1">
+            <button
+              onClick={() => setViewMode('month')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === 'month'
+                  ? 'bg-blue-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white hover:bg-[#121f3f]'
+              }`}
+            >
+              Mês (Grade)
+            </button>
+            <button
+              onClick={() => setViewMode('list')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-blue-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white hover:bg-[#121f3f]'
+              }`}
+            >
+              Lista
+            </button>
+          </div>
+
+          <button
+            onClick={() => {
+              setForm({
+                title: '',
+                description: '',
+                location: '',
+                date: getLocalDateKey(new Date()),
+                time: '09:00',
+                duration: '60',
+                selectedAttendees: [],
+              });
+              setShowForm(true);
+            }}
+            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-semibold text-xs shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Criar Evento
+          </button>
+        </div>
       </div>
 
-      {/* Search and Google Calendar connection */}
-      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 space-y-4 shadow-xl">
-        <div className="relative">
+      {/* Google Sync Bar & Search */}
+      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
+        {/* Search */}
+        <div className="relative w-full md:w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar reuniões por título, local ou detalhes..."
-            className="w-full pl-4 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+            placeholder="Pesquisar por título, local ou pauta..."
+            className="w-full pl-9 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
           />
         </div>
 
-        <div className="flex items-center justify-between flex-wrap gap-3 pt-2 border-t border-[#172545]">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center border border-blue-400/30">
-              <GoogleIcon className="w-4 h-4 text-white" />
+        {/* Google Status */}
+        <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#070d1e] border border-[#1e2d54] flex items-center justify-center">
+              <GoogleIcon className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-white text-xs">Google Agenda Sync</h3>
+              <p className="text-xs font-semibold text-white">Google Agenda</p>
               {googleConnected ? (
                 <p className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
-                  <Check className="w-3.5 h-3.5" />
-                  Conectado{googleEmail ? ` · ${googleEmail}` : ''}
+                  <Check className="w-3 h-3" />
+                  Sincronizado {googleEmail ? `(${googleEmail})` : ''}
                 </p>
               ) : (
-                <p className="text-[11px] text-slate-400">Não conectado — sincronize eventos com alerta de 30min</p>
+                <p className="text-[11px] text-slate-400">Não conectado</p>
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div>
             {googleConnected ? (
-              <>
-                <button
-                  onClick={checkGoogleStatus}
-                  className="text-xs px-3 py-1.5 rounded-xl border border-[#1e2d54] text-slate-300 hover:bg-[#121f3f] transition-colors cursor-pointer"
-                >
-                  Verificar Status
-                </button>
-                <button
-                  onClick={handleDisconnectGoogle}
-                  className="text-xs px-3 py-1.5 rounded-xl border border-red-900/50 text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer"
-                >
-                  Desconectar
-                </button>
-              </>
+              <button
+                onClick={handleDisconnectGoogle}
+                className="text-[11px] px-3 py-1.5 rounded-lg border border-red-900/50 text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer"
+              >
+                Desconectar
+              </button>
             ) : (
               <button
                 onClick={handleConnectGoogle}
-                className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium hover:from-blue-500 hover:to-indigo-500 transition-all shadow-md cursor-pointer"
+                className="flex items-center gap-1.5 text-[11px] px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium transition-all shadow cursor-pointer"
               >
                 <GoogleIcon className="w-3.5 h-3.5" />
-                Conectar Google Agenda
+                Conectar Conta Google
               </button>
             )}
           </div>
         </div>
       </div>
 
+      {/* Sync Message Alert */}
       {syncMessage && (
         <div
           className={`flex items-center justify-between gap-2 text-xs font-medium rounded-xl px-4 py-3 border transition-all ${
@@ -568,131 +923,622 @@ export function Calendar({ currentEmployee, employees }: Props) {
         </div>
       )}
 
-      {loading ? (
-        <div className="text-center py-20 text-slate-500">Carregando eventos da agenda...</div>
-      ) : events.length === 0 ? (
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
-          <CalendarDays className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
-          <p className="text-slate-400 text-sm">Nenhum evento na sua agenda.</p>
+      {/* Month Navigation Toolbar */}
+      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-3 shadow-xl flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleGoToday}
+            className="px-3 py-1.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-200 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+          >
+            Hoje
+          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={handlePrevMonth}
+              className="p-1.5 hover:bg-[#121f3f] rounded-xl text-slate-300 hover:text-white transition-colors cursor-pointer"
+              title="Mês Anterior"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              onClick={handleNextMonth}
+              className="p-1.5 hover:bg-[#121f3f] rounded-xl text-slate-300 hover:text-white transition-colors cursor-pointer"
+              title="Próximo Mês"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+          <h2 className="text-lg font-bold text-white tracking-wide ml-2 capitalize">
+            {currentDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
+          </h2>
+        </div>
+
+        <div className="text-xs text-slate-400 font-medium hidden sm:block">
+          {events.length} evento(s) agendado(s)
+        </div>
+      </div>
+
+      {/* Main Calendar View: Month Grid (Google Calendar Dark Mode) */}
+      {viewMode === 'month' ? (
+        <div className="bg-[#070d1e] rounded-2xl border border-[#172545] overflow-hidden shadow-2xl">
+          {/* Weekday Column Headers */}
+          <div className="grid grid-cols-7 border-b border-[#172545] bg-[#0b1428]">
+            {WEEK_DAYS.map((day, idx) => (
+              <div
+                key={day}
+                className={`py-3 text-center text-xs font-bold uppercase tracking-wider ${
+                  idx === 0 || idx === 6 ? 'text-slate-500' : 'text-slate-400'
+                }`}
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+
+          {/* Day Cells Grid */}
+          <div className="grid grid-cols-7 divide-x divide-y divide-[#172545] bg-[#070d1e]">
+            {calendarGrid.map((day) => {
+              const dayEvents = eventsByDate[day.dateKey] || [];
+              const isSelected = selectedDateKey === day.dateKey;
+
+              return (
+                <div
+                  key={day.dateKey}
+                  onClick={() => {
+                    setSelectedDateKey(day.dateKey);
+                    if (dayEvents.length === 1) {
+                      setSelectedEvent(dayEvents[0]);
+                    }
+                  }}
+                  className={`min-h-[110px] sm:min-h-[125px] p-1.5 sm:p-2 flex flex-col justify-between transition-all cursor-pointer group relative ${
+                    !day.isCurrentMonth
+                      ? 'bg-[#050914]/50 opacity-40 hover:opacity-75'
+                      : 'hover:bg-[#0b1428]/80'
+                  } ${isSelected ? 'ring-2 ring-blue-500 ring-inset bg-blue-950/20' : ''}`}
+                >
+                  {/* Top Bar: Day Number */}
+                  <div className="flex items-center justify-between mb-1">
+                    {day.isToday ? (
+                      <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-md shadow-blue-600/40">
+                        {day.dayNumber}
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-xs font-semibold px-1 ${
+                          day.isCurrentMonth ? 'text-slate-300' : 'text-slate-600'
+                        }`}
+                      >
+                        {day.dayNumber}
+                      </span>
+                    )}
+
+                    {/* Quick "+" add button on hover */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openNewEventForDate(day.dateKey);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-blue-600 text-slate-400 hover:text-white rounded-md transition-all text-[10px]"
+                      title="Adicionar evento nesta data"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  {/* Event Pills List */}
+                  <div className="flex-1 space-y-1 overflow-hidden">
+                    {dayEvents.slice(0, 3).map((ev) => {
+                      const startTimeStr = formatTimeString(ev.start_time);
+                      const isCreator = currentEmployee?.id === ev.created_by;
+                      const myAttendance = (attendeesMap[ev.id] || []).find(
+                        (a) => a.employee_id === currentEmployee?.id
+                      );
+                      const isAccepted = isCreator || myAttendance?.status === 'accepted';
+
+                      return (
+                        <div
+                          key={ev.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedDateKey(day.dateKey);
+                            setSelectedEvent(ev);
+                          }}
+                          className={`text-[11px] font-medium px-1.5 py-0.5 rounded-md truncate transition-all flex items-center gap-1 border ${
+                            isAccepted
+                              ? 'bg-blue-950/60 border-blue-800/60 text-blue-200 hover:bg-blue-900/80'
+                              : 'bg-amber-950/50 border-amber-800/50 text-amber-200 hover:bg-amber-900/70'
+                          }`}
+                          title={`${startTimeStr} ${ev.title}`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              isAccepted ? 'bg-blue-400' : 'bg-amber-400'
+                            }`}
+                          />
+                          <span className="text-[10px] opacity-80 shrink-0">{startTimeStr}</span>
+                          <span className="truncate">{ev.title}</span>
+                        </div>
+                      );
+                    })}
+
+                    {dayEvents.length > 3 && (
+                      <p className="text-[10px] text-blue-400 font-semibold pl-1 hover:underline">
+                        +{dayEvents.length - 3} mais
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : (
-        <div className="space-y-8">
-          {Object.entries(grouped).map(([month, evs]) => (
-            <div key={month}>
-              <h2 className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3">{month}</h2>
-              <div className="space-y-3">
-                {evs.map((e) => {
-                  const d = new Date(e.start_time);
-                  const isPast = d < today;
-                  const attendees = attendeesMap[e.id] || [];
-                  const isSyncingThis = syncingEventId === e.id;
-                  const isSynced = Boolean(e.google_event_id);
+        /* List View */
+        <div className="space-y-4">
+          {filteredEvents.length === 0 ? (
+            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
+              <CalendarDays className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
+              <p className="text-slate-400 text-sm">Nenhum evento encontrado para os filtros atuais.</p>
+            </div>
+          ) : (
+            filteredEvents.map((e) => {
+              const d = new Date(e.start_time);
+              const attendees = attendeesMap[e.id] || [];
+              const isSynced = Boolean(e.google_event_id);
+              const myAttendance = attendees.find((a) => a.employee_id === currentEmployee?.id);
+              const isCreator = currentEmployee?.id === e.created_by;
+
+              return (
+                <div
+                  key={e.id}
+                  onClick={() => {
+                    setSelectedDateKey(getLocalDateKey(d));
+                    setSelectedEvent(e);
+                  }}
+                  className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl hover:border-blue-500/40 transition-all cursor-pointer group"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="w-14 h-14 rounded-xl bg-gradient-to-b from-blue-600 to-indigo-700 flex flex-col items-center justify-center shrink-0 text-white shadow-lg border border-blue-400/30">
+                      <span className="text-[10px] font-bold uppercase opacity-90">
+                        {d.toLocaleDateString('pt-BR', { month: 'short' })}
+                      </span>
+                      <span className="text-xl font-extrabold leading-none">{d.getDate()}</span>
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-bold text-white text-base group-hover:text-blue-300 transition-colors">
+                          {e.title}
+                        </h3>
+                        {isSynced && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 bg-emerald-950/50 border border-emerald-800/40 px-2 py-0.5 rounded-full">
+                            <Check className="w-3 h-3" />
+                            No Google Agenda
+                          </span>
+                        )}
+                        {myAttendance && (
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                              myAttendance.status === 'accepted'
+                                ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/50'
+                                : myAttendance.status === 'declined'
+                                ? 'bg-red-950/60 text-red-400 border-red-800/50'
+                                : 'bg-amber-950/60 text-amber-400 border-amber-800/50'
+                            }`}
+                          >
+                            {myAttendance.status === 'accepted'
+                              ? 'Presença Confirmada'
+                              : myAttendance.status === 'declined'
+                              ? 'Recusado'
+                              : 'Convite Pendente'}
+                          </span>
+                        )}
+                      </div>
+
+                      {e.description && (
+                        <p className="text-xs text-slate-400 mt-1 line-clamp-2">{e.description}</p>
+                      )}
+
+                      <div className="flex items-center gap-4 mt-2 text-xs text-slate-400 flex-wrap">
+                        <span className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-blue-400" />
+                          {formatTimeString(e.start_time)}
+                          {e.end_time && ` — ${formatTimeString(e.end_time)}`}
+                          <span className="text-slate-500 font-medium">
+                            ({formatDuration(e.start_time, e.end_time)})
+                          </span>
+                        </span>
+                        {e.location && (
+                          <span className="flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+                            {e.location}
+                          </span>
+                        )}
+                      </div>
+
+                      {attendees.length > 0 && (
+                        <div className="flex items-center gap-2 mt-3 pt-2 border-t border-[#172545]">
+                          <Users className="w-3.5 h-3.5 text-slate-400" />
+                          <div className="flex -space-x-2">
+                            {attendees.slice(0, 6).map(
+                              (a) =>
+                                a.employee && (
+                                  <div
+                                    key={a.id}
+                                    className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-[10px] font-bold border-2 border-[#0b1428]"
+                                    title={`${a.employee.name} (${a.status})`}
+                                  >
+                                    {a.employee.name.charAt(0).toUpperCase()}
+                                  </div>
+                                )
+                            )}
+                          </div>
+                          <span className="text-xs text-slate-400 font-medium">
+                            {attendees.length} participante(s)
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Date & Event Details Modal (Opens when user clicks on any date cell or event) */}
+      {selectedDateKey && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={() => {
+            setSelectedDateKey(null);
+            setSelectedEvent(null);
+          }}
+        >
+          <div
+            className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-2xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-sm shadow-md">
+                  <CalendarIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-white capitalize">
+                    {formatDateString(selectedDateKey)}
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    {selectedDateEvents.length} compromisso(s) agendado(s)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => openNewEventForDate(selectedDateKey)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-xs transition-all shadow cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Novo Evento</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedDateKey(null);
+                    setSelectedEvent(null);
+                  }}
+                  className="p-2 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Events on this Date */}
+            {selectedDateEvents.length === 0 ? (
+              <div className="p-8 text-center bg-[#070d1e] rounded-2xl border border-[#172545]">
+                <CalendarDays className="w-10 h-10 text-slate-600 mx-auto mb-2 opacity-40" />
+                <p className="text-slate-300 text-sm font-semibold">Nenhum evento para esta data.</p>
+                <p className="text-slate-500 text-xs mt-1">Clique em "Novo Evento" para agendar uma reunião.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {selectedDateEvents.map((ev) => {
+                  const attendees = attendeesMap[ev.id] || [];
+                  const creator = employees.find((e) => e.id === ev.created_by);
+                  const isCreator = currentEmployee?.id === ev.created_by;
+                  const myAttendance = attendees.find((a) => a.employee_id === currentEmployee?.id);
+                  const isSynced = Boolean(ev.google_event_id);
+                  const isSyncingThis = syncingEventId === ev.id;
+
+                  const confirmedCount = attendees.filter((a) => a.status === 'accepted').length;
+                  const pendingCount = attendees.filter((a) => a.status === 'pending').length;
+                  const declinedCount = attendees.filter((a) => a.status === 'declined').length;
 
                   return (
                     <div
-                      key={e.id}
-                      className={`bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl hover:border-blue-500/30 transition-all group ${
-                        isPast ? 'opacity-50' : ''
-                      }`}
+                      key={ev.id}
+                      className="bg-[#070d1e] rounded-2xl border border-[#1e2d54] p-5 space-y-4 shadow-lg"
                     >
-                      <div className="flex items-start gap-4">
-                        <div className="w-14 h-14 rounded-xl bg-gradient-to-b from-blue-600 to-indigo-700 flex flex-col items-center justify-center shrink-0 text-white shadow-lg border border-blue-400/30">
-                          <span className="text-[10px] font-bold uppercase opacity-90">{d.toLocaleDateString('pt-BR', { month: 'short' })}</span>
-                          <span className="text-xl font-extrabold leading-none">{d.getDate()}</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="font-bold text-white text-base">{e.title}</h3>
-                            {isSynced && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400 bg-emerald-950/50 border border-emerald-800/40 px-2 py-0.5 rounded-full">
-                                <Check className="w-3 h-3" />
-                                No Google Agenda
-                              </span>
-                            )}
-                          </div>
-                          {e.description && <p className="text-xs text-slate-400 mt-1">{e.description}</p>}
-                          <div className="flex items-center gap-4 mt-2.5 text-xs text-slate-400 flex-wrap">
-                            <span className="flex items-center gap-1.5">
-                              <Clock className="w-3.5 h-3.5 text-blue-400" />
-                              {d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                              {e.end_time && ` — ${new Date(e.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
+                      {/* Title and Top Badges */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="text-lg font-bold text-white">{ev.title}</h3>
+                          <div className="flex items-center gap-3 text-xs text-slate-400 mt-1 flex-wrap">
+                            <span className="flex items-center gap-1 text-blue-400 font-semibold">
+                              <Clock className="w-3.5 h-3.5" />
+                              {formatTimeString(ev.start_time)}
+                              {ev.end_time && ` — ${formatTimeString(ev.end_time)}`}
                             </span>
-                            {e.location && (
-                              <span className="flex items-center gap-1.5">
-                                <MapPin className="w-3.5 h-3.5 text-cyan-400" />
-                                {e.location}
-                              </span>
-                            )}
+                            <span className="px-2 py-0.5 rounded-full bg-blue-950/80 text-blue-300 border border-blue-800/40 text-[11px] font-medium">
+                              Duração: {formatDuration(ev.start_time, ev.end_time)}
+                            </span>
                           </div>
-                          {attendees.length > 0 && (
-                            <div className="flex items-center gap-2 mt-3 pt-2 border-t border-[#172545]">
-                              <Users className="w-3.5 h-3.5 text-slate-400" />
-                              <div className="flex -space-x-2">
-                                {attendees.map((a) => (
-                                  a.employee && (
-                                    <div
-                                      key={a.id}
-                                      className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold border-2 border-[#0b1428]"
-                                      title={a.employee.name}
-                                    >
-                                      {a.employee.name.charAt(0).toUpperCase()}
-                                    </div>
-                                  )
-                                ))}
-                              </div>
-                              <span className="text-xs text-slate-400 font-medium">
-                                {attendees.length} convidado(s)
-                              </span>
-                            </div>
-                          )}
                         </div>
 
+                        {/* Delete / Actions */}
                         <div className="flex items-center gap-1">
-                          {!isSynced && (
+                          {isCreator && (
                             <button
-                              onClick={() => handleSyncSingleEvent(e)}
-                              disabled={isSyncingThis}
-                              title="Sincronizar este evento com o Google Agenda"
-                              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl border border-blue-800/40 text-blue-300 hover:bg-blue-900/40 hover:text-white transition-all cursor-pointer disabled:opacity-50"
+                              onClick={() => handleDelete(ev.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer"
+                              title="Excluir evento"
                             >
-                              {isSyncingThis ? (
-                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <GoogleIcon className="w-3.5 h-3.5" />
-                              )}
-                              <span className="hidden sm:inline">Sincronizar</span>
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           )}
-                          <button
-                            onClick={() => handleDelete(e.id)}
-                            className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all cursor-pointer"
-                            title="Excluir evento"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
                         </div>
+                      </div>
+
+                      {/* Location / Meeting link */}
+                      {ev.location && (
+                        <div className="flex items-center gap-2 text-xs text-slate-300 bg-[#0b1428] px-3.5 py-2.5 rounded-xl border border-[#172545]">
+                          {ev.location.toLowerCase().includes('meet') ||
+                          ev.location.toLowerCase().includes('zoom') ||
+                          ev.location.toLowerCase().includes('http') ? (
+                            <Video className="w-4 h-4 text-emerald-400 shrink-0" />
+                          ) : (
+                            <MapPin className="w-4 h-4 text-cyan-400 shrink-0" />
+                          )}
+                          <span className="font-medium">{ev.location}</span>
+                          {ev.location.startsWith('http') && (
+                            <a
+                              href={ev.location}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ml-auto text-blue-400 hover:underline flex items-center gap-1 font-semibold text-[11px]"
+                            >
+                              Abrir link <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Observações / Descrição */}
+                      {ev.description && (
+                        <div className="bg-[#0b1428] p-3.5 rounded-xl border border-[#172545]">
+                          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-slate-400" />
+                            Observações / Pauta
+                          </p>
+                          <p className="text-xs text-slate-200 whitespace-pre-line leading-relaxed">
+                            {ev.description}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Organizer */}
+                      {creator && (
+                        <div className="flex items-center gap-2 text-xs text-slate-400">
+                          <span className="font-semibold text-slate-400">Organizador:</span>
+                          <div className="flex items-center gap-1.5 bg-[#0b1428] px-2.5 py-1 rounded-lg border border-[#172545]">
+                            <div className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
+                              {creator.name.charAt(0).toUpperCase()}
+                            </div>
+                            <span className="text-slate-200 font-medium">{creator.name}</span>
+                            <span className="text-[10px] text-slate-500">({creator.department})</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Attendees and RSVP list */}
+                      <div className="space-y-2 pt-2 border-t border-[#172545]">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-blue-400" />
+                            Convidados e Presença ({attendees.length})
+                          </span>
+                          <div className="flex items-center gap-2 text-[10px]">
+                            <span className="text-emerald-400 font-semibold">
+                              {confirmedCount} confirmado(s)
+                            </span>
+                            {pendingCount > 0 && (
+                              <span className="text-amber-400 font-semibold">
+                                • {pendingCount} pendente(s)
+                              </span>
+                            )}
+                            {declinedCount > 0 && (
+                              <span className="text-red-400 font-semibold">
+                                • {declinedCount} recusado(s)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                          {attendees.map((a) => {
+                            const emp = a.employee;
+                            if (!emp) return null;
+                            const isSelf = emp.id === currentEmployee?.id;
+
+                            return (
+                              <div
+                                key={a.id}
+                                className={`flex items-center justify-between gap-2 p-2 rounded-xl border ${
+                                  a.status === 'accepted'
+                                    ? 'bg-emerald-950/20 border-emerald-800/30'
+                                    : a.status === 'declined'
+                                    ? 'bg-red-950/20 border-red-800/30'
+                                    : 'bg-[#0b1428] border-[#172545]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                                    {emp.name.charAt(0).toUpperCase()}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-slate-200 truncate">
+                                      {emp.name} {isSelf && <span className="text-blue-400">(Você)</span>}
+                                    </p>
+                                    <p className="text-[10px] text-slate-400 truncate">{emp.department}</p>
+                                  </div>
+                                </div>
+
+                                <div className="shrink-0">
+                                  {a.status === 'accepted' ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-800/40">
+                                      <CheckCircle2 className="w-3 h-3" /> Confirmado
+                                    </span>
+                                  ) : a.status === 'declined' ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-400 bg-red-950/60 px-2 py-0.5 rounded-md border border-red-800/40">
+                                      <XCircle className="w-3 h-3" /> Recusado
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded-md border border-amber-800/40">
+                                      <HelpCircle className="w-3 h-3" /> Pendente
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* RSVP Action for current user if invited and not creator */}
+                      {myAttendance && !isCreator && (
+                        <div className="p-3.5 bg-[#0b1428] rounded-xl border border-blue-900/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-bold text-white">Sua Presença neste Evento</p>
+                            <p className="text-[11px] text-slate-400">
+                              {myAttendance.status === 'accepted'
+                                ? 'Você confirmou presença. Caso aceite, sincroniza no seu Google Agenda.'
+                                : myAttendance.status === 'declined'
+                                ? 'Você marcou como recusado.'
+                                : 'Você foi convidado! Confirme se irá participar.'}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              onClick={() => handleRsvp(ev.id, 'accepted')}
+                              disabled={myAttendance.status === 'accepted'}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                myAttendance.status === 'accepted'
+                                  ? 'bg-emerald-600 text-white opacity-80 cursor-default'
+                                  : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              {myAttendance.status === 'accepted' ? 'Confirmado' : 'Aceitar Presença'}
+                            </button>
+                            <button
+                              onClick={() => handleRsvp(ev.id, 'declined')}
+                              disabled={myAttendance.status === 'declined'}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                myAttendance.status === 'declined'
+                                  ? 'bg-red-600 text-white opacity-80 cursor-default'
+                                  : 'bg-[#142347] hover:bg-red-950/60 text-slate-300 hover:text-red-300 border border-[#1e2d54]'
+                              }`}
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              Recusar
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Google Sync button for this event */}
+                      <div className="flex items-center justify-between pt-2 text-xs text-slate-400">
+                        {isSynced ? (
+                          <span className="text-emerald-400 flex items-center gap-1 text-[11px] font-medium">
+                            <Check className="w-3.5 h-3.5" /> Sincronizado no Google Agenda
+                          </span>
+                        ) : (
+                          <button
+                            onClick={async () => {
+                              if (!googleConnected) {
+                                handleConnectGoogle();
+                                return;
+                              }
+                              setSyncingEventId(ev.id);
+                              const atts = attendees.map((a) => a.employee_id);
+                              const res = await syncToGoogle(ev.id, ev, atts);
+                              if (res.success) {
+                                setSyncMessage({
+                                  text: `Evento "${ev.title}" salvo no seu Google Agenda!`,
+                                  type: 'success',
+                                });
+                              } else {
+                                setSyncMessage({ text: res.error || 'Erro ao sincronizar', type: 'error' });
+                              }
+                              setSyncingEventId(null);
+                            }}
+                            disabled={isSyncingThis}
+                            className="flex items-center gap-1.5 text-blue-400 hover:text-blue-300 font-semibold cursor-pointer text-xs"
+                          >
+                            {isSyncingThis ? (
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <GoogleIcon className="w-3.5 h-3.5" />
+                            )}
+                            Salvar no Google Agenda
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
-          ))}
+            )}
+          </div>
         </div>
       )}
 
+      {/* Create Event Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4" onClick={() => !submitting && setShowForm(false)}>
-          <div className="bg-[#0b1428] border border-[#172545] rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="text-xl font-bold text-white">Novo Evento na Agenda</h2>
-              <button onClick={() => !submitting && setShowForm(false)} className="p-2 rounded-lg hover:bg-[#142347] text-slate-400 cursor-pointer" disabled={submitting}>
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={() => !submitting && setShowForm(false)}
+        >
+          <div
+            className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#172545] pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <h2 className="text-xl font-bold text-white">Criar Novo Evento</h2>
+              </div>
+              <button
+                onClick={() => !submitting && setShowForm(false)}
+                className="p-2 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white cursor-pointer"
+                disabled={submitting}
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Title */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Título do Evento</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Título do Evento *
+                </label>
                 <input
                   type="text"
                   value={form.title}
@@ -700,32 +1546,14 @@ export function Calendar({ currentEmployee, employees }: Props) {
                   required
                   autoFocus
                   className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
-                  placeholder="Ex: Reunião de Alinhamento"
+                  placeholder="Ex: [NewShop] Alinhamento de Projeto"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Descrição</label>
-                <textarea
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  rows={2}
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all resize-none"
-                  placeholder="Pauta ou detalhes da reunião..."
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Local ou Link</label>
-                <input
-                  type="text"
-                  value={form.location}
-                  onChange={(e) => setForm({ ...form, location: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
-                  placeholder="Ex: Sala de Reunião 1 ou Link do Meet"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
+
+              {/* Date & Time & Duration */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data *</label>
                   <input
                     type="date"
                     value={form.date}
@@ -735,7 +1563,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Hora</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Horário *</label>
                   <input
                     type="time"
                     value={form.time}
@@ -745,71 +1573,173 @@ export function Calendar({ currentEmployee, employees }: Props) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Duração (min)</label>
-                  <input
-                    type="number"
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Duração</label>
+                  <select
                     value={form.duration}
                     onChange={(e) => setForm({ ...form, duration: e.target.value })}
-                    placeholder="60"
                     className="w-full px-3 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
-                  />
+                  >
+                    <option value="15">15 minutos</option>
+                    <option value="30">30 minutos</option>
+                    <option value="45">45 minutos</option>
+                    <option value="60">1 hora</option>
+                    <option value="90">1h 30min</option>
+                    <option value="120">2 horas</option>
+                    <option value="180">3 horas</option>
+                  </select>
                 </div>
               </div>
 
-              {/* Attendees selector */}
+              {/* Location or Link */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Convidados ({form.selectedAttendees.length} selecionado{form.selectedAttendees.length !== 1 ? 's' : ''})
+                  Localização ou Link da Reunião
                 </label>
-                <p className="text-xs text-slate-400 mb-2">Apenas você e os convidados visualizarão este evento.</p>
-                <div className="max-h-40 overflow-y-auto border border-[#172545] bg-[#070d1e] rounded-xl divide-y divide-[#172545]">
-                  {employees
-                    .filter((e) => e.id !== currentEmployee?.id)
-                    .map((emp) => (
-                      <label
-                        key={emp.id}
-                        className={`flex items-center gap-3 p-2.5 cursor-pointer transition-colors ${
-                          form.selectedAttendees.includes(emp.id) ? 'bg-blue-950/50' : 'hover:bg-[#121f3f]'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={form.selectedAttendees.includes(emp.id)}
-                          onChange={() => toggleAttendee(emp.id)}
-                          className="w-4 h-4 rounded border-[#1e2d54] text-blue-600 focus:ring-blue-500 bg-[#070d1e]"
-                        />
-                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold">
-                          {emp.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-slate-200 truncate">{emp.name}</p>
-                          <p className="text-[11px] text-slate-400 truncate">{emp.email}</p>
-                        </div>
-                      </label>
-                    ))}
+                <input
+                  type="text"
+                  value={form.location}
+                  onChange={(e) => setForm({ ...form, location: e.target.value })}
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
+                  placeholder="Ex: Google Meet, Sala de Reunião 1 ou Link"
+                />
+                <div className="flex items-center gap-2 mt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, location: 'Google Meet' })}
+                    className="text-[11px] px-2 py-0.5 rounded-md bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-blue-400 transition-colors"
+                  >
+                    + Google Meet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, location: 'Sala de Reunião Principal' })}
+                    className="text-[11px] px-2 py-0.5 rounded-md bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-blue-400 transition-colors"
+                  >
+                    + Sala Principal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, location: 'Presencial - Escritório' })}
+                    className="text-[11px] px-2 py-0.5 rounded-md bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-blue-400 transition-colors"
+                  >
+                    + Presencial
+                  </button>
                 </div>
               </div>
+
+              {/* Observações / Descrição */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Observações / Pauta
+                </label>
+                <textarea
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  rows={3}
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all resize-none"
+                  placeholder="Descreva a pauta da reunião, itens a serem discutidos ou observações para os convidados..."
+                />
+              </div>
+
+              {/* Attendees Picker with Full Intranet Employee Directory */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Convidados ({form.selectedAttendees.length} selecionado(s))
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSelectAllAttendees}
+                    className="text-xs text-blue-400 hover:text-blue-300 font-medium"
+                  >
+                    {form.selectedAttendees.length ===
+                    employees.filter((e) => e.id !== currentEmployee?.id).length
+                      ? 'Desmarcar Todos'
+                      : 'Selecionar Todos'}
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-400 mb-2">
+                  Cada convidado receberá uma notificação na intranet e poderá confirmar presença.
+                </p>
+
+                {/* Search attendee input */}
+                <div className="relative mb-2">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={attendeeSearch}
+                    onChange={(e) => setAttendeeSearch(e.target.value)}
+                    placeholder="Filtrar por nome, cargo ou departamento..."
+                    className="w-full pl-8 pr-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div className="max-h-44 overflow-y-auto border border-[#172545] bg-[#070d1e] rounded-xl divide-y divide-[#172545]">
+                  {employees
+                    .filter((e) => e.id !== currentEmployee?.id)
+                    .filter((e) => {
+                      if (!attendeeSearch.trim()) return true;
+                      const q = attendeeSearch.toLowerCase();
+                      return (
+                        e.name.toLowerCase().includes(q) ||
+                        e.department.toLowerCase().includes(q) ||
+                        (e.position && e.position.toLowerCase().includes(q)) ||
+                        e.email.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((emp) => {
+                      const isChecked = form.selectedAttendees.includes(emp.id);
+                      return (
+                        <label
+                          key={emp.id}
+                          className={`flex items-center gap-3 p-2.5 cursor-pointer transition-colors ${
+                            isChecked ? 'bg-blue-950/40' : 'hover:bg-[#121f3f]'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleAttendee(emp.id)}
+                            className="w-4 h-4 rounded border-[#1e2d54] text-blue-600 focus:ring-blue-500 bg-[#070d1e]"
+                          />
+                          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                            {emp.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-semibold text-slate-200 truncate">{emp.name}</p>
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {emp.department} {emp.position ? `• ${emp.position}` : ''}
+                            </p>
+                          </div>
+                        </label>
+                      );
+                    })}
+                </div>
+              </div>
+
               {googleConnected && (
-                <div className="flex items-center gap-2 text-xs text-blue-400 bg-blue-950/40 rounded-xl p-3 border border-blue-800/50 font-medium">
-                  <GoogleIcon className="w-4 h-4 shrink-0 text-white" />
-                  Sincronização com o Google Agenda ativa (alerta 30min antes).
+                <div className="flex items-center gap-2 text-xs text-blue-300 bg-blue-950/40 rounded-xl p-3 border border-blue-800/50 font-medium">
+                  <GoogleIcon className="w-4 h-4 shrink-0" />
+                  Sincronização automática com o Google Agenda com lembrete de 30 minutos ativa.
                 </div>
               )}
-              <div className="flex gap-3 justify-end pt-2">
+
+              {/* Submit Buttons */}
+              <div className="flex gap-3 justify-end pt-2 border-t border-[#172545]">
                 <button
                   type="button"
                   onClick={() => !submitting && setShowForm(false)}
                   disabled={submitting}
-                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 font-medium text-sm hover:bg-[#121f3f] transition-all disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 font-semibold text-xs hover:bg-[#121f3f] transition-all disabled:opacity-50 cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  {submitting ? 'Salvando...' : 'Salvar Evento'}
+                  {submitting ? 'Salvando & Enviando Convites...' : 'Salvar e Convidar'}
                 </button>
               </div>
             </form>

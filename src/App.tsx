@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase, type Employee } from '@/lib/supabase';
 import { Sidebar } from '@/components/Sidebar';
 import { Dashboard } from '@/components/Dashboard';
@@ -13,9 +13,31 @@ import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
 import { NotificationsModal, type NotificationItem } from '@/components/NotificationsModal';
 import { PrivacyPolicyModal, LgpdModal, TermsModal } from '@/components/LegalModals';
-import { Upload, Check, Pencil, Shield, Scale, FileText } from 'lucide-react';
+import { Upload, Check, Shield, Scale, FileText } from 'lucide-react';
 
-export type View = 'dashboard' | 'announcements' | 'calendar' | 'forms' | 'spreadsheets' | 'chat' | 'employees' | 'companies' | 'profile';
+export type View =
+  | 'dashboard'
+  | 'announcements'
+  | 'calendar'
+  | 'forms'
+  | 'spreadsheets'
+  | 'chat'
+  | 'employees'
+  | 'companies'
+  | 'profile';
+
+function formatRelativeTime(dateStr: string): string {
+  const diffMs = Date.now() - new Date(dateStr).getTime();
+  const diffSec = Math.floor(diffMs / 1000);
+  if (diffSec < 60) return 'Agora';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `Há ${diffMin} min`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `Há ${diffHours}h`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return 'Ontem';
+  return `Há ${diffDays} dias`;
+}
 
 function App() {
   const [view, setView] = useState<View>('dashboard');
@@ -23,6 +45,9 @@ function App() {
   const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
+
+  // Selected event for Calendar deep link
+  const [selectedCalendarEventId, setSelectedCalendarEventId] = useState<string | null>(null);
 
   // Profile Edit State
   const [editName, setEditName] = useState('');
@@ -36,75 +61,57 @@ function App() {
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showLgpdModal, setShowLgpdModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: '1',
-      type: 'announcement',
-      title: 'Novo Comunicado Oficial',
-      subtitle: 'Diretoria publicou um aviso importante.',
-      timestamp: 'Há 10 min',
-      read: false,
-      targetView: 'announcements',
-    },
-    {
-      id: '2',
-      type: 'event',
-      title: 'Reunião de Alinhamento',
-      subtitle: 'Você foi convidado para um novo evento.',
-      timestamp: 'Há 30 min',
-      read: false,
-      targetView: 'calendar',
-    },
-  ]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
-  const syncUserEmployee = async (user: any) => {
-    if (!user || !user.email) return;
-
-    // Fetch existing employees
-    const { data: empData } = await supabase.from('employees').select('*').order('name');
-    if (empData) setEmployees(empData as Employee[]);
-
-    // Find by user_id or email
-    const { data: matched } = await supabase
-      .from('employees')
-      .select('*')
-      .or(`user_id.eq.${user.id},email.eq.${user.email}`)
-      .maybeSingle();
-
-    if (matched) {
-      setCurrentEmployee(matched as Employee);
-      setEditName(matched.name);
-      setEditDept(matched.department);
-      setEditPosition(matched.position || '');
-    } else {
-      // Auto create employee for Google login user
-      const userMeta = user.user_metadata || {};
-      const name = userMeta.full_name || userMeta.name || user.email.split('@')[0];
-      const avatarUrl = userMeta.avatar_url || userMeta.picture || null;
-
-      const { data: newEmp } = await supabase
-        .from('employees')
-        .insert({
-          user_id: user.id,
-          email: user.email,
-          name,
-          role: 'funcionario',
-          department: 'Geral',
-          avatar_url: avatarUrl,
-        })
+  // Load real notifications for current employee
+  const loadNotifications = useCallback(async (empId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('notifications')
         .select('*')
-        .single();
+        .eq('employee_id', empId)
+        .order('created_at', { ascending: false })
+        .limit(30);
 
-      if (newEmp) {
-        setCurrentEmployee(newEmp as Employee);
-        setEditName(newEmp.name);
-        setEditDept(newEmp.department);
-        setEditPosition(newEmp.position || '');
-        const { data: updatedList } = await supabase.from('employees').select('*').order('name');
-        if (updatedList) setEmployees(updatedList as Employee[]);
+      if (!error && data && data.length > 0) {
+        const formatted: NotificationItem[] = data.map((n: any) => ({
+          id: n.id,
+          type: n.type || 'general',
+          title: n.title,
+          subtitle: n.subtitle || '',
+          timestamp: formatRelativeTime(n.created_at),
+          read: Boolean(n.read),
+          targetView: (n.target_view as View) || 'calendar',
+          metadata: n.metadata,
+        }));
+        setNotifications(formatted);
+      } else {
+        // Fallback default sample notifications if none in database yet
+        setNotifications([
+          {
+            id: 'sample-1',
+            type: 'announcement',
+            title: 'Novo Comunicado Oficial',
+            subtitle: 'Diretoria publicou um aviso importante.',
+            timestamp: 'Há 10 min',
+            read: false,
+            targetView: 'announcements',
+          },
+          {
+            id: 'sample-2',
+            type: 'event',
+            title: 'Reunião de Alinhamento',
+            subtitle: 'Você foi convidado para um novo evento.',
+            timestamp: 'Há 30 min',
+            read: false,
+            targetView: 'calendar',
+          },
+        ]);
       }
+    } catch (err) {
+      console.warn('Erro ao carregar notificações:', err);
     }
-  };
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -131,6 +138,7 @@ function App() {
             setEditDept(active.department);
             setEditPosition(active.position || '');
             setIsAuthenticated(true);
+            loadNotifications(active.id);
           }
         } catch (e) {
           console.error('Erro ao recuperar sessão salva:', e);
@@ -138,7 +146,16 @@ function App() {
       }
       setLoading(false);
     })();
-  }, []);
+  }, [loadNotifications]);
+
+  // Periodic poll for new notifications every 15 seconds
+  useEffect(() => {
+    if (!currentEmployee) return;
+    const interval = setInterval(() => {
+      loadNotifications(currentEmployee.id);
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [currentEmployee, loadNotifications]);
 
   const refreshEmployees = async () => {
     const { data } = await supabase.from('employees').select('*').order('name');
@@ -152,6 +169,7 @@ function App() {
     setEditPosition(emp.position || '');
     setIsAuthenticated(true);
     localStorage.setItem('orbita_user_session', JSON.stringify(emp));
+    loadNotifications(emp.id);
   };
 
   const handleLogout = async () => {
@@ -171,7 +189,9 @@ function App() {
       if (avatarFile) {
         const fileExt = avatarFile.name.split('.').pop();
         const fileName = `avatars/${currentEmployee.id}-${Date.now()}.${fileExt}`;
-        const { error: uploadErr } = await supabase.storage.from('forms').upload(fileName, avatarFile, { upsert: true });
+        const { error: uploadErr } = await supabase.storage
+          .from('forms')
+          .upload(fileName, avatarFile, { upsert: true });
         if (!uploadErr) {
           const { data: urlData } = supabase.storage.from('forms').getPublicUrl(fileName);
           avatarUrl = urlData.publicUrl;
@@ -202,12 +222,28 @@ function App() {
     }
   };
 
-  const handleMarkAsRead = (id: string) => {
+  const handleMarkAsRead = async (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    if (!id.startsWith('sample-')) {
+      await supabase.from('notifications').update({ read: true }).eq('id', id);
+    }
   };
 
-  const handleMarkAllAsRead = () => {
+  const handleMarkAllAsRead = async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (currentEmployee) {
+      await supabase
+        .from('notifications')
+        .update({ read: true })
+        .eq('employee_id', currentEmployee.id);
+    }
+  };
+
+  const handleSelectNotification = (targetView: View, eventId?: string) => {
+    setView(targetView);
+    if (eventId) {
+      setSelectedCalendarEventId(eventId);
+    }
   };
 
   if (loading) {
@@ -231,7 +267,10 @@ function App() {
     <div className="min-h-screen bg-[#030712] text-slate-100 flex">
       <Sidebar
         view={view}
-        setView={setView}
+        setView={(v) => {
+          setView(v);
+          if (v !== 'calendar') setSelectedCalendarEventId(null);
+        }}
         currentEmployee={currentEmployee}
         unreadNotificationsCount={unreadCount}
         onOpenNotifications={() => setShowNotifications(true)}
@@ -242,7 +281,13 @@ function App() {
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
           {view === 'dashboard' && <Dashboard employees={employees} setView={setView} />}
           {view === 'announcements' && <Announcements currentEmployee={currentEmployee} />}
-          {view === 'calendar' && <Calendar currentEmployee={currentEmployee} employees={employees} />}
+          {view === 'calendar' && (
+            <Calendar
+              currentEmployee={currentEmployee}
+              employees={employees}
+              initialSelectedEventId={selectedCalendarEventId}
+            />
+          )}
           {view === 'forms' && <Forms currentEmployee={currentEmployee} />}
           {view === 'spreadsheets' && <Spreadsheets currentEmployee={currentEmployee} />}
           {view === 'chat' && <Chat currentEmployee={currentEmployee} employees={employees} />}
@@ -253,7 +298,9 @@ function App() {
             <div className="space-y-6">
               <div>
                 <h1 className="text-2xl font-bold text-white tracking-tight">Meu Perfil</h1>
-                <p className="text-slate-400 mt-1 text-sm">Gerencie suas informações pessoais e assinatura digital no sistema Órbita.</p>
+                <p className="text-slate-400 mt-1 text-sm">
+                  Gerencie suas informações pessoais e assinatura digital no sistema Órbita.
+                </p>
               </div>
 
               {currentEmployee && (
@@ -287,14 +334,18 @@ function App() {
                         <h2 className="font-bold text-white text-xl">{currentEmployee.name}</h2>
                         <p className="text-sm text-slate-400">{currentEmployee.email}</p>
                         {avatarFile && (
-                          <p className="text-xs text-blue-400 font-medium mt-1">Nova foto selecionada: {avatarFile.name}</p>
+                          <p className="text-xs text-blue-400 font-medium mt-1">
+                            Nova foto selecionada: {avatarFile.name}
+                          </p>
                         )}
                       </div>
                     </div>
 
                     <div className="grid sm:grid-cols-3 gap-4 pt-2">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">Nome Completo</label>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          Nome Completo
+                        </label>
                         <input
                           type="text"
                           value={editName}
@@ -304,7 +355,9 @@ function App() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">Departamento</label>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          Departamento
+                        </label>
                         <input
                           type="text"
                           value={editDept}
@@ -314,7 +367,9 @@ function App() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">Cargo</label>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1">
+                          Cargo
+                        </label>
                         <input
                           type="text"
                           value={editPosition}
@@ -389,7 +444,7 @@ function App() {
         notifications={notifications}
         onMarkAsRead={handleMarkAsRead}
         onMarkAllAsRead={handleMarkAllAsRead}
-        onSelectNotification={(targetView) => setView(targetView)}
+        onSelectNotification={handleSelectNotification}
       />
 
       {/* Modais Legais e LGPD */}
