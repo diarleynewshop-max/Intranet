@@ -1,5 +1,5 @@
-import React from 'react';
-import { Bell, MessageSquare, Megaphone, Calendar, Check, X, Clock } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bell, MessageSquare, Megaphone, Calendar, Check, X, Clock, CheckCircle2, RefreshCw } from 'lucide-react';
 import type { View } from '@/App';
 
 export interface NotificationItem {
@@ -15,6 +15,7 @@ export interface NotificationItem {
     start_time?: string;
     inviter_name?: string;
     location?: string;
+    status?: 'accepted' | 'declined' | 'pending';
     [key: string]: any;
   } | null;
 }
@@ -26,6 +27,7 @@ interface NotificationsModalProps {
   onMarkAsRead: (id: string) => void;
   onMarkAllAsRead: () => void;
   onSelectNotification: (targetView: View, eventId?: string) => void;
+  onRsvp?: (eventId: string, status: 'accepted' | 'declined', notificationId?: string) => Promise<void>;
 }
 
 export function NotificationsModal({
@@ -35,10 +37,24 @@ export function NotificationsModal({
   onMarkAsRead,
   onMarkAllAsRead,
   onSelectNotification,
+  onRsvp,
 }: NotificationsModalProps) {
+  const [loadingEventId, setLoadingEventId] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const handleQuickRsvp = async (e: React.MouseEvent, eventId: string, status: 'accepted' | 'declined', notifId: string) => {
+    e.stopPropagation();
+    if (!onRsvp) return;
+    setLoadingEventId(eventId);
+    try {
+      await onRsvp(eventId, status, notifId);
+    } finally {
+      setLoadingEventId(null);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-end p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in">
@@ -80,7 +96,7 @@ export function NotificationsModal({
         </div>
 
         {/* Content */}
-        <div className="max-h-[380px] overflow-y-auto divide-y divide-[#172545]">
+        <div className="max-h-[420px] overflow-y-auto divide-y divide-[#172545]">
           {notifications.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-sm">
               <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
@@ -95,6 +111,11 @@ export function NotificationsModal({
                 general: <Bell className="w-4 h-4 text-purple-400" />,
               };
 
+              const isEventInvitation = item.type === 'event' && item.metadata?.event_id && item.title.toLowerCase().includes('convite');
+              const isAccepted = item.metadata?.status === 'accepted';
+              const isDeclined = item.metadata?.status === 'declined';
+              const isLoading = loadingEventId === item.metadata?.event_id;
+
               return (
                 <div
                   key={item.id}
@@ -103,33 +124,70 @@ export function NotificationsModal({
                     onSelectNotification(item.targetView, item.metadata?.event_id);
                     onClose();
                   }}
-                  className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors ${
+                  className={`p-3.5 flex flex-col gap-2 cursor-pointer transition-colors ${
                     !item.read ? 'bg-blue-950/30 hover:bg-blue-900/40' : 'hover:bg-[#121f3f]'
                   }`}
                 >
-                  <div className="p-2 rounded-xl bg-[#070d1e] border border-[#172545] shrink-0">
-                    {iconMap[item.type] || iconMap.general}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <p className={`text-xs font-semibold truncate ${!item.read ? 'text-white' : 'text-slate-300'}`}>
-                        {item.title}
-                      </p>
-                      <span className="text-[10px] text-slate-500 shrink-0 ml-1">{item.timestamp}</span>
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 rounded-xl bg-[#070d1e] border border-[#172545] shrink-0">
+                      {iconMap[item.type] || iconMap.general}
                     </div>
-                    <p className="text-xs text-slate-400 truncate mt-0.5">{item.subtitle}</p>
-                    {item.metadata?.start_time && (
-                      <span className="inline-flex items-center gap-1 text-[10px] text-blue-400 mt-1 font-medium">
-                        <Clock className="w-3 h-3" />
-                        {new Date(item.metadata.start_time).toLocaleDateString('pt-BR')} às{' '}
-                        {new Date(item.metadata.start_time).toLocaleTimeString('pt-BR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
-                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <p className={`text-xs font-semibold truncate ${!item.read ? 'text-white' : 'text-slate-300'}`}>
+                          {item.title}
+                        </p>
+                        <span className="text-[10px] text-slate-500 shrink-0 ml-1">{item.timestamp}</span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-0.5">{item.subtitle}</p>
+                      {item.metadata?.start_time && (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-blue-400 mt-1 font-medium">
+                          <Clock className="w-3 h-3" />
+                          {new Date(item.metadata.start_time).toLocaleDateString('pt-BR')} às{' '}
+                          {new Date(item.metadata.start_time).toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    {!item.read && <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5" />}
                   </div>
-                  {!item.read && <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0 mt-1.5" />}
+
+                  {/* Quick RSVP buttons for event invitations */}
+                  {isEventInvitation && item.metadata?.event_id && onRsvp && (
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#172545]/60 mt-1">
+                      {isAccepted ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-800/40">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Presença Confirmada
+                        </span>
+                      ) : isDeclined ? (
+                        <span className="text-[11px] font-bold text-red-400 bg-red-950/60 px-2 py-0.5 rounded-md border border-red-800/40">
+                          Recusado
+                        </span>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => handleQuickRsvp(e, item.metadata!.event_id!, 'accepted', item.id)}
+                            disabled={isLoading}
+                            className="flex items-center gap-1 px-3 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-bold transition-all shadow cursor-pointer disabled:opacity-50"
+                          >
+                            {isLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                            Aceitar Convite
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleQuickRsvp(e, item.metadata!.event_id!, 'declined', item.id)}
+                            disabled={isLoading}
+                            className="px-2.5 py-1 bg-[#142347] hover:bg-red-950/60 text-slate-300 hover:text-red-300 border border-[#1e2d54] rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                          >
+                            Recusar
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })

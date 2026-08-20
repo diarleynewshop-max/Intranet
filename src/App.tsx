@@ -239,6 +239,136 @@ function App() {
     }
   };
 
+  const handleRsvpFromNotification = async (
+    eventId: string,
+    status: 'accepted' | 'declined',
+    notifId?: string
+  ) => {
+    if (!currentEmployee) return;
+
+    try {
+      // 1. Update or Insert in event_attendees
+      const { data: existing } = await supabase
+        .from('event_attendees')
+        .select('id')
+        .eq('event_id', eventId)
+        .eq('employee_id', currentEmployee.id)
+        .maybeSingle();
+
+      if (existing) {
+        await supabase
+          .from('event_attendees')
+          .update({ status, responded_at: new Date().toISOString() })
+          .eq('id', existing.id);
+      } else {
+        await supabase.from('event_attendees').insert({
+          event_id: eventId,
+          employee_id: currentEmployee.id,
+          status,
+          responded_at: new Date().toISOString(),
+        });
+      }
+
+      // 2. Mark notification as read and update metadata status
+      if (notifId) {
+        setNotifications((prev) =>
+          prev.map((n) =>
+            n.id === notifId
+              ? { ...n, read: true, metadata: { ...n.metadata, status } }
+              : n
+          )
+        );
+        if (!notifId.startsWith('sample-')) {
+          await supabase
+            .from('notifications')
+            .update({
+              read: true,
+              metadata: { status },
+            })
+            .eq('id', notifId);
+        }
+      }
+
+      // 3. If accepted, sync to Google Calendar if employee has token
+      if (status === 'accepted') {
+        const { data: tokenRow } = await supabase
+          .from('google_calendar_tokens')
+          .select('*')
+          .eq('employee_id', currentEmployee.id)
+          .maybeSingle();
+
+        if (tokenRow && tokenRow.access_token) {
+          const { data: evData } = await supabase
+            .from('events')
+            .select('*')
+            .eq('id', eventId)
+            .maybeSingle();
+
+          if (evData) {
+            const startTime = new Date(evData.start_time).toISOString();
+            const endTime = evData.end_time
+              ? new Date(evData.end_time).toISOString()
+              : new Date(new Date(evData.start_time).getTime() + 60 * 60 * 1000).toISOString();
+
+            try {
+              await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${tokenRow.access_token}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  summary: evData.title,
+                  description: evData.description || '',
+                  location: evData.location || '',
+                  start: { dateTime: startTime, timeZone: 'America/Sao_Paulo' },
+                  end: { dateTime: endTime, timeZone: 'America/Sao_Paulo' },
+                  reminders: {
+                    useDefault: false,
+                    overrides: [
+                      { method: 'popup', minutes: 30 },
+                      { method: 'email', minutes: 30 },
+                    ],
+                  },
+                }),
+              });
+            } catch {
+              // ignore
+            }
+          }
+        }
+
+        // Notify creator
+        const { data: ev } = await supabase
+          .from('events')
+          .select('created_by, title')
+          .eq('id', eventId)
+          .maybeSingle();
+
+        if (ev && ev.created_by && ev.created_by !== currentEmployee.id) {
+          await supabase.from('notifications').insert({
+            employee_id: ev.created_by,
+            type: 'event',
+            title: `Presença Confirmada: ${ev.title}`,
+            subtitle: `${currentEmployee.name} confirmou presença no seu evento.`,
+            target_view: 'calendar',
+            read: false,
+            metadata: { event_id: eventId, attendee_id: currentEmployee.id, status: 'accepted' },
+          });
+        }
+      }
+
+      alert(
+        status === 'accepted'
+          ? 'Presença confirmada com sucesso! O evento está na sua agenda.'
+          : 'Você recusou o convite para este evento.'
+      );
+    } catch (err: any) {
+      console.error('Erro ao responder convite:', err);
+      alert('Erro ao responder convite: ' + err.message);
+    }
+  };
+
   const handleSelectNotification = (targetView: View, eventId?: string) => {
     setView(targetView);
     if (eventId) {
@@ -445,6 +575,7 @@ function App() {
         onMarkAsRead={handleMarkAsRead}
         onMarkAllAsRead={handleMarkAllAsRead}
         onSelectNotification={handleSelectNotification}
+        onRsvp={handleRsvpFromNotification}
       />
 
       {/* Modais Legais e LGPD */}

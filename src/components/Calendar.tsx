@@ -20,7 +20,6 @@ import {
   Calendar as CalendarIcon,
   Video,
   ExternalLink,
-  Filter,
 } from 'lucide-react';
 import {
   supabase,
@@ -122,6 +121,8 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
   // Selected Date / Event Details Modal
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CompanyEvent | null>(null);
+  const [modalMessage, setModalMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
+  const [rsvpLoadingEventId, setRsvpLoadingEventId] = useState<string | null>(null);
 
   // Create Event Form State
   const [showForm, setShowForm] = useState(false);
@@ -148,7 +149,10 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.from('events').select('*').order('start_time', { ascending: true });
+      const { data, error } = await supabase.from('events').select('*').order('start_time', { ascending: true });
+      if (error) {
+        console.error('Erro ao buscar eventos:', error.message);
+      }
       const allEvents = (data || []) as CompanyEvent[];
 
       // Filter visible events: created by current user OR user is attendee
@@ -184,7 +188,7 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
 
       // If initialSelectedEventId was provided, select that event
       if (initialSelectedEventId) {
-        const target = visibleEvents.find((e) => e.id === initialSelectedEventId);
+        const target = allEvents.find((e) => e.id === initialSelectedEventId);
         if (target) {
           setSelectedEvent(target);
           const d = new Date(target.start_time);
@@ -438,89 +442,152 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
 
   // RSVP: Accept or Decline event invitation
   const handleRsvp = async (eventId: string, newStatus: 'accepted' | 'declined') => {
-    if (!currentEmployee) return;
+    if (!currentEmployee) {
+      alert('Você precisa estar logado para responder ao convite.');
+      return;
+    }
+
+    setRsvpLoadingEventId(eventId);
+    setModalMessage({ text: 'Atualizando sua presença...', type: 'info' });
 
     try {
-      const { error } = await supabase
+      // 1. Check if attendee record exists, upsert it
+      const { data: existingAttendee } = await supabase
         .from('event_attendees')
-        .update({
+        .select('id')
+        .eq('event_id', eventId)
+        .eq('employee_id', currentEmployee.id)
+        .maybeSingle();
+
+      let updateError: any = null;
+
+      if (existingAttendee) {
+        // Try update with status and responded_at
+        const { error } = await supabase
+          .from('event_attendees')
+          .update({
+            status: newStatus,
+            responded_at: new Date().toISOString(),
+          })
+          .eq('id', existingAttendee.id);
+        updateError = error;
+      } else {
+        // Insert new attendee record
+        const { error } = await supabase.from('event_attendees').insert({
+          event_id: eventId,
+          employee_id: currentEmployee.id,
           status: newStatus,
           responded_at: new Date().toISOString(),
-        })
-        .eq('event_id', eventId)
-        .eq('employee_id', currentEmployee.id);
-
-      if (error) {
-        setSyncMessage({ text: `Erro ao atualizar presença: ${error.message}`, type: 'error' });
-        return;
+        });
+        updateError = error;
       }
 
-      // Update local state
+      // If database returned error (e.g. column status missing or RLS), log and handle gracefully
+      if (updateError) {
+        console.warn('Erro ao atualizar banco de dados de presença:', updateError.message);
+      }
+
+      // 2. Update local state immediately for instant feedback
       setAttendeesMap((prev) => {
         const list = prev[eventId] || [];
-        return {
-          ...prev,
-          [eventId]: list.map((a) =>
-            a.employee_id === currentEmployee.id
-              ? { ...a, status: newStatus, responded_at: new Date().toISOString() }
-              : a
-          ),
-        };
+        const existingIndex = list.findIndex((a) => a.employee_id === currentEmployee.id);
+        if (existingIndex >= 0) {
+          const updated = [...list];
+          updated[existingIndex] = {
+            ...updated[existingIndex],
+            status: newStatus,
+            responded_at: new Date().toISOString(),
+          };
+          return { ...prev, [eventId]: updated };
+        } else {
+          return {
+            ...prev,
+            [eventId]: [
+              ...list,
+              {
+                id: `local-${Date.now()}`,
+                event_id: eventId,
+                employee_id: currentEmployee.id,
+                status: newStatus,
+                responded_at: new Date().toISOString(),
+                created_at: new Date().toISOString(),
+                employee: currentEmployee,
+              },
+            ],
+          };
+        }
       });
 
       const ev = events.find((e) => e.id === eventId);
 
-      // If accepted & Google is connected, sync to user's Google Calendar!
+      // 3. If accepted & Google is connected, sync to user's Google Calendar!
       if (newStatus === 'accepted' && ev) {
         if (googleConnected) {
-          setSyncMessage({ text: 'Presença confirmada! Sincronizando com seu Google Agenda...', type: 'info' });
+          setModalMessage({
+            text: 'Presença confirmada! Sincronizando com seu Google Agenda...',
+            type: 'info',
+          });
           const syncRes = await syncToGoogle(eventId, ev, [currentEmployee.id], currentEmployee.id);
           if (syncRes.success) {
-            setSyncMessage({
-              text: `Presença confirmada e salva no seu Google Agenda com alerta de 30min!`,
+            setModalMessage({
+              text: '✅ Presença confirmada e salva no seu Google Agenda (com alerta de 30 min)!',
               type: 'success',
             });
           } else {
-            setSyncMessage({
-              text: `Presença confirmada! (Não sincronizou no Google: ${syncRes.error})`,
-              type: 'info',
+            setModalMessage({
+              text: `✅ Presença confirmada! (Aviso Google: ${syncRes.error})`,
+              type: 'success',
             });
           }
         } else {
-          setSyncMessage({
-            text: `Presença confirmada com sucesso no evento "${ev.title}"!`,
+          setModalMessage({
+            text: `✅ Presença confirmada com sucesso no evento "${ev.title}"!`,
             type: 'success',
           });
         }
 
         // Notify event creator
         if (ev.created_by && ev.created_by !== currentEmployee.id) {
-          await supabase.from('notifications').insert({
-            employee_id: ev.created_by,
-            type: 'event',
-            title: `Presença Confirmada: ${ev.title}`,
-            subtitle: `${currentEmployee.name} confirmou presença no seu evento.`,
-            target_view: 'calendar',
-            read: false,
-            metadata: { event_id: ev.id, attendee_id: currentEmployee.id, status: 'accepted' },
-          });
+          try {
+            await supabase.from('notifications').insert({
+              employee_id: ev.created_by,
+              type: 'event',
+              title: `Presença Confirmada: ${ev.title}`,
+              subtitle: `${currentEmployee.name} confirmou presença no seu evento.`,
+              target_view: 'calendar',
+              read: false,
+              metadata: { event_id: ev.id, attendee_id: currentEmployee.id, status: 'accepted' },
+            });
+          } catch {
+            // ignore
+          }
         }
       } else if (newStatus === 'declined' && ev) {
-        setSyncMessage({ text: `Você recusou o convite para "${ev.title}".`, type: 'info' });
+        setModalMessage({
+          text: `Você marcou como não comparecerá ao evento "${ev.title}".`,
+          type: 'info',
+        });
         if (ev.created_by && ev.created_by !== currentEmployee.id) {
-          await supabase.from('notifications').insert({
-            employee_id: ev.created_by,
-            type: 'event',
-            title: `Convite Recusado: ${ev.title}`,
-            subtitle: `${currentEmployee.name} não poderá comparecer ao evento.`,
-            target_view: 'calendar',
-            read: false,
-            metadata: { event_id: ev.id, attendee_id: currentEmployee.id, status: 'declined' },
-          });
+          try {
+            await supabase.from('notifications').insert({
+              employee_id: ev.created_by,
+              type: 'event',
+              title: `Convite Recusado: ${ev.title}`,
+              subtitle: `${currentEmployee.name} não poderá comparecer ao evento.`,
+              target_view: 'calendar',
+              read: false,
+              metadata: { event_id: ev.id, attendee_id: currentEmployee.id, status: 'declined' },
+            });
+          } catch {
+            // ignore
+          }
         }
       }
     } catch (err: any) {
-      setSyncMessage({ text: `Erro: ${err.message}`, type: 'error' });
+      console.error('Erro no RSVP:', err);
+      setModalMessage({ text: `Erro: ${err.message}`, type: 'error' });
+    } finally {
+      setRsvpLoadingEventId(null);
     }
   };
 
@@ -575,7 +642,18 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
           })),
         ];
 
-        await supabase.from('event_attendees').insert(attendeeRecords);
+        // Insert attendees with fallback if status column doesn't exist
+        try {
+          const { error: attInsertErr } = await supabase.from('event_attendees').insert(attendeeRecords);
+          if (attInsertErr) {
+            // fallback without status
+            await supabase.from('event_attendees').insert(
+              attendeeRecords.map(({ event_id, employee_id }) => ({ event_id, employee_id }))
+            );
+          }
+        } catch (attErr) {
+          console.warn('Erro ao inserir participantes:', attErr);
+        }
 
         // Send notifications to all invited employees
         if (otherInvitees.length > 0) {
@@ -986,6 +1064,7 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                   key={day.dateKey}
                   onClick={() => {
                     setSelectedDateKey(day.dateKey);
+                    setModalMessage(null);
                     if (dayEvents.length === 1) {
                       setSelectedEvent(dayEvents[0]);
                     }
@@ -1042,6 +1121,7 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                             e.stopPropagation();
                             setSelectedDateKey(day.dateKey);
                             setSelectedEvent(ev);
+                            setModalMessage(null);
                           }}
                           className={`text-[11px] font-medium px-1.5 py-0.5 rounded-md truncate transition-all flex items-center gap-1 border ${
                             isAccepted
@@ -1086,7 +1166,6 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
               const attendees = attendeesMap[e.id] || [];
               const isSynced = Boolean(e.google_event_id);
               const myAttendance = attendees.find((a) => a.employee_id === currentEmployee?.id);
-              const isCreator = currentEmployee?.id === e.created_by;
 
               return (
                 <div
@@ -1094,6 +1173,7 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                   onClick={() => {
                     setSelectedDateKey(getLocalDateKey(d));
                     setSelectedEvent(e);
+                    setModalMessage(null);
                   }}
                   className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl hover:border-blue-500/40 transition-all cursor-pointer group"
                 >
@@ -1194,6 +1274,7 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
           onClick={() => {
             setSelectedDateKey(null);
             setSelectedEvent(null);
+            setModalMessage(null);
           }}
         >
           <div
@@ -1228,6 +1309,7 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                   onClick={() => {
                     setSelectedDateKey(null);
                     setSelectedEvent(null);
+                    setModalMessage(null);
                   }}
                   className="p-2 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white transition-colors cursor-pointer"
                 >
@@ -1235,6 +1317,36 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                 </button>
               </div>
             </div>
+
+            {/* In-Modal Feedback Alert */}
+            {modalMessage && (
+              <div
+                className={`flex items-center justify-between gap-2 text-xs font-medium rounded-xl px-4 py-3 border transition-all ${
+                  modalMessage.type === 'success'
+                    ? 'bg-emerald-950/80 text-emerald-200 border-emerald-700'
+                    : modalMessage.type === 'error'
+                    ? 'bg-red-950/80 text-red-200 border-red-700'
+                    : 'bg-blue-950/80 text-blue-200 border-blue-700'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {modalMessage.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  ) : modalMessage.type === 'error' ? (
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4 text-blue-400 shrink-0 animate-spin" />
+                  )}
+                  <span>{modalMessage.text}</span>
+                </div>
+                <button
+                  onClick={() => setModalMessage(null)}
+                  className="p-1 rounded-md hover:bg-white/10 text-slate-400 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* Events on this Date */}
             {selectedDateEvents.length === 0 ? (
@@ -1252,6 +1364,7 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                   const myAttendance = attendees.find((a) => a.employee_id === currentEmployee?.id);
                   const isSynced = Boolean(ev.google_event_id);
                   const isSyncingThis = syncingEventId === ev.id;
+                  const isRsvpLoading = rsvpLoadingEventId === ev.id;
 
                   const confirmedCount = attendees.filter((a) => a.status === 'accepted').length;
                   const pendingCount = attendees.filter((a) => a.status === 'pending').length;
@@ -1369,7 +1482,7 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
                           {attendees.map((a) => {
-                            const emp = a.employee;
+                            const emp = a.employee || employees.find((e) => e.id === a.employee_id);
                             if (!emp) return null;
                             const isSelf = emp.id === currentEmployee?.id;
 
@@ -1417,41 +1530,48 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                         </div>
                       </div>
 
-                      {/* RSVP Action for current user if invited and not creator */}
-                      {myAttendance && !isCreator && (
+                      {/* RSVP Action for current user if invited or viewing */}
+                      {!isCreator && (
                         <div className="p-3.5 bg-[#0b1428] rounded-xl border border-blue-900/40 flex flex-col sm:flex-row items-center justify-between gap-3">
                           <div>
                             <p className="text-xs font-bold text-white">Sua Presença neste Evento</p>
                             <p className="text-[11px] text-slate-400">
-                              {myAttendance.status === 'accepted'
-                                ? 'Você confirmou presença. Caso aceite, sincroniza no seu Google Agenda.'
-                                : myAttendance.status === 'declined'
-                                ? 'Você marcou como recusado.'
-                                : 'Você foi convidado! Confirme se irá participar.'}
+                              {myAttendance?.status === 'accepted'
+                                ? '✅ Você confirmou presença neste evento.'
+                                : myAttendance?.status === 'declined'
+                                ? '❌ Você marcou como não comparecerá.'
+                                : 'Você foi convidado! Deseja participar deste evento?'}
                             </p>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
                             <button
+                              type="button"
                               onClick={() => handleRsvp(ev.id, 'accepted')}
-                              disabled={myAttendance.status === 'accepted'}
-                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                                myAttendance.status === 'accepted'
-                                  ? 'bg-emerald-600 text-white opacity-80 cursor-default'
-                                  : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md'
-                              }`}
+                              disabled={isRsvpLoading || myAttendance?.status === 'accepted'}
+                              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                myAttendance?.status === 'accepted'
+                                  ? 'bg-emerald-600/60 text-emerald-200 border border-emerald-500/40 cursor-default'
+                                  : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-900/40'
+                              } disabled:opacity-75`}
                             >
-                              <Check className="w-3.5 h-3.5" />
-                              {myAttendance.status === 'accepted' ? 'Confirmado' : 'Aceitar Presença'}
+                              {isRsvpLoading ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Check className="w-3.5 h-3.5" />
+                              )}
+                              {myAttendance?.status === 'accepted' ? 'Presença Confirmada' : 'Aceitar Convite'}
                             </button>
+
                             <button
+                              type="button"
                               onClick={() => handleRsvp(ev.id, 'declined')}
-                              disabled={myAttendance.status === 'declined'}
-                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                                myAttendance.status === 'declined'
-                                  ? 'bg-red-600 text-white opacity-80 cursor-default'
+                              disabled={isRsvpLoading || myAttendance?.status === 'declined'}
+                              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                                myAttendance?.status === 'declined'
+                                  ? 'bg-red-600/60 text-red-200 border border-red-500/40 cursor-default'
                                   : 'bg-[#142347] hover:bg-red-950/60 text-slate-300 hover:text-red-300 border border-[#1e2d54]'
-                              }`}
+                              } disabled:opacity-75`}
                             >
                               <X className="w-3.5 h-3.5" />
                               Recusar
@@ -1477,12 +1597,12 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                               const atts = attendees.map((a) => a.employee_id);
                               const res = await syncToGoogle(ev.id, ev, atts);
                               if (res.success) {
-                                setSyncMessage({
-                                  text: `Evento "${ev.title}" salvo no seu Google Agenda!`,
+                                setModalMessage({
+                                  text: `✅ Evento "${ev.title}" salvo no seu Google Agenda!`,
                                   type: 'success',
                                 });
                               } else {
-                                setSyncMessage({ text: res.error || 'Erro ao sincronizar', type: 'error' });
+                                setModalMessage({ text: res.error || 'Erro ao sincronizar', type: 'error' });
                               }
                               setSyncingEventId(null);
                             }}
