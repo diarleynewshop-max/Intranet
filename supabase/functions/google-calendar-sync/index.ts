@@ -12,14 +12,26 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_ANON_KEY") || "";
     const googleClientId = Deno.env.get("GOOGLE_CLIENT_ID") || "";
     const googleClientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET") || "";
 
-    const supabase = createClient(supabaseUrl, supabaseKey);
     const url = new URL(req.url);
     const action = url.searchParams.get("action") || "sync";
+
+    // Check if Supabase connection secrets are configured
+    if (!supabaseUrl || !supabaseKey) {
+      return new Response(JSON.stringify({
+        error: "SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não configurados no ambiente da Edge Function.",
+        needsConfig: true,
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseKey);
 
     // Check if Google OAuth secrets are configured
     if (!googleClientId || !googleClientSecret) {

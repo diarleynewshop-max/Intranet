@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
-import { Plus, CalendarDays, Trash2, X, MapPin, Clock, Users, Check, CalendarCheck, AlertCircle } from 'lucide-react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { Plus, CalendarDays, Trash2, X, MapPin, Clock, Users, Check, AlertCircle, RefreshCw, ExternalLink } from 'lucide-react';
 import { supabase, type CompanyEvent, type Employee, type EventAttendee } from '@/lib/supabase';
 
 interface Props {
@@ -7,7 +7,16 @@ interface Props {
   employees: Employee[];
 }
 
-const FUNCTION_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/google-calendar-sync`;
+declare global {
+  interface Window {
+    google?: any;
+  }
+}
+
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  import.meta.env.GOOGLE_CLIENT_ID ||
+  '236030287919-nborp2up4ttt2vegh7ddqkfk3fgfgkav.apps.googleusercontent.com';
 
 function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -25,13 +34,22 @@ export function Calendar({ currentEmployee, employees }: Props) {
   const [attendeesMap, setAttendeesMap] = useState<Record<string, EventAttendee[]>>({});
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', location: '', date: '', time: '', duration: '60', selectedAttendees: [] as string[] });
+  const [form, setForm] = useState({
+    title: '',
+    description: '',
+    location: '',
+    date: '',
+    time: '',
+    duration: '60',
+    selectedAttendees: [] as string[],
+  });
   const [submitting, setSubmitting] = useState(false);
   const [googleConnected, setGoogleConnected] = useState(false);
   const [googleEmail, setGoogleEmail] = useState<string | null>(null);
-  const [syncing, setSyncing] = useState(false);
-  const [syncMessage, setSyncMessage] = useState('');
+  const [syncingEventId, setSyncingEventId] = useState<string | null>(null);
+  const [syncMessage, setSyncMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
   const [search, setSearch] = useState('');
+  const tokenClientRef = useRef<any>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,86 +91,267 @@ export function Calendar({ currentEmployee, employees }: Props) {
   const checkGoogleStatus = useCallback(async () => {
     if (!currentEmployee) return;
     try {
-      const res = await fetch(`${FUNCTION_URL}?action=status&employeeId=${currentEmployee.id}`, {
-        headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
-      });
-      const data = await res.json();
-      setGoogleConnected(data.connected);
-      setGoogleEmail(data.email || null);
+      const { data, error } = await supabase
+        .from('google_calendar_tokens')
+        .select('access_token, token_expires_at, google_email')
+        .eq('employee_id', currentEmployee.id)
+        .maybeSingle();
+
+      if (error) {
+        console.warn('Verificação de token Google:', error.message);
+        return;
+      }
+
+      if (data && data.access_token) {
+        const isExpired = data.token_expires_at && new Date(data.token_expires_at) < new Date();
+        setGoogleConnected(!isExpired);
+        setGoogleEmail(data.google_email || null);
+        if (isExpired) {
+          setSyncMessage({
+            text: 'A autorização do Google Agenda expirou. Clique em Reconectar.',
+            type: 'info',
+          });
+        }
+      } else {
+        setGoogleConnected(false);
+        setGoogleEmail(null);
+      }
     } catch {
       // ignore
+    }
+  }, [currentEmployee]);
+
+  // Initialize Google Identity Services Token Client
+  const initGoogleAuth = useCallback(() => {
+    if (!window.google?.accounts?.oauth2 || !GOOGLE_CLIENT_ID || !currentEmployee) return;
+
+    try {
+      tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email',
+        callback: async (tokenResponse: any) => {
+          if (tokenResponse.error) {
+            setSyncMessage({
+              text: `Erro na autorização do Google: ${tokenResponse.error_description || tokenResponse.error}`,
+              type: 'error',
+            });
+            return;
+          }
+
+          const accessToken = tokenResponse.access_token;
+          const expiresIn = parseInt(tokenResponse.expires_in || '3600', 10);
+          const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+
+          let email = currentEmployee.email;
+          try {
+            const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+              headers: { Authorization: `Bearer ${accessToken}` },
+            });
+            const userInfo = await userRes.json();
+            if (userInfo.email) email = userInfo.email;
+          } catch {
+            // fallback to employee email
+          }
+
+          const { error: upsertErr } = await supabase.from('google_calendar_tokens').upsert(
+            {
+              employee_id: currentEmployee.id,
+              access_token: accessToken,
+              token_expires_at: expiresAt,
+              google_email: email,
+            },
+            { onConflict: 'employee_id' }
+          );
+
+          if (upsertErr) {
+            setSyncMessage({
+              text: `Erro ao salvar credenciais: ${upsertErr.message}`,
+              type: 'error',
+            });
+          } else {
+            setGoogleConnected(true);
+            setGoogleEmail(email);
+            setSyncMessage({
+              text: `Google Agenda conectado com sucesso (${email})!`,
+              type: 'success',
+            });
+          }
+        },
+      });
+    } catch (err: any) {
+      console.warn('Erro ao inicializar Google OAuth Token Client:', err);
     }
   }, [currentEmployee]);
 
   useEffect(() => {
     load();
     checkGoogleStatus();
-  }, [load, checkGoogleStatus]);
 
-  const handleConnectGoogle = async () => {
+    // Check if Google script is loaded or dynamically load it
+    if (!window.google?.accounts?.oauth2) {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        initGoogleAuth();
+      };
+      document.body.appendChild(script);
+      return () => {
+        if (document.body.contains(script)) {
+          document.body.removeChild(script);
+        }
+      };
+    } else {
+      initGoogleAuth();
+    }
+  }, [load, checkGoogleStatus, initGoogleAuth]);
+
+  const handleConnectGoogle = () => {
     if (!currentEmployee) return;
-    try {
-      const res = await fetch(`${FUNCTION_URL}?action=auth-url&employeeId=${currentEmployee.id}`, {
-        headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
+
+    if (!GOOGLE_CLIENT_ID) {
+      setSyncMessage({
+        text: 'VITE_GOOGLE_CLIENT_ID não configurado no arquivo .env.',
+        type: 'error',
       });
-      const data = await res.json();
-      if (data.needsConfig) {
-        setSyncMessage(data.error);
-        return;
-      }
-      if (data.authUrl) {
-        window.open(data.authUrl, '_blank');
-        setSyncMessage('Após autorizar o Google, clique em "Verificar Conexão".');
-      } else if (data.error) {
-        setSyncMessage(data.error);
-      }
-    } catch {
-      setSyncMessage('Erro ao gerar link de autorização.');
+      return;
+    }
+
+    if (!tokenClientRef.current) {
+      initGoogleAuth();
+    }
+
+    if (tokenClientRef.current) {
+      tokenClientRef.current.requestAccessToken({ prompt: 'consent' });
+    } else {
+      setSyncMessage({
+        text: 'Serviço de autenticação do Google carregando... tente novamente em alguns segundos.',
+        type: 'info',
+      });
     }
   };
 
   const handleDisconnectGoogle = async () => {
     if (!currentEmployee) return;
-    await fetch(`${FUNCTION_URL}?action=disconnect&employeeId=${currentEmployee.id}`, {
-      headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
-    });
+    await supabase.from('google_calendar_tokens').delete().eq('employee_id', currentEmployee.id);
     setGoogleConnected(false);
     setGoogleEmail(null);
+    setSyncMessage({
+      text: 'Google Agenda desconectado.',
+      type: 'info',
+    });
   };
 
   const syncToGoogle = async (eventId: string, eventData: CompanyEvent, attendeeIds: string[]) => {
+    if (!currentEmployee) return { error: 'Usuário não autenticado' };
+
+    const { data: tokenRow } = await supabase
+      .from('google_calendar_tokens')
+      .select('*')
+      .eq('employee_id', currentEmployee.id)
+      .maybeSingle();
+
+    if (!tokenRow || !tokenRow.access_token) {
+      setGoogleConnected(false);
+      return { error: 'Google Agenda não conectado', needsAuth: true };
+    }
+
+    if (tokenRow.token_expires_at && new Date(tokenRow.token_expires_at) < new Date()) {
+      setGoogleConnected(false);
+      return { error: 'Conexão com Google expirada. Clique em Conectar para renovar.', needsAuth: true };
+    }
+
     const attendeeEmails = attendeeIds
       .map((id) => employees.find((e) => e.id === id)?.email)
       .filter(Boolean) as string[];
-    if (currentEmployee) attendeeEmails.push(currentEmployee.email);
+    if (currentEmployee.email && !attendeeEmails.includes(currentEmployee.email)) {
+      attendeeEmails.push(currentEmployee.email);
+    }
+
+    const startTime = new Date(eventData.start_time).toISOString();
+    const endTime = eventData.end_time
+      ? new Date(eventData.end_time).toISOString()
+      : new Date(new Date(eventData.start_time).getTime() + 60 * 60 * 1000).toISOString();
+
+    const gEvent = {
+      summary: eventData.title,
+      description: eventData.description || '',
+      location: eventData.location || '',
+      start: {
+        dateTime: startTime,
+        timeZone: 'America/Sao_Paulo',
+      },
+      end: {
+        dateTime: endTime,
+        timeZone: 'America/Sao_Paulo',
+      },
+      reminders: {
+        useDefault: false,
+        overrides: [
+          { method: 'popup', minutes: 30 },
+          { method: 'email', minutes: 30 },
+        ],
+      },
+      attendees: attendeeEmails.map((email) => ({ email })),
+    };
 
     try {
-      const res = await fetch(`${FUNCTION_URL}?action=sync`, {
+      const gRes = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
         method: 'POST',
         headers: {
+          Authorization: `Bearer ${tokenRow.access_token}`,
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
         },
-        body: JSON.stringify({
-          employeeId: currentEmployee?.id,
-          event: {
-            title: eventData.title,
-            description: eventData.description,
-            location: eventData.location,
-            start_time: eventData.start_time,
-            end_time: eventData.end_time,
-            attendees: attendeeEmails.map((email) => ({ email })),
-          },
-        }),
+        body: JSON.stringify(gEvent),
       });
-      const data = await res.json();
-      if (data.success) {
-        await supabase.from('events').update({ google_event_id: data.googleEventId }).eq('id', eventId);
+
+      const gData = await gRes.json();
+
+      if (!gRes.ok) {
+        if (gRes.status === 401) {
+          setGoogleConnected(false);
+          return { error: 'Sessão do Google expirada. Reconecte para sincronizar.', needsAuth: true };
+        }
+        return { error: gData.error?.message || 'Erro ao sincronizar com Google Agenda.' };
       }
-      return data;
-    } catch {
-      return { error: 'Falha na sincronização' };
+
+      await supabase.from('events').update({ google_event_id: gData.id }).eq('id', eventId);
+
+      setEvents((prev) =>
+        prev.map((item) => (item.id === eventId ? { ...item, google_event_id: gData.id } : item))
+      );
+
+      return { success: true, googleEventId: gData.id };
+    } catch (err: any) {
+      return { error: err.message || 'Falha de conexão com a API do Google.' };
     }
+  };
+
+  const handleSyncSingleEvent = async (e: CompanyEvent) => {
+    if (!googleConnected) {
+      handleConnectGoogle();
+      return;
+    }
+    setSyncingEventId(e.id);
+    setSyncMessage({
+      text: `Sincronizando "${e.title}" com o Google Agenda...`,
+      type: 'info',
+    });
+    const atts = (attendeesMap[e.id] || []).map((a) => a.employee_id);
+    const result = await syncToGoogle(e.id, e, atts);
+    if (result.success) {
+      setSyncMessage({
+        text: `Evento "${e.title}" sincronizado com sucesso no Google Agenda (alerta de 30min ativo)!`,
+        type: 'success',
+      });
+    } else {
+      setSyncMessage({
+        text: result.error || 'Erro ao sincronizar evento.',
+        type: 'error',
+      });
+    }
+    setSyncingEventId(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -164,14 +363,27 @@ export function Calendar({ currentEmployee, employees }: Props) {
       ? new Date(startTime.getTime() + parseInt(form.duration) * 60 * 1000)
       : null;
 
-    const { data: eventData } = await supabase.from('events').insert({
-      title: form.title.trim(),
-      description: form.description.trim() || null,
-      location: form.location.trim() || null,
-      start_time: startTime.toISOString(),
-      end_time: endTime ? endTime.toISOString() : null,
-      created_by: currentEmployee.id,
-    }).select().single();
+    const { data: eventData, error: insertErr } = await supabase
+      .from('events')
+      .insert({
+        title: form.title.trim(),
+        description: form.description.trim() || null,
+        location: form.location.trim() || null,
+        start_time: startTime.toISOString(),
+        end_time: endTime ? endTime.toISOString() : null,
+        created_by: currentEmployee.id,
+      })
+      .select()
+      .single();
+
+    if (insertErr) {
+      setSyncMessage({
+        text: `Erro ao criar evento: ${insertErr.message}`,
+        type: 'error',
+      });
+      setSubmitting(false);
+      return;
+    }
 
     if (eventData) {
       // Add attendees
@@ -184,17 +396,32 @@ export function Calendar({ currentEmployee, employees }: Props) {
 
       // Sync to Google if connected
       if (googleConnected) {
-        setSyncMessage('Sincronizando com Google Agenda...');
+        setSyncMessage({
+          text: 'Evento criado! Sincronizando com Google Agenda...',
+          type: 'info',
+        });
         const result = await syncToGoogle(eventData.id, eventData as CompanyEvent, allAttendees);
         if (result.success) {
-          setSyncMessage('Evento sincronizado com Google Agenda (alerta de 30min configurado).');
-        } else if (result.needsConfig) {
-          setSyncMessage(result.error);
+          setSyncMessage({
+            text: 'Evento criado e sincronizado com o Google Agenda (alerta de 30min configurado)!',
+            type: 'success',
+          });
         } else if (result.needsAuth) {
-          setSyncMessage('Conexão com Google expirada. Reconecte para sincronizar.');
+          setSyncMessage({
+            text: 'Evento criado, mas a conexão com o Google expirou. Reconecte para sincronizar.',
+            type: 'info',
+          });
         } else {
-          setSyncMessage('Evento criado, mas falha ao sincronizar com Google.');
+          setSyncMessage({
+            text: `Evento criado, mas falhou ao sincronizar: ${result.error}`,
+            type: 'error',
+          });
         }
+      } else {
+        setSyncMessage({
+          text: 'Evento criado com sucesso na agenda corporativa!',
+          type: 'success',
+        });
       }
     }
 
@@ -249,7 +476,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
         </div>
         <button
           onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-blue-600/30 transition-all"
+          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           Novo Evento
@@ -277,11 +504,11 @@ export function Calendar({ currentEmployee, employees }: Props) {
               <h3 className="font-bold text-white text-xs">Google Agenda Sync</h3>
               {googleConnected ? (
                 <p className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
-                  <Check className="w-3 h-3" />
+                  <Check className="w-3.5 h-3.5" />
                   Conectado{googleEmail ? ` · ${googleEmail}` : ''}
                 </p>
               ) : (
-                <p className="text-[11px] text-slate-400">Não conectado — sincronize eventos automaticamente</p>
+                <p className="text-[11px] text-slate-400">Não conectado — sincronize eventos com alerta de 30min</p>
               )}
             </div>
           </div>
@@ -290,13 +517,13 @@ export function Calendar({ currentEmployee, employees }: Props) {
               <>
                 <button
                   onClick={checkGoogleStatus}
-                  className="text-xs px-3 py-1.5 rounded-xl border border-[#1e2d54] text-slate-300 hover:bg-[#121f3f] transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-xl border border-[#1e2d54] text-slate-300 hover:bg-[#121f3f] transition-colors cursor-pointer"
                 >
                   Verificar Status
                 </button>
                 <button
                   onClick={handleDisconnectGoogle}
-                  className="text-xs px-3 py-1.5 rounded-xl border border-red-900/50 text-red-400 hover:bg-red-950/40 transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-xl border border-red-900/50 text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer"
                 >
                   Desconectar
                 </button>
@@ -304,7 +531,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
             ) : (
               <button
                 onClick={handleConnectGoogle}
-                className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium hover:from-blue-500 hover:to-indigo-500 transition-all shadow-md"
+                className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-medium hover:from-blue-500 hover:to-indigo-500 transition-all shadow-md cursor-pointer"
               >
                 <GoogleIcon className="w-3.5 h-3.5" />
                 Conectar Google Agenda
@@ -315,9 +542,29 @@ export function Calendar({ currentEmployee, employees }: Props) {
       </div>
 
       {syncMessage && (
-        <div className="flex items-center gap-2 text-xs font-medium text-blue-300 bg-blue-950/40 rounded-xl px-4 py-3 border border-blue-800/50">
-          <AlertCircle className="w-4 h-4 shrink-0 text-blue-400" />
-          {syncMessage}
+        <div
+          className={`flex items-center justify-between gap-2 text-xs font-medium rounded-xl px-4 py-3 border transition-all ${
+            syncMessage.type === 'success'
+              ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/50'
+              : syncMessage.type === 'error'
+              ? 'bg-red-950/40 text-red-300 border-red-800/50'
+              : 'bg-blue-950/40 text-blue-300 border-blue-800/50'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {syncMessage.type === 'success' ? (
+              <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 text-blue-400" />
+            )}
+            <span>{syncMessage.text}</span>
+          </div>
+          <button
+            onClick={() => setSyncMessage(null)}
+            className="p-1 rounded-md hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -338,6 +585,9 @@ export function Calendar({ currentEmployee, employees }: Props) {
                   const d = new Date(e.start_time);
                   const isPast = d < today;
                   const attendees = attendeesMap[e.id] || [];
+                  const isSyncingThis = syncingEventId === e.id;
+                  const isSynced = Boolean(e.google_event_id);
+
                   return (
                     <div
                       key={e.id}
@@ -351,7 +601,15 @@ export function Calendar({ currentEmployee, employees }: Props) {
                           <span className="text-xl font-extrabold leading-none">{d.getDate()}</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <h3 className="font-bold text-white text-base">{e.title}</h3>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="font-bold text-white text-base">{e.title}</h3>
+                            {isSynced && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400 bg-emerald-950/50 border border-emerald-800/40 px-2 py-0.5 rounded-full">
+                                <Check className="w-3 h-3" />
+                                No Google Agenda
+                              </span>
+                            )}
+                          </div>
                           {e.description && <p className="text-xs text-slate-400 mt-1">{e.description}</p>}
                           <div className="flex items-center gap-4 mt-2.5 text-xs text-slate-400 flex-wrap">
                             <span className="flex items-center gap-1.5">
@@ -388,12 +646,31 @@ export function Calendar({ currentEmployee, employees }: Props) {
                             </div>
                           )}
                         </div>
-                        <button
-                          onClick={() => handleDelete(e.id)}
-                          className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+
+                        <div className="flex items-center gap-1">
+                          {!isSynced && (
+                            <button
+                              onClick={() => handleSyncSingleEvent(e)}
+                              disabled={isSyncingThis}
+                              title="Sincronizar este evento com o Google Agenda"
+                              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-xl border border-blue-800/40 text-blue-300 hover:bg-blue-900/40 hover:text-white transition-all cursor-pointer disabled:opacity-50"
+                            >
+                              {isSyncingThis ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <GoogleIcon className="w-3.5 h-3.5" />
+                              )}
+                              <span className="hidden sm:inline">Sincronizar</span>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDelete(e.id)}
+                            className="opacity-0 group-hover:opacity-100 p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all cursor-pointer"
+                            title="Excluir evento"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -409,7 +686,7 @@ export function Calendar({ currentEmployee, employees }: Props) {
           <div className="bg-[#0b1428] border border-[#172545] rounded-2xl w-full max-w-lg p-6 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-xl font-bold text-white">Novo Evento na Agenda</h2>
-              <button onClick={() => !submitting && setShowForm(false)} className="p-2 rounded-lg hover:bg-[#142347] text-slate-400" disabled={submitting}>
+              <button onClick={() => !submitting && setShowForm(false)} className="p-2 rounded-lg hover:bg-[#142347] text-slate-400 cursor-pointer" disabled={submitting}>
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -523,14 +800,14 @@ export function Calendar({ currentEmployee, employees }: Props) {
                   type="button"
                   onClick={() => !submitting && setShowForm(false)}
                   disabled={submitting}
-                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 font-medium text-sm hover:bg-[#121f3f] transition-all disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 font-medium text-sm hover:bg-[#121f3f] transition-all disabled:opacity-50 cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
+                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? 'Salvando...' : 'Salvar Evento'}
                 </button>
@@ -542,4 +819,3 @@ export function Calendar({ currentEmployee, employees }: Props) {
     </div>
   );
 }
-
