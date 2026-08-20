@@ -223,7 +223,22 @@ export function Announcements({ currentEmployee }: Props) {
                     </div>
                     <p className="text-slate-300 whitespace-pre-wrap leading-relaxed text-sm">{a.content}</p>
                     <div className="flex items-center gap-3 mt-3 text-xs text-slate-400">
-                      {a.author && <span className="font-medium text-slate-300">Por {a.author.name}</span>}
+                      {a.author && (
+                        <div className="flex items-center gap-1.5 bg-[#070d1e] px-2.5 py-1 rounded-lg border border-[#172545]">
+                          {a.author.avatar_url ? (
+                            <img
+                              src={a.author.avatar_url}
+                              alt={a.author.name}
+                              className="w-5 h-5 rounded-full object-cover border border-blue-400/50"
+                            />
+                          ) : (
+                            <div className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
+                              {a.author.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <span className="font-medium text-slate-300">Por {a.author.name}</span>
+                        </div>
+                      )}
                       <span>{new Date(a.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                   </div>
@@ -239,65 +254,77 @@ export function Announcements({ currentEmployee }: Props) {
 
                 {/* Reactions and Comment Bar */}
                 <div className="mt-4 pt-3 border-t border-[#172545] flex items-center justify-between flex-wrap gap-2">
-                  {/* Emoji Reactions */}
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {EMOJI_OPTIONS.map(({ emoji, label }) => {
-                      const count = reactionCounts[emoji] || 0;
-                      const hasReacted = reactions.some(
-                        (r) => r.employee_id === currentEmployee?.id && r.emoji === emoji
-                      );
-                      return (
-                        <button
-                          key={emoji}
-                          onClick={() => handleToggleReaction(a.id, emoji)}
-                          className={`px-2.5 py-1 rounded-full text-xs font-medium border flex items-center gap-1 transition-all ${
-                            hasReacted
-                              ? 'bg-blue-950/60 border-blue-500/60 text-blue-300'
-                              : 'bg-[#070d1e] border-[#1e2d54] text-slate-400 hover:text-slate-200 hover:bg-[#121f3f]'
-                          }`}
-                          title={label}
-                        >
-                          <span>{emoji}</span>
-                          {count > 0 && <span className="font-bold">{count}</span>}
-                        </button>
-                      );
-                    })}
+                    {/* Reaction buttons */}
+                    <div className="flex items-center gap-1 bg-[#070d1e] p-1 rounded-xl border border-[#1e2d54]">
+                      {EMOJI_OPTIONS.map(({ emoji, label }) => {
+                        const count = reactionCounts[emoji] || 0;
+                        const userReacted = reactions.some(
+                          (r) => r.employee_id === currentEmployee?.id && r.emoji === emoji
+                        );
+                        return (
+                          <button
+                            key={emoji}
+                            onClick={() => handleToggleReaction(a.id, emoji)}
+                            title={label}
+                            className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs transition-all ${
+                              userReacted
+                                ? 'bg-blue-600/30 text-blue-400 border border-blue-500/40'
+                                : 'hover:bg-[#121f3f] text-slate-400'
+                            }`}
+                          >
+                            <span>{emoji}</span>
+                            {count > 0 && <span className="text-[10px] font-bold">{count}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  {/* Comment toggle button */}
+                  {/* Toggle comments button */}
                   <button
-                    onClick={() =>
-                      setExpandedComments((prev) => ({ ...prev, [a.id]: !prev[a.id] }))
-                    }
-                    className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-blue-400 font-medium px-2 py-1 rounded-lg hover:bg-[#121f3f] transition-colors"
+                    onClick={() => setExpandedComments((prev) => ({ ...prev, [a.id]: !prev[a.id] }))}
+                    className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-xl hover:bg-[#121f3f] transition-all"
                   >
-                    <MessageSquare className="w-4 h-4" />
+                    <MessageSquare className="w-3.5 h-3.5" />
                     <span>{comments.length} comentário(s)</span>
                   </button>
                 </div>
 
-                {/* Expanded Comments Section */}
+                {/* Comments Section */}
                 {isCommentsExpanded && (
-                  <div className="mt-4 pt-3 bg-[#070d1e] rounded-xl p-3 border border-[#172545] space-y-3">
-                    {/* List of comments */}
-                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                  <div className="mt-3 pt-3 border-t border-[#172545] space-y-3 animate-in fade-in duration-200">
+                    <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                       {comments.length === 0 ? (
-                        <p className="text-xs text-slate-500 italic">Nenhum comentário ainda. Seja o primeiro a comentar!</p>
+                        <p className="text-xs text-slate-500 py-2 text-center">Nenhum comentário ainda. Seja o primeiro!</p>
                       ) : (
                         comments.map((c) => (
-                          <div key={c.id} className="bg-[#0b1428] p-2.5 rounded-lg border border-[#172545] text-xs">
+                          <div key={c.id} className="bg-[#070d1e] p-3 rounded-xl border border-[#1e2d54] text-xs">
                             <div className="flex items-center justify-between mb-1">
-                              <span className="font-semibold text-slate-200">{c.author?.name || 'Funcionário'}</span>
+                              <div className="flex items-center gap-1.5">
+                                {c.author?.avatar_url ? (
+                                  <img
+                                    src={c.author.avatar_url}
+                                    alt={c.author.name}
+                                    className="w-4 h-4 rounded-full object-cover border border-blue-400/40"
+                                  />
+                                ) : (
+                                  <div className="w-4 h-4 rounded-full bg-blue-600 text-white font-bold text-[9px] flex items-center justify-center">
+                                    {c.author?.name ? c.author.name.charAt(0).toUpperCase() : '?'}
+                                  </div>
+                                )}
+                                <span className="font-semibold text-slate-200">{c.author?.name || 'Funcionário'}</span>
+                              </div>
                               <span className="text-[10px] text-slate-500">
                                 {new Date(c.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                               </span>
                             </div>
-                            <p className="text-slate-300">{c.content}</p>
+                            <p className="text-slate-300 ml-5">{c.content}</p>
                           </div>
                         ))
                       )}
                     </div>
-
+                    
                     {/* Add comment form */}
                     <div className="flex items-center gap-2 pt-1">
                       <input

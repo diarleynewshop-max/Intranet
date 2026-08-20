@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   Megaphone,
   CalendarDays,
+  Receipt,
   FileText,
   Table2,
   MessageSquare,
@@ -29,6 +30,7 @@ interface SidebarProps {
 
 const navItems: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
+  { id: 'payments', label: 'Pagamentos', icon: Receipt },
   { id: 'announcements', label: 'Comunicados', icon: Megaphone },
   { id: 'calendar', label: 'Agenda', icon: CalendarDays },
   { id: 'forms', label: 'Formulários', icon: FileText },

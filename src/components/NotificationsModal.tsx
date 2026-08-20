@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Bell, MessageSquare, Megaphone, Calendar, Check, X, Clock, CheckCircle2, RefreshCw } from 'lucide-react';
+import { Bell, MessageSquare, Megaphone, Calendar, Receipt, Check, X, Clock, CheckCircle2, RefreshCw } from 'lucide-react';
 import type { View } from '@/App';
 
 export interface NotificationItem {
   id: string;
-  type: 'announcement' | 'chat' | 'event' | 'general';
+  type: 'announcement' | 'chat' | 'event' | 'general' | 'payment';
   title: string;
   subtitle: string;
   timestamp: string;
@@ -12,10 +12,12 @@ export interface NotificationItem {
   targetView: View;
   metadata?: {
     event_id?: string;
+    payment_id?: string;
     start_time?: string;
     inviter_name?: string;
     location?: string;
     status?: 'accepted' | 'declined' | 'pending';
+    action?: string;
     [key: string]: any;
   } | null;
 }
@@ -26,7 +28,7 @@ interface NotificationsModalProps {
   notifications: NotificationItem[];
   onMarkAsRead: (id: string) => void;
   onMarkAllAsRead: () => void;
-  onSelectNotification: (targetView: View, eventId?: string) => void;
+  onSelectNotification: (targetView: View, targetId?: string) => void;
   onRsvp?: (eventId: string, status: 'accepted' | 'declined', notificationId?: string) => Promise<void>;
 }
 
@@ -108,6 +110,7 @@ export function NotificationsModal({
                 announcement: <Megaphone className="w-4 h-4 text-amber-400" />,
                 chat: <MessageSquare className="w-4 h-4 text-blue-400" />,
                 event: <Calendar className="w-4 h-4 text-cyan-400" />,
+                payment: <Receipt className="w-4 h-4 text-emerald-400" />,
                 general: <Bell className="w-4 h-4 text-purple-400" />,
               };
 
@@ -115,13 +118,14 @@ export function NotificationsModal({
               const isAccepted = item.metadata?.status === 'accepted';
               const isDeclined = item.metadata?.status === 'declined';
               const isLoading = loadingEventId === item.metadata?.event_id;
+              const targetId = item.metadata?.payment_id || item.metadata?.event_id;
 
               return (
                 <div
                   key={item.id}
                   onClick={() => {
                     onMarkAsRead(item.id);
-                    onSelectNotification(item.targetView, item.metadata?.event_id);
+                    onSelectNotification(item.targetView, targetId);
                     onClose();
                   }}
                   className={`p-3.5 flex flex-col gap-2 cursor-pointer transition-colors ${

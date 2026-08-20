@@ -15,7 +15,11 @@ export type ResourceAction =
   | 'delete_announcements'
   | 'upload_forms'
   | 'delete_forms'
-  | 'manage_spreadsheets';
+  | 'manage_spreadsheets'
+  | 'create_payments'
+  | 'approve_payments'
+  | 'pay_payments'
+  | 'delete_payments';
 
 export function hasPermission(role: EmployeeRole | undefined | null, action: ResourceAction): boolean {
   if (!role) return false;
@@ -35,6 +39,14 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'manage_spreadsheets':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
+    case 'create_payments':
+      return true; // Any authenticated employee can submit a budget/payment request
+    case 'approve_payments':
+      return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
+    case 'pay_payments':
+      return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
+    case 'delete_payments':
+      return role === 'admin';
     default:
       return true;
   }

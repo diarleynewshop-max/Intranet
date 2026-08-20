@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase, type Employee } from '@/lib/supabase';
 import { Sidebar } from '@/components/Sidebar';
 import { Dashboard } from '@/components/Dashboard';
+import { Payments } from '@/components/Payments';
 import { Announcements } from '@/components/Announcements';
 import { Calendar } from '@/components/Calendar';
 import { Forms } from '@/components/Forms';
@@ -17,6 +18,7 @@ import { Upload, Check, Shield, Scale, FileText } from 'lucide-react';
 
 export type View =
   | 'dashboard'
+  | 'payments'
   | 'announcements'
   | 'calendar'
   | 'forms'
@@ -49,12 +51,82 @@ function App() {
   // Selected event for Calendar deep link
   const [selectedCalendarEventId, setSelectedCalendarEventId] = useState<string | null>(null);
 
+  // Selected payment for Payments deep link
+  const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
+
   // Profile Edit State
   const [editName, setEditName] = useState('');
   const [editDept, setEditDept] = useState('');
   const [editPosition, setEditPosition] = useState('');
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string>('');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Profile Avatar Handler
+  const handleProfileFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setAvatarFile(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        setAvatarPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentEmployee) return;
+    setSavingProfile(true);
+
+    try {
+      let avatarUrl = avatarPreview || currentEmployee.avatar_url;
+
+      if (avatarFile) {
+        const fileExt = avatarFile.name.split('.').pop();
+        const fileName = `avatars/${currentEmployee.id}-${Date.now()}.${fileExt}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('forms')
+          .upload(fileName, avatarFile, { upsert: true });
+        if (!uploadErr) {
+          const { data: urlData } = supabase.storage.from('forms').getPublicUrl(fileName);
+          avatarUrl = urlData.publicUrl;
+        } else if (avatarPreview) {
+          // Fallback to data URL
+          avatarUrl = avatarPreview;
+        }
+      }
+
+      const { data: updated, error: updateErr } = await supabase
+        .from('employees')
+        .update({
+          name: editName,
+          department: editDept,
+          position: editPosition || null,
+          avatar_url: avatarUrl,
+        })
+        .eq('id', currentEmployee.id)
+        .select('*')
+        .single();
+
+      if (updateErr) throw updateErr;
+
+      if (updated) {
+        const updatedEmp = updated as Employee;
+        setCurrentEmployee(updatedEmp);
+        localStorage.setItem('orbita_user_session', JSON.stringify(updatedEmp));
+        setAvatarFile(null);
+        setAvatarPreview(updatedEmp.avatar_url || '');
+        await refreshEmployees();
+        alert('Perfil e foto atualizados com sucesso!');
+      }
+    } catch (err: any) {
+      alert('Erro ao atualizar perfil: ' + err.message);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   // Notifications State
   const [showNotifications, setShowNotifications] = useState(false);
@@ -176,50 +248,6 @@ function App() {
     localStorage.removeItem('orbita_user_session');
     setCurrentEmployee(null);
     setIsAuthenticated(false);
-  };
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentEmployee) return;
-    setSavingProfile(true);
-
-    try {
-      let avatarUrl = currentEmployee.avatar_url;
-
-      if (avatarFile) {
-        const fileExt = avatarFile.name.split('.').pop();
-        const fileName = `avatars/${currentEmployee.id}-${Date.now()}.${fileExt}`;
-        const { error: uploadErr } = await supabase.storage
-          .from('forms')
-          .upload(fileName, avatarFile, { upsert: true });
-        if (!uploadErr) {
-          const { data: urlData } = supabase.storage.from('forms').getPublicUrl(fileName);
-          avatarUrl = urlData.publicUrl;
-        }
-      }
-
-      const { data: updated } = await supabase
-        .from('employees')
-        .update({
-          name: editName,
-          department: editDept,
-          position: editPosition || null,
-          avatar_url: avatarUrl,
-        })
-        .eq('id', currentEmployee.id)
-        .select('*')
-        .single();
-
-      if (updated) {
-        setCurrentEmployee(updated as Employee);
-        refreshEmployees();
-        alert('Perfil atualizado com sucesso!');
-      }
-    } catch (err: any) {
-      alert('Erro ao atualizar perfil: ' + err.message);
-    } finally {
-      setSavingProfile(false);
-    }
   };
 
   const handleMarkAsRead = async (id: string) => {
@@ -369,10 +397,12 @@ function App() {
     }
   };
 
-  const handleSelectNotification = (targetView: View, eventId?: string) => {
+  const handleSelectNotification = (targetView: View, targetId?: string) => {
     setView(targetView);
-    if (eventId) {
-      setSelectedCalendarEventId(eventId);
+    if (targetView === 'calendar' && targetId) {
+      setSelectedCalendarEventId(targetId);
+    } else if (targetView === 'payments' && targetId) {
+      setSelectedPaymentId(targetId);
     }
   };
 
@@ -400,6 +430,7 @@ function App() {
         setView={(v) => {
           setView(v);
           if (v !== 'calendar') setSelectedCalendarEventId(null);
+          if (v !== 'payments') setSelectedPaymentId(null);
         }}
         currentEmployee={currentEmployee}
         unreadNotificationsCount={unreadCount}
@@ -410,6 +441,13 @@ function App() {
       <main className="flex-1 lg:ml-72 min-h-screen pt-16 lg:pt-0">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
           {view === 'dashboard' && <Dashboard employees={employees} setView={setView} />}
+          {view === 'payments' && (
+            <Payments
+              currentEmployee={currentEmployee}
+              employees={employees}
+              initialSelectedId={selectedPaymentId}
+            />
+          )}
           {view === 'announcements' && <Announcements currentEmployee={currentEmployee} />}
           {view === 'calendar' && (
             <Calendar
@@ -436,38 +474,99 @@ function App() {
               {currentEmployee && (
                 <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 shadow-xl">
                   <form onSubmit={handleSaveProfile} className="space-y-6">
-                    <div className="flex items-center gap-6 flex-wrap">
-                      <div className="relative">
-                        {currentEmployee.avatar_url ? (
-                          <img
-                            src={currentEmployee.avatar_url}
-                            alt={currentEmployee.name}
-                            className="w-20 h-20 rounded-full object-cover border-2 border-blue-500 shadow-md"
-                          />
-                        ) : (
-                          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-2xl shrink-0 border border-blue-400/30 shadow-md">
-                            {currentEmployee.name.charAt(0).toUpperCase()}
+                    <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
+                      <div className="flex items-center gap-6 flex-wrap">
+                        <div className="relative">
+                          {avatarPreview || currentEmployee.avatar_url ? (
+                            <img
+                              src={avatarPreview || currentEmployee.avatar_url!}
+                              alt={currentEmployee.name}
+                              className="w-24 h-24 rounded-full object-cover border-2 border-blue-500 shadow-xl"
+                            />
+                          ) : (
+                            <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-3xl shrink-0 border border-blue-400/30 shadow-xl">
+                              {currentEmployee.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <label className="absolute bottom-0 right-0 p-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-full cursor-pointer shadow-lg transition-all hover:scale-105">
+                            <Upload className="w-4 h-4" />
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={handleProfileFileChange}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="flex-1 min-w-[200px] space-y-2">
+                          <div>
+                            <h2 className="font-bold text-white text-xl">{currentEmployee.name}</h2>
+                            <p className="text-sm text-slate-400">{currentEmployee.email}</p>
                           </div>
-                        )}
-                        <label className="absolute bottom-0 right-0 p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-full cursor-pointer shadow-lg transition-all">
-                          <Upload className="w-3.5 h-3.5" />
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
-                          />
-                        </label>
+
+                          <div className="flex items-center gap-3 pt-1">
+                            <label className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-200 cursor-pointer transition-all">
+                              <Upload className="w-3.5 h-3.5 text-blue-400" />
+                              <span>{avatarFile ? avatarFile.name : 'Escolher nova foto'}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={handleProfileFileChange}
+                              />
+                            </label>
+
+                            {(avatarPreview || currentEmployee.avatar_url) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAvatarFile(null);
+                                  setAvatarPreview('');
+                                  if (currentEmployee) {
+                                    currentEmployee.avatar_url = null;
+                                  }
+                                }}
+                                className="text-xs text-red-400 hover:text-red-300 font-semibold px-2 py-1"
+                              >
+                                Remover Foto
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="flex-1 min-w-[200px]">
-                        <h2 className="font-bold text-white text-xl">{currentEmployee.name}</h2>
-                        <p className="text-sm text-slate-400">{currentEmployee.email}</p>
-                        {avatarFile && (
-                          <p className="text-xs text-blue-400 font-medium mt-1">
-                            Nova foto selecionada: {avatarFile.name}
-                          </p>
-                        )}
+                      {/* Preset Avatars */}
+                      <div className="pt-3 border-t border-[#172545]">
+                        <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider block mb-2">
+                          Ou selecione um avatar pré-definido:
+                        </span>
+                        <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                          {[
+                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+                            'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
+                            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+                            'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
+                            'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
+                          ].map((url, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                setAvatarFile(null);
+                                setAvatarPreview(url);
+                              }}
+                              className={`w-10 h-10 rounded-full overflow-hidden border-2 transition-all shrink-0 cursor-pointer ${
+                                (avatarPreview || currentEmployee.avatar_url) === url
+                                  ? 'border-blue-500 scale-110 shadow-lg shadow-blue-600/30'
+                                  : 'border-transparent opacity-70 hover:opacity-100'
+                              }`}
+                            >
+                              <img src={url} alt={`Preset ${idx}`} className="w-full h-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
 

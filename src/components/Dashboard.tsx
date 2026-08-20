@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Megaphone, CalendarDays, FileText, Table2, MessageSquare, Users, TrendingUp, Clock, Sparkles } from 'lucide-react';
+import { Megaphone, CalendarDays, Receipt, FileText, Table2, MessageSquare, Users, TrendingUp, Clock, Sparkles } from 'lucide-react';
 import { supabase, type Employee, type Announcement, type CompanyEvent } from '@/lib/supabase';
 import type { View } from '@/App';
 
@@ -12,32 +12,35 @@ export function Dashboard({ employees, setView }: DashboardProps) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [groupCount, setGroupCount] = useState(0);
+  const [pendingPaymentsCount, setPendingPaymentsCount] = useState(0);
 
   useEffect(() => {
     (async () => {
-      const [{ data: ann }, { data: ev }, { count: gc }] = await Promise.all([
+      const [{ data: ann }, { data: ev }, { count: gc }, { count: pc }] = await Promise.all([
         supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(5),
         supabase.from('events').select('*').gte('start_time', new Date().toISOString()).order('start_time').limit(5),
         supabase.from('chat_groups').select('*', { count: 'exact', head: true }),
+        supabase.from('payment_requests').select('*', { count: 'exact', head: true }).eq('status', 'pendente_aprovacao'),
       ]);
       if (ann) setAnnouncements(ann as Announcement[]);
       if (ev) setEvents(ev as CompanyEvent[]);
       setGroupCount(gc || 0);
+      setPendingPaymentsCount(pc || 0);
     })();
   }, []);
 
   const stats = [
-    { label: 'Comunicados', value: announcements.length, icon: Megaphone, color: 'from-blue-600 to-indigo-600', view: 'announcements' as View },
+    { label: 'Orçamentos Pendentes', value: pendingPaymentsCount, icon: Receipt, color: 'from-emerald-600 to-teal-600', view: 'payments' as View },
     { label: 'Próximos Eventos', value: events.length, icon: CalendarDays, color: 'from-cyan-500 to-blue-600', view: 'calendar' as View },
     { label: 'Equipe em Órbita', value: employees.length, icon: Users, color: 'from-indigo-600 to-purple-600', view: 'employees' as View },
     { label: 'Canais de Chat', value: groupCount, icon: MessageSquare, color: 'from-sky-500 to-indigo-600', view: 'chat' as View },
   ];
 
   const quickActions = [
+    { label: 'Novo Orçamento', icon: Receipt, view: 'payments' as View },
     { label: 'Novo Comunicado', icon: Megaphone, view: 'announcements' as View },
     { label: 'Novo Evento', icon: CalendarDays, view: 'calendar' as View },
     { label: 'Subir Formulário', icon: FileText, view: 'forms' as View },
-    { label: 'Nova Planilha', icon: Table2, view: 'spreadsheets' as View },
   ];
 
   return (

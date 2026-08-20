@@ -83,7 +83,7 @@ export interface EventAttendee {
 export interface DbNotification {
   id: string;
   employee_id: string;
-  type: 'event' | 'announcement' | 'chat' | 'general';
+  type: 'event' | 'announcement' | 'chat' | 'general' | 'payment';
   title: string;
   subtitle?: string | null;
   target_view: string;
@@ -162,6 +162,141 @@ export interface ChatMessage {
   created_at: string;
   sender?: Employee | null;
 }
+
+// --- Pagamentos & Orçamentos ---
+export type PaymentRequestStatus =
+  | 'rascunho'
+  | 'pendente_aprovacao'
+  | 'aprovado'
+  | 'pago'
+  | 'rejeitado'
+  | 'cancelado';
+
+export type PaymentCategory =
+  | 'fornecedor'
+  | 'servico'
+  | 'manutencao'
+  | 'reembolso'
+  | 'impostos'
+  | 'aluguel'
+  | 'materiais'
+  | 'outros';
+
+export type PaymentMethod =
+  | 'pix'
+  | 'boleto'
+  | 'transferencia'
+  | 'cartao'
+  | 'dinheiro'
+  | 'outro';
+
+export interface PaymentRequestSplit {
+  id?: string;
+  payment_request_id?: string;
+  company_id: string;
+  amount: number;
+  percentage?: number;
+  notes?: string | null;
+  created_at?: string;
+  company?: Company | null;
+}
+
+export interface PaymentRequestStakeholder {
+  id?: string;
+  payment_request_id?: string;
+  employee_id: string;
+  role_in_payment: 'approver' | 'payer' | 'stakeholder' | 'requester';
+  created_at?: string;
+  employee?: Employee | null;
+}
+
+export interface PaymentRequestComment {
+  id: string;
+  payment_request_id: string;
+  employee_id: string;
+  content: string;
+  created_at: string;
+  employee?: Employee | null;
+}
+
+export interface PaymentRequest {
+  id: string;
+  title: string;
+  description: string | null;
+  category: PaymentCategory;
+  total_amount: number;
+  due_date: string;
+  payment_method: PaymentMethod;
+  pix_key: string | null;
+  pix_key_type: string | null;
+  barcode: string | null;
+  bank_info: string | null;
+  invoice_url: string | null;
+  invoice_file_name: string | null;
+  receipt_url: string | null;
+  receipt_file_name: string | null;
+  status: PaymentRequestStatus;
+  created_by: string | null;
+  approver_id: string | null;
+  payer_id: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  approval_signature: string | null;
+  approval_notes: string | null;
+  rejection_reason: string | null;
+  paid_by: string | null;
+  paid_at: string | null;
+  payment_notes: string | null;
+  payment_proof_auth: string | null;
+  created_at: string;
+  updated_at: string;
+  creator?: Employee | null;
+  approver?: Employee | null;
+  payer?: Employee | null;
+  approver_user?: Employee | null;
+  payer_user?: Employee | null;
+  splits?: PaymentRequestSplit[];
+  stakeholders?: PaymentRequestStakeholder[];
+  comments?: PaymentRequestComment[];
+}
+
+export const paymentStatusLabels: Record<PaymentRequestStatus, string> = {
+  rascunho: 'Rascunho',
+  pendente_aprovacao: 'Pendente de Aprovação',
+  aprovado: 'Aprovado / Aguardando Pagamento',
+  pago: 'Pago & Liquidado',
+  rejeitado: 'Rejeitado',
+  cancelado: 'Cancelado',
+};
+
+export const paymentStatusColors: Record<PaymentRequestStatus, string> = {
+  rascunho: 'bg-slate-800/80 text-slate-300 border-slate-700',
+  pendente_aprovacao: 'bg-amber-950/70 text-amber-300 border-amber-800/50',
+  aprovado: 'bg-blue-950/70 text-blue-300 border-blue-800/50',
+  pago: 'bg-emerald-950/70 text-emerald-300 border-emerald-800/50',
+  rejeitado: 'bg-red-950/70 text-red-300 border-red-800/50',
+  cancelado: 'bg-gray-800 text-gray-400 border-gray-700',
+};
+
+export const paymentCategoryLabels: Record<PaymentCategory, string> = {
+  fornecedor: 'Fornecedor',
+  servico: 'Prestação de Serviços',
+  manutencao: 'Manutenção / Reparos',
+  reembolso: 'Reembolso de Despesas',
+  impostos: 'Impostos & Tributos',
+  aluguel: 'Aluguel & Condomínio',
+  materiais: 'Materiais & Insumos',
+  outros: 'Outros Custos',
+};
+
+export const paymentMethodLabels: Record<PaymentMethod, string> = {
+  pix: 'PIX',
+  boleto: 'Boleto Bancário',
+  transferencia: 'Transferência (TED/DOC)',
+  cartao: 'Cartão Corporativo',
+  dinheiro: 'Dinheiro / Espécie',
+  outro: 'Outro',
+};
 
 export const roleLabels: Record<EmployeeRole, string> = {
   admin: 'Administrador',

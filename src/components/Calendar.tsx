@@ -1243,13 +1243,23 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                             {attendees.slice(0, 6).map(
                               (a) =>
                                 a.employee && (
-                                  <div
-                                    key={a.id}
-                                    className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-[10px] font-bold border-2 border-[#0b1428]"
-                                    title={`${a.employee.name} (${a.status})`}
-                                  >
-                                    {a.employee.name.charAt(0).toUpperCase()}
-                                  </div>
+                                  a.employee.avatar_url ? (
+                                    <img
+                                      key={a.id}
+                                      src={a.employee.avatar_url}
+                                      alt={a.employee.name}
+                                      className="w-6 h-6 rounded-full object-cover border-2 border-[#0b1428]"
+                                      title={`${a.employee.name} (${a.status})`}
+                                    />
+                                  ) : (
+                                    <div
+                                      key={a.id}
+                                      className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-[10px] font-bold border-2 border-[#0b1428]"
+                                      title={`${a.employee.name} (${a.status})`}
+                                    >
+                                      {a.employee.name.charAt(0).toUpperCase()}
+                                    </div>
+                                  )
                                 )
                             )}
                           </div>
@@ -1447,9 +1457,17 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                         <div className="flex items-center gap-2 text-xs text-slate-400">
                           <span className="font-semibold text-slate-400">Organizador:</span>
                           <div className="flex items-center gap-1.5 bg-[#0b1428] px-2.5 py-1 rounded-lg border border-[#172545]">
-                            <div className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
-                              {creator.name.charAt(0).toUpperCase()}
-                            </div>
+                            {creator.avatar_url ? (
+                              <img
+                                src={creator.avatar_url}
+                                alt={creator.name}
+                                className="w-5 h-5 rounded-full object-cover border border-blue-400/50"
+                              />
+                            ) : (
+                              <div className="w-5 h-5 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
+                                {creator.name.charAt(0).toUpperCase()}
+                              </div>
+                            )}
                             <span className="text-slate-200 font-medium">{creator.name}</span>
                             <span className="text-[10px] text-slate-500">({creator.department})</span>
                           </div>
@@ -1498,9 +1516,17 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                                 }`}
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                                    {emp.name.charAt(0).toUpperCase()}
-                                  </div>
+                                  {emp.avatar_url ? (
+                                    <img
+                                      src={emp.avatar_url}
+                                      alt={emp.name}
+                                      className="w-7 h-7 rounded-full object-cover border border-blue-400/50 shrink-0"
+                                    />
+                                  ) : (
+                                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                                      {emp.name.charAt(0).toUpperCase()}
+                                    </div>
+                                  )}
                                   <div className="min-w-0">
                                     <p className="text-xs font-semibold text-slate-200 truncate">
                                       {emp.name} {isSelf && <span className="text-blue-400">(Você)</span>}
@@ -1822,9 +1848,17 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                             onChange={() => toggleAttendee(emp.id)}
                             className="w-4 h-4 rounded border-[#1e2d54] text-blue-600 focus:ring-blue-500 bg-[#070d1e]"
                           />
-                          <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                            {emp.name.charAt(0).toUpperCase()}
-                          </div>
+                          {emp.avatar_url ? (
+                            <img
+                              src={emp.avatar_url}
+                              alt={emp.name}
+                              className="w-7 h-7 rounded-full object-cover border border-blue-400/50 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                              {emp.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-semibold text-slate-200 truncate">{emp.name}</p>
                             <p className="text-[11px] text-slate-400 truncate">
