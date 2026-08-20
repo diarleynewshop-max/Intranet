@@ -6,6 +6,7 @@ interface OrbitaLogoProps {
   className?: string;
   variant?: 'light' | 'dark';
   layout?: 'horizontal' | 'vertical';
+  suffix?: string;
 }
 
 export const OrbitaLogo: React.FC<OrbitaLogoProps> = ({
@@ -14,6 +15,7 @@ export const OrbitaLogo: React.FC<OrbitaLogoProps> = ({
   className = '',
   variant = 'light',
   layout = 'horizontal',
+  suffix,
 }) => {
   const iconSizes = {
     sm: 'w-7 h-7',
@@ -83,6 +85,7 @@ export const OrbitaLogo: React.FC<OrbitaLogoProps> = ({
         <h1 className={`font-bold ${titleSizes[size]} tracking-tight ${textColor} font-sans`}>
           <span className="font-extrabold">OR</span>
           <span className="font-semibold">bita</span>
+          {suffix && <span className="font-light text-blue-400 ml-1.5">{suffix}</span>}
         </h1>
         {showSubtitle && (
           <span

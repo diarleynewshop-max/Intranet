@@ -12,7 +12,8 @@ import { Companies } from '@/components/Companies';
 import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
 import { NotificationsModal, type NotificationItem } from '@/components/NotificationsModal';
-import { Upload, Check, Pencil } from 'lucide-react';
+import { PrivacyPolicyModal, LgpdModal, TermsModal } from '@/components/LegalModals';
+import { Upload, Check, Pencil, Shield, Scale, FileText } from 'lucide-react';
 
 export type View = 'dashboard' | 'announcements' | 'calendar' | 'forms' | 'spreadsheets' | 'chat' | 'employees' | 'companies' | 'profile';
 
@@ -32,6 +33,9 @@ function App() {
 
   // Notifications State
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showLgpdModal, setShowLgpdModal] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([
     {
       id: '1',
@@ -344,6 +348,38 @@ function App() {
               <SignatureManager currentEmployee={currentEmployee} />
             </div>
           )}
+
+          {/* Compliance & Privacy Footer */}
+          <footer className="mt-16 pt-6 border-t border-[#172545]/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-400">Órbita Intranet</span>
+              <span>•</span>
+              <span>Sistema Corporativo Integrado</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setShowPrivacyModal(true)}
+                className="text-slate-400 hover:text-blue-400 transition flex items-center gap-1"
+              >
+                <Shield className="w-3.5 h-3.5 text-blue-400" /> Política de Privacidade
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowLgpdModal(true)}
+                className="text-slate-400 hover:text-emerald-400 transition flex items-center gap-1"
+              >
+                <Scale className="w-3.5 h-3.5 text-emerald-400" /> LGPD (Lei 13.709/2018)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTermsModal(true)}
+                className="text-slate-400 hover:text-blue-400 transition flex items-center gap-1"
+              >
+                <FileText className="w-3.5 h-3.5 text-blue-400" /> Termos de Uso
+              </button>
+            </div>
+          </footer>
         </div>
       </main>
 
@@ -355,6 +391,11 @@ function App() {
         onMarkAllAsRead={handleMarkAllAsRead}
         onSelectNotification={(targetView) => setView(targetView)}
       />
+
+      {/* Modais Legais e LGPD */}
+      <PrivacyPolicyModal isOpen={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} />
+      <LgpdModal isOpen={showLgpdModal} onClose={() => setShowLgpdModal(false)} />
+      <TermsModal isOpen={showTermsModal} onClose={() => setShowTermsModal(false)} />
     </div>
   );
 }
