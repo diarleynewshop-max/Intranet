@@ -15,7 +15,6 @@ export type ResourceAction =
   | 'delete_announcements'
   | 'upload_forms'
   | 'delete_forms'
-  | 'manage_spreadsheets'
   | 'create_payments'
   | 'approve_payments'
   | 'pay_payments'
@@ -36,8 +35,6 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
     case 'delete_forms':
       return role === 'admin' || role === 'gerente';
     case 'upload_forms':
-      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
-    case 'manage_spreadsheets':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'create_payments':
       return true; // Any authenticated employee can submit a budget/payment request

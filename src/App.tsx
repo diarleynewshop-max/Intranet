@@ -6,7 +6,6 @@ import { Payments } from '@/components/Payments';
 import { Announcements } from '@/components/Announcements';
 import { Calendar } from '@/components/Calendar';
 import { Forms } from '@/components/Forms';
-import { Spreadsheets } from '@/components/Spreadsheets';
 import { Chat } from '@/components/Chat';
 import { Employees } from '@/components/Employees';
 import { Companies } from '@/components/Companies';
@@ -22,7 +21,6 @@ export type View =
   | 'announcements'
   | 'calendar'
   | 'forms'
-  | 'spreadsheets'
   | 'chat'
   | 'employees'
   | 'companies'
@@ -457,7 +455,6 @@ function App() {
             />
           )}
           {view === 'forms' && <Forms currentEmployee={currentEmployee} />}
-          {view === 'spreadsheets' && <Spreadsheets currentEmployee={currentEmployee} />}
           {view === 'chat' && <Chat currentEmployee={currentEmployee} employees={employees} />}
           {view === 'employees' && <Employees employees={employees} onRefresh={refreshEmployees} />}
           {view === 'companies' && <Companies employees={employees} onRefresh={refreshEmployees} />}

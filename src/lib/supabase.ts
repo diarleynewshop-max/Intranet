@@ -127,18 +127,6 @@ export interface FormDoc {
   signer?: Employee | null;
 }
 
-export interface Spreadsheet {
-  id: string;
-  title: string;
-  data: SpreadsheetRow[];
-  created_by: string | null;
-  created_at: string;
-}
-
-export interface SpreadsheetRow {
-  [key: string]: string | number | boolean;
-}
-
 export interface ChatGroup {
   id: string;
   name: string;

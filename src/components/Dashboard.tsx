@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Megaphone, CalendarDays, Receipt, FileText, Table2, MessageSquare, Users, TrendingUp, Clock, Sparkles } from 'lucide-react';
+import { Megaphone, CalendarDays, Receipt, FileText, MessageSquare, Users, TrendingUp, Clock, Sparkles } from 'lucide-react';
 import { supabase, type Employee, type Announcement, type CompanyEvent } from '@/lib/supabase';
 import type { View } from '@/App';
 
