@@ -418,6 +418,92 @@ export interface OffboardingRequest {
   requester?: Employee | null;
 }
 
+export interface HrOneOnOne {
+  id: string;
+  manager_id: string;
+  employee_id: string;
+  meeting_date: string;
+  topics: string;
+  action_items?: string | null;
+  mood_rating?: number | null;
+  is_private: boolean;
+  created_at: string;
+  manager?: Employee | null;
+  employee?: Employee | null;
+}
+
+export interface HrPdiGoal {
+  id: string;
+  employee_id: string;
+  title: string;
+  category: 'tecnica' | 'comportamental' | 'lideranca' | 'processos' | 'geral';
+  deadline?: string | null;
+  progress: number;
+  status: 'nao_iniciado' | 'em_andamento' | 'concluido' | 'pausado';
+  notes?: string | null;
+  created_by?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+}
+
+export interface HrEvaluation {
+  id: string;
+  cycle_name: string;
+  employee_id: string;
+  evaluator_id: string;
+  self_score?: number | null;
+  manager_score?: number | null;
+  strengths?: string | null;
+  improvements?: string | null;
+  status: 'pendente' | 'em_andamento' | 'concluido';
+  created_at: string;
+  employee?: Employee | null;
+  evaluator?: Employee | null;
+}
+
+export interface HrOnboardingTask {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+export interface HrOnboardingChecklist {
+  id: string;
+  employee_id: string;
+  company_id?: string | null;
+  start_date: string;
+  probation_45_date?: string | null;
+  probation_90_date?: string | null;
+  probation_status: 'em_andamento' | 'aprovado_45' | 'efetivado_90' | 'desligado';
+  tasks: HrOnboardingTask[];
+  notes?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+  company?: Company | null;
+}
+
+export interface HrClimateSurvey {
+  id: string;
+  title: string;
+  description?: string | null;
+  is_active: boolean;
+  month_ref: string;
+  created_by?: string | null;
+  created_at: string;
+}
+
+export interface HrClimateVote {
+  id: string;
+  survey_id: string;
+  company_id?: string | null;
+  department?: string | null;
+  score: number;
+  feedback?: string | null;
+  created_at: string;
+}
+
 // --- DP (Departamento Pessoal) ---
 export interface TimeRecord {
   id: string;
