@@ -62,6 +62,9 @@ function App() {
   // Selected payment for Payments deep link
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
 
+  // Selected employee for Chat 1:1 deep link
+  const [chatTargetEmployee, setChatTargetEmployee] = useState<Employee | null>(null);
+
   // Profile Edit State
   const [editName, setEditName] = useState('');
   const [editDept, setEditDept] = useState('');
@@ -453,6 +456,10 @@ function App() {
               employees={employees}
               currentEmployee={currentEmployee}
               setView={setView}
+              onStartDirectChat={(targetEmp) => {
+                setChatTargetEmployee(targetEmp);
+                setView('chat');
+              }}
             />
           )}
 
@@ -495,7 +502,14 @@ function App() {
           )}
 
           {view === 'forms' && <Forms currentEmployee={currentEmployee} />}
-          {view === 'chat' && <Chat currentEmployee={currentEmployee} employees={employees} />}
+          {view === 'chat' && (
+            <Chat
+              currentEmployee={currentEmployee}
+              employees={employees}
+              initialTargetEmployee={chatTargetEmployee}
+              onResetInitialTarget={() => setChatTargetEmployee(null)}
+            />
+          )}
           {view === 'employees' && <Employees employees={employees} onRefresh={refreshEmployees} />}
           {view === 'companies' && <Companies employees={employees} onRefresh={refreshEmployees} />}
 

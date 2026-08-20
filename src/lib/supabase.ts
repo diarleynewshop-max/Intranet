@@ -194,8 +194,10 @@ export interface FormDoc {
 export interface ChatGroup {
   id: string;
   name: string;
+  is_direct?: boolean;
   created_by: string | null;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface ChatGroupMember {
@@ -211,6 +213,8 @@ export interface ChatMessage {
   group_id: string;
   sender_id: string | null;
   content: string;
+  attachment_url?: string | null;
+  attachment_name?: string | null;
   created_at: string;
   sender?: Employee | null;
 }

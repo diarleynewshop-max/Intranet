@@ -42,9 +42,10 @@ interface DashboardProps {
   employees: Employee[];
   currentEmployee?: Employee | null;
   setView: (v: View) => void;
+  onStartDirectChat?: (recipient: Employee) => void;
 }
 
-export function Dashboard({ employees, currentEmployee, setView }: DashboardProps) {
+export function Dashboard({ employees, currentEmployee, setView, onStartDirectChat }: DashboardProps) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -249,7 +250,13 @@ export function Dashboard({ employees, currentEmployee, setView }: DashboardProp
         employees={employees}
         companies={companies}
         currentEmployee={currentEmployee || null}
-        onSendWish={() => setView('chat')}
+        onSendWish={(recipient) => {
+          if (onStartDirectChat) {
+            onStartDirectChat(recipient);
+          } else {
+            setView('chat');
+          }
+        }}
       />
 
       {/* Quick Actions */}
