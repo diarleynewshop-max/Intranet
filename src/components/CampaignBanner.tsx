@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Sparkles, Megaphone, Heart, Shield, Award, ChevronRight, X } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Sparkles, Heart, Shield, Award, ChevronRight, ChevronLeft, X } from 'lucide-react';
 import { type CampaignBanner as CampaignBannerType, type Employee, supabase } from '@/lib/supabase';
 
 interface CampaignBannerProps {
@@ -12,52 +12,41 @@ export function CampaignBanner({ currentEmployee, onActionClick }: CampaignBanne
   const [currentIndex, setCurrentIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
 
-  useEffect(() => {
-    // Load active banners or fallback to default corporate campaigns
-    (async () => {
-      try {
-        const { data, error } = await supabase
-          .from('campaign_banners')
-          .select('*')
-          .eq('active', true)
-          .order('created_at', { ascending: false });
+  const loadBanners = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('campaign_banners')
+        .select('*')
+        .eq('active', true)
+        .order('created_at', { ascending: false });
 
-        if (!error && data && data.length > 0) {
-          setBanners(data as CampaignBannerType[]);
-        } else {
-          // Default rich corporate campaigns
-          setBanners([
-            {
-              id: 'camp-1',
-              title: '🌸 Outubro Rosa — Conscientização & Saúde da Mulher',
-              subtitle: 'A prevenção é o melhor caminho. Consulte o programa de exames preventivos pelo Plano de Saúde Órbita.',
-              campaign_type: 'outubro_rosa',
-              active: true,
-              created_at: new Date().toISOString(),
-            },
-            {
-              id: 'camp-2',
-              title: '🚀 Programa de Crescimento Interno: Conquiste sua Vaga!',
-              subtitle: 'Novas vagas abertas exclusivas para colaboradores no mural de RH. Candidate-se com 1 clique.',
-              campaign_type: 'geral',
-              active: true,
-              created_at: new Date().toISOString(),
-            },
-            {
-              id: 'camp-3',
-              title: '🛡️ Gestão de Riscos & Segurança no Trabalho',
-              subtitle: 'Participe do treinamento de prevenção de perdas e segurança operacional este mês.',
-              campaign_type: 'treinamento',
-              active: true,
-              created_at: new Date().toISOString(),
-            },
-          ]);
-        }
-      } catch (err) {
-        console.warn('Erro ao carregar banners:', err);
+      if (!error && data) {
+        setBanners(data as CampaignBannerType[]);
       }
-    })();
+    } catch (err) {
+      console.warn('Erro ao carregar banners de campanha:', err);
+    }
   }, []);
+
+  useEffect(() => {
+    loadBanners();
+
+    // Listen to realtime changes on campaign_banners
+    const channel = supabase
+      .channel('campaign_banners_realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'campaign_banners' },
+        () => {
+          loadBanners();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadBanners]);
 
   if (dismissed || banners.length === 0) return null;
 
@@ -116,14 +105,14 @@ export function CampaignBanner({ currentEmployee, onActionClick }: CampaignBanne
       </button>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pr-6">
-        <div className="flex items-start gap-3.5">
+        <div className="flex items-start gap-3.5 min-w-0">
           <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 shrink-0">
             <Icon className={`w-5 h-5 ${style.iconColor}`} />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase ${style.badge}`}>
-                Campanha Institucional
+                Campanha Ativa
               </span>
               {banners.length > 1 && (
                 <span className="text-[10px] text-slate-400 font-medium">
@@ -131,18 +120,37 @@ export function CampaignBanner({ currentEmployee, onActionClick }: CampaignBanne
                 </span>
               )}
             </div>
-            <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">{current.title}</h3>
+            <h3
+              onClick={() => onActionClick && onActionClick(current)}
+              className={`text-sm sm:text-base font-bold text-white tracking-tight truncate ${
+                onActionClick ? 'cursor-pointer hover:underline' : ''
+              }`}
+            >
+              {current.title}
+            </h3>
             {current.subtitle && (
-              <p className="text-xs text-slate-300 mt-0.5 max-w-2xl leading-relaxed">{current.subtitle}</p>
+              <p className="text-xs text-slate-300 mt-0.5 max-w-2xl leading-relaxed">
+                {current.subtitle}
+              </p>
             )}
           </div>
         </div>
 
         {banners.length > 1 && (
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              onClick={() =>
+                setCurrentIndex((prev) => (prev - 1 + banners.length) % banners.length)
+              }
+              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-white transition-all"
+              title="Campanha anterior"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
             <button
               onClick={() => setCurrentIndex((prev) => (prev + 1) % banners.length)}
               className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-semibold text-white transition-all flex items-center gap-1"
+              title="Próxima campanha"
             >
               <span>Próximo</span>
               <ChevronRight className="w-3.5 h-3.5" />

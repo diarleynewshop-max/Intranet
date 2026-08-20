@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   Plus,
   Megaphone,
@@ -30,6 +30,9 @@ import {
   UserX,
   Shield,
   Layers,
+  Power,
+  UploadCloud,
+  FileImage,
 } from 'lucide-react';
 import {
   supabase,
@@ -40,6 +43,7 @@ import {
   type AnnouncementCategory,
   type AnnouncementPriority,
   type AnnouncementPoll,
+  type CampaignBanner as CampaignBannerType,
   type Company,
   priorityLabels,
   priorityColors,
@@ -73,6 +77,7 @@ export function Announcements({ currentEmployee }: Props) {
 
   // Main Data
   const [items, setItems] = useState<Announcement[]>([]);
+  const [campaigns, setCampaigns] = useState<CampaignBannerType[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [commentsMap, setCommentsMap] = useState<Record<string, AnnouncementComment[]>>({});
@@ -91,6 +96,7 @@ export function Announcements({ currentEmployee }: Props) {
   const [selectedCategory, setSelectedCategory] = useState<string>('todos');
   const [selectedPriority, setSelectedPriority] = useState<string>('todos');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('todos');
+  const [campaignFilterStatus, setCampaignFilterStatus] = useState<'todos' | 'ativas' | 'inativas'>('todos');
 
   // New Announcement Form State
   const [title, setTitle] = useState('');
@@ -100,7 +106,13 @@ export function Announcements({ currentEmployee }: Props) {
   const [targetCompanyId, setTargetCompanyId] = useState<string>('todos');
   const [targetDepartment, setTargetDepartment] = useState<string>('todos');
   const [targetRole, setTargetRole] = useState<string>('todos');
+
+  // Announcement Image upload state
+  const [imageMode, setImageMode] = useState<'upload' | 'url'>('upload');
   const [imageUrl, setImageUrl] = useState('');
+  const [announcementImageFile, setAnnouncementImageFile] = useState<File | null>(null);
+  const [announcementImagePreview, setAnnouncementImagePreview] = useState<string>('');
+
   const [linkUrl, setLinkUrl] = useState('');
   const [linkLabel, setLinkLabel] = useState('');
   const [isPinned, setIsPinned] = useState(false);
@@ -112,13 +124,21 @@ export function Announcements({ currentEmployee }: Props) {
   const [pollOptions, setPollOptions] = useState<string[]>(['Opção 1', 'Opção 2']);
   const [pollMultipleChoice, setPollMultipleChoice] = useState(false);
 
-  // Campaign sub-form
+  // Campaign sub-form & Image Upload
   const [campaignTitle, setCampaignTitle] = useState('');
   const [campaignSubtitle, setCampaignSubtitle] = useState('');
   const [campaignType, setCampaignType] = useState<'outubro_rosa' | 'novembro_azul' | 'natal' | 'geral' | 'treinamento'>('geral');
+  const [campaignImageMode, setCampaignImageMode] = useState<'upload' | 'url'>('upload');
   const [campaignBannerUrl, setCampaignBannerUrl] = useState('');
+  const [campaignBannerFile, setCampaignBannerFile] = useState<File | null>(null);
+  const [campaignBannerPreview, setCampaignBannerPreview] = useState<string>('');
+  const [campaignIsActive, setCampaignIsActive] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
+  const [togglingCampaignId, setTogglingCampaignId] = useState<string | null>(null);
+
+  const announcementFileInputRef = useRef<HTMLInputElement>(null);
+  const campaignFileInputRef = useRef<HTMLInputElement>(null);
 
   const canCreate = hasPermission(currentEmployee?.role, 'create_announcements');
   const canDelete = hasPermission(currentEmployee?.role, 'delete_announcements');
@@ -130,6 +150,7 @@ export function Announcements({ currentEmployee }: Props) {
     try {
       const [
         { data: annData },
+        { data: campData },
         { data: compData },
         { data: empData },
       ] = await Promise.all([
@@ -137,6 +158,10 @@ export function Announcements({ currentEmployee }: Props) {
           .from('announcements')
           .select('*, author:employees(*), company:companies(*)')
           .order('is_pinned', { ascending: false })
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('campaign_banners')
+          .select('*')
           .order('created_at', { ascending: false }),
         supabase.from('companies').select('*').order('name'),
         supabase.from('employees').select('*, company:companies(*)').order('name'),
@@ -146,6 +171,48 @@ export function Announcements({ currentEmployee }: Props) {
       setItems(loadedAnn);
       if (compData) setCompanies(compData as Company[]);
       if (empData) setEmployees(empData as Employee[]);
+
+      // Handle campaigns seeding if empty
+      if (campData && campData.length > 0) {
+        setCampaigns(campData as CampaignBannerType[]);
+      } else {
+        // Seed default rich corporate campaigns into database
+        const defaultCampaigns = [
+          {
+            title: '🌸 Outubro Rosa — Conscientização & Saúde da Mulher',
+            subtitle: 'A prevenção é o melhor caminho. Consulte o programa de exames preventivos pelo Plano de Saúde Órbita.',
+            campaign_type: 'outubro_rosa',
+            active: true,
+          },
+          {
+            title: '🚀 Programa de Crescimento Interno: Conquiste sua Vaga!',
+            subtitle: 'Novas vagas abertas exclusivas para colaboradores no mural de RH. Candidate-se com 1 clique.',
+            campaign_type: 'geral',
+            active: true,
+          },
+          {
+            title: '🛡️ Gestão de Riscos & Segurança no Trabalho',
+            subtitle: 'Participe do treinamento de prevenção de perdas e segurança operacional este mês.',
+            campaign_type: 'treinamento',
+            active: true,
+          },
+          {
+            title: '💙 Novembro Azul — Saúde do Homem & Prevenção',
+            subtitle: 'Cuidar da saúde também é atitude. Agende seus exames periódicos de rotina com facilidade.',
+            campaign_type: 'novembro_azul',
+            active: false,
+          },
+        ];
+
+        const { data: seeded } = await supabase
+          .from('campaign_banners')
+          .insert(defaultCampaigns)
+          .select();
+
+        if (seeded) {
+          setCampaigns(seeded as CampaignBannerType[]);
+        }
+      }
 
       if (loadedAnn.length > 0) {
         const ids = loadedAnn.map((a) => a.id);
@@ -201,8 +268,9 @@ export function Announcements({ currentEmployee }: Props) {
 
     // Supabase Realtime Subscriptions
     const channel = supabase
-      .channel('announcements-changes')
+      .channel('announcements-and-campaigns-changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'campaign_banners' }, () => load())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'announcement_comments' }, () => load())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'announcement_reactions' }, () => load())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'announcement_poll_votes' }, () => load())
@@ -213,6 +281,56 @@ export function Announcements({ currentEmployee }: Props) {
     };
   }, [load]);
 
+  // Handle Announcement Image File Pick
+  const handleAnnouncementFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setAnnouncementImageFile(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        setAnnouncementImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Handle Campaign Banner File Pick
+  const handleCampaignFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setCampaignBannerFile(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        setCampaignBannerPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Upload helper
+  const uploadImageFile = async (file: File, folder: string): Promise<string> => {
+    try {
+      const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const filePath = `${folder}/${Date.now()}-${cleanFileName}`;
+      const { error } = await supabase.storage
+        .from('forms')
+        .upload(filePath, file, { upsert: true });
+
+      if (!error) {
+        const { data } = supabase.storage.from('forms').getPublicUrl(filePath);
+        if (data?.publicUrl) return data.publicUrl;
+      }
+    } catch (e) {
+      console.warn('Storage upload warning, using base64 fallback:', e);
+    }
+    // Fallback: convert file to data URL
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.readAsDataURL(file);
+    });
+  };
+
   // Form Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,6 +338,14 @@ export function Announcements({ currentEmployee }: Props) {
     setSubmitting(true);
 
     try {
+      // Resolve final image url
+      let finalImageUrl: string | null = null;
+      if (imageMode === 'upload' && announcementImageFile) {
+        finalImageUrl = await uploadImageFile(announcementImageFile, 'announcements');
+      } else if (imageUrl.trim()) {
+        finalImageUrl = imageUrl.trim();
+      }
+
       // 1. Insert announcement
       const { data: newAnn, error: annError } = await supabase
         .from('announcements')
@@ -233,7 +359,7 @@ export function Announcements({ currentEmployee }: Props) {
           target_company_id: targetCompanyId === 'todos' ? null : targetCompanyId,
           target_department: targetDepartment === 'todos' ? null : targetDepartment,
           target_role: targetRole === 'todos' ? null : targetRole,
-          image_url: imageUrl.trim() || null,
+          image_url: finalImageUrl,
           link_url: linkUrl.trim() || null,
           link_label: linkLabel.trim() || null,
           is_pinned: isPinned,
@@ -279,6 +405,8 @@ export function Announcements({ currentEmployee }: Props) {
       setTargetDepartment('todos');
       setTargetRole('todos');
       setImageUrl('');
+      setAnnouncementImageFile(null);
+      setAnnouncementImagePreview('');
       setLinkUrl('');
       setLinkLabel('');
       setIsPinned(false);
@@ -303,38 +431,85 @@ export function Announcements({ currentEmployee }: Props) {
     setSubmitting(true);
 
     try {
+      // Resolve final banner url
+      let finalBannerUrl: string | null = null;
+      if (campaignImageMode === 'upload' && campaignBannerFile) {
+        finalBannerUrl = await uploadImageFile(campaignBannerFile, 'campaigns');
+      } else if (campaignBannerUrl.trim()) {
+        finalBannerUrl = campaignBannerUrl.trim();
+      }
+
       await supabase.from('campaign_banners').insert({
         title: campaignTitle.trim(),
         subtitle: campaignSubtitle.trim() || null,
         campaign_type: campaignType,
-        banner_url: campaignBannerUrl.trim() || null,
-        active: true,
+        banner_url: finalBannerUrl,
+        active: campaignIsActive,
         created_by: currentEmployee?.id || null,
       });
 
-      // Also create an announcement under category 'campanha'
-      await supabase.from('announcements').insert({
-        title: `🌸 Campanha: ${campaignTitle.trim()}`,
-        content: campaignSubtitle.trim() || `Participe da nova campanha institucional ${campaignTitle.trim()}`,
-        formatted_content: campaignSubtitle.trim(),
-        category: 'campanha',
-        priority: 'alta',
-        author_id: currentEmployee?.id || null,
-        image_url: campaignBannerUrl.trim() || null,
-        is_pinned: true,
-        show_on_home: true,
-      });
+      // Also create an announcement under category 'campanha' if active
+      if (campaignIsActive) {
+        await supabase.from('announcements').insert({
+          title: `🌸 Campanha: ${campaignTitle.trim()}`,
+          content: campaignSubtitle.trim() || `Participe da nova campanha institucional ${campaignTitle.trim()}`,
+          formatted_content: campaignSubtitle.trim(),
+          category: 'campanha',
+          priority: 'alta',
+          author_id: currentEmployee?.id || null,
+          image_url: finalBannerUrl,
+          is_pinned: true,
+          show_on_home: true,
+        });
+      }
 
       setCampaignTitle('');
       setCampaignSubtitle('');
       setCampaignBannerUrl('');
+      setCampaignBannerFile(null);
+      setCampaignBannerPreview('');
+      setCampaignIsActive(true);
       setShowCampaignForm(false);
       await load();
-      alert('Campanha Institucional criada e publicada no Mural com sucesso!');
+      alert('Campanha Institucional criada com sucesso!');
     } catch (err: any) {
       alert('Erro ao criar campanha: ' + err.message);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Toggle Campaign Active/Inactive status
+  const handleToggleCampaignActive = async (campaignId: string, currentActive: boolean) => {
+    setTogglingCampaignId(campaignId);
+    try {
+      const nextActive = !currentActive;
+      const { error } = await supabase
+        .from('campaign_banners')
+        .update({ active: nextActive })
+        .eq('id', campaignId);
+
+      if (error) throw error;
+
+      // Optimistic update
+      setCampaigns((prev) =>
+        prev.map((c) => (c.id === campaignId ? { ...c, active: nextActive } : c))
+      );
+    } catch (err: any) {
+      alert('Erro ao alterar status da campanha: ' + err.message);
+    } finally {
+      setTogglingCampaignId(null);
+    }
+  };
+
+  // Delete Campaign
+  const handleDeleteCampaign = async (campaignId: string) => {
+    if (!window.confirm('Tem certeza que deseja excluir esta campanha institucional?')) return;
+    try {
+      await supabase.from('campaign_banners').delete().eq('id', campaignId);
+      setCampaigns((prev) => prev.filter((c) => c.id !== campaignId));
+    } catch (err: any) {
+      alert('Erro ao excluir campanha: ' + err.message);
     }
   };
 
@@ -391,7 +566,7 @@ export function Announcements({ currentEmployee }: Props) {
     load();
   };
 
-  // Filter and Target Audience Matching
+  // Filter and Target Audience Matching for Announcements
   const filteredItems = useMemo(() => {
     return items.filter((a) => {
       // 1. Audience filter (unless admin/manager is viewing all)
@@ -428,6 +603,18 @@ export function Announcements({ currentEmployee }: Props) {
     });
   }, [items, search, selectedCategory, selectedPriority, selectedCompanyId, currentEmployee, isManagerOrAdmin]);
 
+  // Filtered Campaigns
+  const filteredCampaigns = useMemo(() => {
+    return campaigns.filter((c) => {
+      if (campaignFilterStatus === 'ativas') return c.active;
+      if (campaignFilterStatus === 'inativas') return !c.active;
+      return true;
+    });
+  }, [campaigns, campaignFilterStatus]);
+
+  const activeCampaignsCount = campaigns.filter((c) => c.active).length;
+  const inactiveCampaignsCount = campaigns.filter((c) => !c.active).length;
+
   // Distinct departments for filter & select
   const distinctDepartments = useMemo(() => {
     const set = new Set<string>();
@@ -457,6 +644,44 @@ export function Announcements({ currentEmployee }: Props) {
     }
   };
 
+  // Campaign Type Styling helper
+  const getCampaignStyle = (type: string) => {
+    switch (type) {
+      case 'outubro_rosa':
+        return {
+          border: 'border-pink-500/40',
+          badge: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
+          bg: 'bg-gradient-to-br from-pink-950/40 via-[#0b1428] to-[#070d1e]',
+          icon: Heart,
+          label: 'Outubro Rosa',
+        };
+      case 'novembro_azul':
+        return {
+          border: 'border-blue-500/40',
+          badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+          bg: 'bg-gradient-to-br from-blue-950/40 via-[#0b1428] to-[#070d1e]',
+          icon: Shield,
+          label: 'Novembro Azul',
+        };
+      case 'treinamento':
+        return {
+          border: 'border-amber-500/40',
+          badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+          bg: 'bg-gradient-to-br from-amber-950/40 via-[#0b1428] to-[#070d1e]',
+          icon: Award,
+          label: 'Treinamento & Segurança',
+        };
+      default:
+        return {
+          border: 'border-indigo-500/40',
+          badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
+          bg: 'bg-gradient-to-br from-indigo-950/40 via-[#0b1428] to-[#070d1e]',
+          icon: Sparkles,
+          label: 'Institucional / Geral',
+        };
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Campaign Banner Header */}
@@ -472,7 +697,7 @@ export function Announcements({ currentEmployee }: Props) {
             Comunicados & Mural Corporativo
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Mural oficial da Órbita: notícias, contratações, novas regras, aniversariantes e votações em tempo real.
+            Mural oficial da Órbita: notícias, contratações, novas regras, aniversariantes e campanhas ativas.
           </p>
         </div>
 
@@ -514,6 +739,18 @@ export function Announcements({ currentEmployee }: Props) {
         </button>
 
         <button
+          onClick={() => setActiveTab('campaigns')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'campaigns'
+              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>Campanhas & Endomarketing ({activeCampaignsCount} ativas)</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('birthdays')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
             activeTab === 'birthdays'
@@ -523,18 +760,6 @@ export function Announcements({ currentEmployee }: Props) {
         >
           <PartyPopper className="w-4 h-4" />
           <span>Aniversariantes do Mês</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('campaigns')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
-            activeTab === 'campaigns'
-              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
-          }`}
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>Campanhas Institucionais</span>
         </button>
 
         <button
@@ -561,72 +786,179 @@ export function Announcements({ currentEmployee }: Props) {
         </div>
       )}
 
-      {/* Tab: Campanhas */}
+      {/* Tab: Campanhas & Endomarketing Corporativo */}
       {activeTab === 'campaigns' && (
         <div className="space-y-6">
-          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-4">
+          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 shadow-xl space-y-5">
+            {/* Header with Counters & Filters */}
+            <div className="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-[#172545]">
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-indigo-400" />
-                  Campanhas & Endomarketing Corporativo
+                  Gerenciamento de Campanhas & Endomarketing
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  Iniciativas corporativas de saúde, metas, integração e cultura empresarial Órbita.
+                  Ative ou desative campanhas para controlar a exibição no topo do Dashboard e no Mural oficial.
                 </p>
               </div>
-              {isManagerOrAdmin && (
-                <button
-                  onClick={() => setShowCampaignForm(true)}
-                  className="px-4 py-2 bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-pink-600/20 flex items-center gap-2"
-                >
-                  <Plus className="w-4 h-4" />
-                  Criar Nova Campanha
-                </button>
-              )}
+
+              {/* Status Filter buttons */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center bg-[#070d1e] p-1 rounded-xl border border-[#1e2d54]">
+                  <button
+                    onClick={() => setCampaignFilterStatus('todos')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      campaignFilterStatus === 'todos'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Todas ({campaigns.length})
+                  </button>
+                  <button
+                    onClick={() => setCampaignFilterStatus('ativas')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                      campaignFilterStatus === 'ativas'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-emerald-400 hover:text-emerald-300'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    Ativas ({activeCampaignsCount})
+                  </button>
+                  <button
+                    onClick={() => setCampaignFilterStatus('inativas')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      campaignFilterStatus === 'inativas'
+                        ? 'bg-slate-700 text-white shadow-xs'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Desativadas ({inactiveCampaignsCount})
+                  </button>
+                </div>
+
+                {isManagerOrAdmin && (
+                  <button
+                    onClick={() => setShowCampaignForm(true)}
+                    className="px-4 py-2 bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-pink-600/20 flex items-center gap-2"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Nova Campanha
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-4 pt-2">
-              <div className="bg-gradient-to-br from-pink-950/50 to-[#070d1e] p-5 rounded-2xl border border-pink-500/30 space-y-2">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/40 uppercase">
-                  Saúde & Prevenção
-                </span>
-                <h3 className="text-base font-bold text-white">🌸 Outubro Rosa — Cuidado & Conscientização</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Apoio integral à prevenção do câncer de mama. Todos os colaboradores têm acesso a exames preventivos pelo convênio de saúde da Órbita.
-                </p>
+            {/* Campaign Cards List */}
+            {filteredCampaigns.length === 0 ? (
+              <div className="py-12 text-center bg-[#070d1e] rounded-2xl border border-[#1e2d54]">
+                <Sparkles className="w-10 h-10 text-slate-600 mx-auto mb-2 opacity-50" />
+                <p className="text-sm font-semibold text-slate-300">Nenhuma campanha encontrada neste filtro.</p>
+                <p className="text-xs text-slate-500 mt-1">Crie uma nova campanha ou altere os filtros acima.</p>
               </div>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-4">
+                {filteredCampaigns.map((c) => {
+                  const style = getCampaignStyle(c.campaign_type);
+                  const Icon = style.icon;
+                  const isToggling = togglingCampaignId === c.id;
 
-              <div className="bg-gradient-to-br from-blue-950/50 to-[#070d1e] p-5 rounded-2xl border border-blue-500/30 space-y-2">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 uppercase">
-                  Desenvolvimento & Carreira
-                </span>
-                <h3 className="text-base font-bold text-white">🚀 Programa de Crescimento Interno</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Prioridade para vagas internas e plano de sucessão. Confira os editais no módulo de RH e candidate-se com seu perfil.
-                </p>
-              </div>
+                  return (
+                    <div
+                      key={c.id}
+                      className={`p-5 rounded-2xl border transition-all space-y-3 relative group ${
+                        c.active
+                          ? `${style.bg} ${style.border} shadow-lg shadow-black/40`
+                          : 'bg-[#070d1e]/80 border-[#1e2d54] opacity-80 hover:opacity-100'
+                      }`}
+                    >
+                      {/* Top Header */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase flex items-center gap-1 ${
+                              c.active ? style.badge : 'bg-slate-800 text-slate-400 border-slate-700'
+                            }`}
+                          >
+                            <Icon className="w-3 h-3" />
+                            {style.label}
+                          </span>
 
-              <div className="bg-gradient-to-br from-amber-950/50 to-[#070d1e] p-5 rounded-2xl border border-amber-500/30 space-y-2">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase">
-                  Governança & Riscos
-                </span>
-                <h3 className="text-base font-bold text-white">🛡️ Gestão de Riscos & Segurança Operacional</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Treinamentos obrigatórios de prevenção de perdas e conformidade nas unidades. Garanta a segurança de toda a equipe.
-                </p>
-              </div>
+                          {/* Status Badge */}
+                          {c.active ? (
+                            <span className="flex items-center gap-1.5 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                              🟢 Ativa no Mural
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1 text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                              ⚪ Desativada (Oculta)
+                            </span>
+                          )}
+                        </div>
 
-              <div className="bg-gradient-to-br from-emerald-950/50 to-[#070d1e] p-5 rounded-2xl border border-emerald-500/30 space-y-2">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase">
-                  Benefícios & Qualidade de Vida
-                </span>
-                <h3 className="text-base font-bold text-white">🥗 Vale Refeição & Bem-Estar Nutricional</h3>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Atualização dos cartões e novos estabelecimentos credenciados na rede parceira. Consulte no menu de Benefícios.
-                </p>
+                        {/* Admin Delete button */}
+                        {isManagerOrAdmin && (
+                          <button
+                            onClick={() => handleDeleteCampaign(c.id)}
+                            title="Excluir campanha"
+                            className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Title & Subtitle */}
+                      <div>
+                        <h3 className="text-base font-bold text-white tracking-tight">{c.title}</h3>
+                        {c.subtitle && (
+                          <p className="text-xs text-slate-300 mt-1 leading-relaxed">{c.subtitle}</p>
+                        )}
+                      </div>
+
+                      {/* Banner Image Preview if attached */}
+                      {c.banner_url && (
+                        <div className="rounded-xl overflow-hidden max-h-36 border border-white/10 bg-black/40">
+                          <img
+                            src={c.banner_url}
+                            alt={c.title}
+                            className="w-full h-full object-cover max-h-36"
+                          />
+                        </div>
+                      )}
+
+                      {/* Footer Actions: Ativar / Desativar Switch */}
+                      <div className="pt-3 border-t border-[#172545] flex items-center justify-between flex-wrap gap-2 text-xs">
+                        <span className="text-[11px] text-slate-500">
+                          {new Date(c.created_at).toLocaleDateString('pt-BR')}
+                        </span>
+
+                        {isManagerOrAdmin ? (
+                          <button
+                            onClick={() => handleToggleCampaignActive(c.id, c.active)}
+                            disabled={isToggling}
+                            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm ${
+                              c.active
+                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30'
+                                : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                            }`}
+                          >
+                            <Power className="w-3.5 h-3.5" />
+                            <span>{c.active ? 'Campanha Ativada' : 'Ativar Campanha'}</span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 font-medium">
+                            {c.active ? 'Exibição Ativa' : 'Pausada pela Gestão'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}
@@ -1126,7 +1458,7 @@ export function Announcements({ currentEmployee }: Props) {
                 <div>
                   <h2 className="text-lg font-bold text-white">Criar Novo Comunicado Oficial</h2>
                   <p className="text-xs text-slate-400">
-                    Defina categoria, audiência, formatação de texto e enquetes.
+                    Defina categoria, audiência, foto do PC, formatação de texto e enquetes.
                   </p>
                 </div>
               </div>
@@ -1248,22 +1580,122 @@ export function Announcements({ currentEmployee }: Props) {
                 />
               </div>
 
-              {/* Media & Link Attachment Inputs */}
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1">
-                    <ImageIcon className="w-3.5 h-3.5 text-blue-400" />
-                    Imagem / Banner (URL)
-                  </label>
-                  <input
-                    type="text"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="https://exemplo.com/banner.jpg"
-                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-                  />
+              {/* Image Upload from PC vs URL */}
+              <div className="p-3.5 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                    <FileImage className="w-4 h-4 text-blue-400" />
+                    Foto / Imagem do Comunicado
+                  </span>
+
+                  {/* Mode switch */}
+                  <div className="flex items-center bg-[#0b1428] p-0.5 rounded-xl border border-[#1e2d54]">
+                    <button
+                      type="button"
+                      onClick={() => setImageMode('upload')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                        imageMode === 'upload'
+                          ? 'bg-blue-600 text-white'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      📁 Subir do meu PC
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImageMode('url')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                        imageMode === 'url'
+                          ? 'bg-blue-600 text-white'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      🔗 Link / URL
+                    </button>
+                  </div>
                 </div>
 
+                {imageMode === 'upload' ? (
+                  <div>
+                    <input
+                      ref={announcementFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAnnouncementFileChange}
+                      className="hidden"
+                    />
+
+                    {announcementImagePreview ? (
+                      <div className="relative rounded-xl overflow-hidden border border-blue-500/40 bg-black/40 p-2 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={announcementImagePreview}
+                            alt="Preview"
+                            className="w-16 h-16 object-cover rounded-lg border border-white/20 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-white truncate">
+                              {announcementImageFile?.name || 'Imagem selecionada'}
+                            </p>
+                            <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-0.5">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Pronto para upload direto do PC
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => announcementFileInputRef.current?.click()}
+                            className="px-2.5 py-1.5 bg-[#121f3f] hover:bg-[#1a2c5a] text-slate-200 text-xs font-semibold rounded-lg border border-[#1e2d54] transition-all"
+                          >
+                            Trocar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAnnouncementImageFile(null);
+                              setAnnouncementImagePreview('');
+                              if (announcementFileInputRef.current) announcementFileInputRef.current.value = '';
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-950/40 rounded-lg transition-all"
+                            title="Remover foto"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => announcementFileInputRef.current?.click()}
+                        className="border-2 border-dashed border-[#1e2d54] hover:border-blue-500/60 rounded-xl p-5 text-center cursor-pointer bg-[#0b1428]/60 hover:bg-[#101e3d]/60 transition-all group"
+                      >
+                        <UploadCloud className="w-8 h-8 text-blue-400 mx-auto mb-2 group-hover:scale-110 transition-transform" />
+                        <p className="text-xs font-bold text-slate-200">
+                          Clique aqui para selecionar uma foto do seu computador
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          PNG, JPG, JPEG, WEBP ou GIF (até 10MB)
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      type="text"
+                      value={imageUrl}
+                      onChange={(e) => setImageUrl(e.target.value)}
+                      placeholder="Cole a URL da imagem: https://exemplo.com/foto.jpg"
+                      className="w-full px-3.5 py-2.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Action Link (CTA) */}
+              <div className="grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1">
                     <LinkIcon className="w-3.5 h-3.5 text-blue-400" />
@@ -1277,11 +1709,9 @@ export function Announcements({ currentEmployee }: Props) {
                     className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
-              </div>
 
-              {linkUrl && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Texto do Botão de Ação (CTA)
                   </label>
                   <input
@@ -1292,7 +1722,7 @@ export function Announcements({ currentEmployee }: Props) {
                     className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
-              )}
+              </div>
 
               {/* Pin & Home Highlights Toggles */}
               <div className="flex items-center gap-4 flex-wrap bg-[#070d1e] p-3 rounded-2xl border border-[#1e2d54]">
@@ -1470,36 +1900,135 @@ export function Announcements({ currentEmployee }: Props) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Tipo de Campanha
-                  </label>
-                  <select
-                    value={campaignType}
-                    onChange={(e) => setCampaignType(e.target.value as any)}
-                    className="w-full bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-pink-500"
-                  >
-                    <option value="geral">Geral / Institucional</option>
-                    <option value="outubro_rosa">🌸 Outubro Rosa</option>
-                    <option value="novembro_azul">💙 Novembro Azul</option>
-                    <option value="treinamento">🎓 Treinamento & Qualificação</option>
-                    <option value="natal">🎄 Festas de Fim de Ano</option>
-                  </select>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Tipo de Campanha
+                </label>
+                <select
+                  value={campaignType}
+                  onChange={(e) => setCampaignType(e.target.value as any)}
+                  className="w-full bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-pink-500"
+                >
+                  <option value="geral">Geral / Institucional</option>
+                  <option value="outubro_rosa">🌸 Outubro Rosa</option>
+                  <option value="novembro_azul">💙 Novembro Azul</option>
+                  <option value="treinamento">🎓 Treinamento & Qualificação</option>
+                  <option value="natal">🎄 Festas de Fim de Ano</option>
+                </select>
+              </div>
+
+              {/* Campaign Banner Upload from PC vs URL */}
+              <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] space-y-2.5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-xs font-semibold text-slate-300 flex items-center gap-1">
+                    <FileImage className="w-3.5 h-3.5 text-pink-400" />
+                    Banner da Campanha
+                  </span>
+
+                  <div className="flex items-center bg-[#0b1428] p-0.5 rounded-lg border border-[#1e2d54]">
+                    <button
+                      type="button"
+                      onClick={() => setCampaignImageMode('upload')}
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
+                        campaignImageMode === 'upload'
+                          ? 'bg-pink-600 text-white'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      📁 Do PC
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCampaignImageMode('url')}
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
+                        campaignImageMode === 'url'
+                          ? 'bg-pink-600 text-white'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      🔗 URL
+                    </button>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Banner URL (Opcional)
-                  </label>
+                {campaignImageMode === 'upload' ? (
+                  <div>
+                    <input
+                      ref={campaignFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleCampaignFileChange}
+                      className="hidden"
+                    />
+                    {campaignBannerPreview ? (
+                      <div className="relative rounded-lg overflow-hidden border border-pink-500/40 bg-black/40 p-2 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img
+                            src={campaignBannerPreview}
+                            alt="Banner Preview"
+                            className="w-12 h-12 object-cover rounded border border-white/20 shrink-0"
+                          />
+                          <p className="text-xs text-white truncate">
+                            {campaignBannerFile?.name || 'Banner selecionado'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCampaignBannerFile(null);
+                            setCampaignBannerPreview('');
+                            if (campaignFileInputRef.current) campaignFileInputRef.current.value = '';
+                          }}
+                          className="p-1 text-slate-400 hover:text-red-400 rounded"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => campaignFileInputRef.current?.click()}
+                        className="border border-dashed border-[#1e2d54] hover:border-pink-500/60 rounded-lg p-4 text-center cursor-pointer bg-[#0b1428]/60 hover:bg-[#101e3d]/60 transition-all"
+                      >
+                        <UploadCloud className="w-6 h-6 text-pink-400 mx-auto mb-1" />
+                        <span className="text-xs text-slate-300 font-semibold block">
+                          Clique para escolher imagem do PC
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
                   <input
                     type="text"
                     value={campaignBannerUrl}
                     onChange={(e) => setCampaignBannerUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-500"
+                    placeholder="https://exemplo.com/banner.jpg"
+                    className="w-full px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-500"
                   />
+                )}
+              </div>
+
+              {/* Active Toggle Switch */}
+              <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold text-white block">Status Inicial da Campanha</span>
+                  <span className="text-[11px] text-slate-400">
+                    {campaignIsActive
+                      ? '🟢 Ativa (será exibida no topo do Dashboard e no Mural)'
+                      : '⚪ Desativada (ficará pausada)'}
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setCampaignIsActive(!campaignIsActive)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    campaignIsActive
+                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                      : 'bg-slate-800 text-slate-400 border border-slate-700'
+                  }`}
+                >
+                  <Power className="w-3.5 h-3.5" />
+                  <span>{campaignIsActive ? 'Ativada' : 'Desativada'}</span>
+                </button>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-[#172545]">
