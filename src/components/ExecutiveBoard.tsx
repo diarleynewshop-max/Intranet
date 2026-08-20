@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Landmark,
   TrendingUp,
@@ -18,6 +18,15 @@ import {
   PieChart,
   BarChart3,
   ShieldCheck,
+  CreditCard,
+  Clock,
+  Sliders,
+  DollarSign,
+  PenLine,
+  Eye,
+  Check,
+  Building2,
+  Trash2,
 } from 'lucide-react';
 import {
   supabase,
@@ -25,8 +34,12 @@ import {
   type Company,
   type PaymentRequest,
   type ExecutiveMinute,
+  type StoreBudgetLimit,
+  type PaymentRequestQuote,
+  type EmployeeSignature,
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
+import { SignaturePad } from '@/components/SignaturePad';
 
 interface ExecutiveBoardProps {
   currentEmployee: Employee | null;
@@ -34,15 +47,19 @@ interface ExecutiveBoardProps {
 }
 
 export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardProps) {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'atas' | 'aprovacoes'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'limites' | 'aprovacoes' | 'atas'>('dashboard');
   const [loading, setLoading] = useState(true);
+
+  // Store Filter for Executive View
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('todos');
 
   // Executive Data State
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [minutes, setMinutes] = useState<ExecutiveMinute[]>([]);
+  const [budgetLimits, setBudgetLimits] = useState<StoreBudgetLimit[]>([]);
 
-  // New Minute Modal State
+  // Modals State
   const [showMinuteModal, setShowMinuteModal] = useState(false);
   const [minuteTitle, setMinuteTitle] = useState('');
   const [minuteDate, setMinuteDate] = useState(new Date().toISOString().split('T')[0]);
@@ -52,6 +69,22 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
     ExecutiveMinute['confidentiality_level']
   >('restrito_diretoria');
   const [savingMinute, setSavingMinute] = useState(false);
+
+  // Limit Modal State
+  const [showLimitModal, setShowLimitModal] = useState(false);
+  const [limitCompanyId, setLimitCompanyId] = useState('');
+  const [limitCategory, setLimitCategory] = useState('materiais');
+  const [limitPurpose, setLimitPurpose] = useState('');
+  const [limitAmount, setLimitAmount] = useState('');
+  const [savingLimit, setSavingLimit] = useState(false);
+
+  // Approval Modal State
+  const [approvalPayment, setApprovalPayment] = useState<PaymentRequest | null>(null);
+  const [savedSignature, setSavedSignature] = useState<EmployeeSignature | null>(null);
+  const [useSavedSignature, setUseSavedSignature] = useState(true);
+  const [customSignature, setCustomSignature] = useState<string | null>(null);
+  const [approvalNotes, setApprovalNotes] = useState('');
+  const [approving, setApproving] = useState(false);
 
   const canViewExecutive = hasPermission(currentEmployee?.role, 'view_executive');
   const canManageExecutive = hasPermission(currentEmployee?.role, 'manage_executive');
@@ -64,28 +97,145 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
         { data: payData },
         { data: compData },
         { data: minData },
+        { data: limitData },
       ] = await Promise.all([
-        supabase.from('payment_requests').select('*, creator:employees(*)'),
-        supabase.from('companies').select('*'),
+        supabase.from('payment_requests').select(`
+          *,
+          creator:employees!created_by(*),
+          splits:payment_request_splits(*, company:companies(*)),
+          quotes:payment_request_quotes(*)
+        `).order('created_at', { ascending: false }),
+        supabase.from('companies').select('*').order('name'),
         supabase
           .from('executive_minutes')
           .select('*, creator:employees(*)')
           .order('meeting_date', { ascending: false }),
+        supabase.from('store_budget_limits').select('*, company:companies(*)').order('created_at', { ascending: false }),
       ]);
 
       if (payData) setPayments(payData as PaymentRequest[]);
-      if (compData) setCompanies(compData as Company[]);
+      if (compData) {
+        setCompanies(compData as Company[]);
+        if (!limitCompanyId && compData.length > 0) {
+          setLimitCompanyId(compData[0].id);
+        }
+      }
       if (minData) setMinutes(minData as ExecutiveMinute[]);
+      if (limitData) setBudgetLimits(limitData as StoreBudgetLimit[]);
     } catch (err) {
       console.error('Erro ao carregar dados da Diretoria:', err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [limitCompanyId]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Realtime subscription for instant updates
+  useEffect(() => {
+    const channel = supabase
+      .channel('executive-live-updates')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_requests' }, () => {
+        loadData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_budget_limits' }, () => {
+        loadData();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadData]);
+
+  // Load user signature
+  useEffect(() => {
+    (async () => {
+      if (!currentEmployee) return;
+      const { data } = await supabase
+        .from('employee_signatures')
+        .select('*')
+        .eq('employee_id', currentEmployee.id)
+        .maybeSingle();
+
+      if (data && data.signature_data) {
+        setSavedSignature(data as EmployeeSignature);
+        setUseSavedSignature(true);
+      } else {
+        setUseSavedSignature(false);
+      }
+    })();
+  }, [currentEmployee]);
+
+  // Filtered Payments by Company
+  const filteredPayments = useMemo(() => {
+    if (selectedCompanyId === 'todos') return payments;
+    return payments.filter((p) => {
+      return p.splits && p.splits.some((s) => s.company_id === selectedCompanyId);
+    });
+  }, [payments, selectedCompanyId]);
+
+  // KPI Calculations
+  const openBudgetRequests = filteredPayments.filter((p) => p.status === 'pendente_aprovacao');
+  const openBudgetAmount = openBudgetRequests.reduce((acc, p) => {
+    if (selectedCompanyId === 'todos') return acc + Number(p.total_amount || 0);
+    const storeSplit = p.splits?.find((s) => s.company_id === selectedCompanyId);
+    return acc + (storeSplit ? Number(storeSplit.amount || 0) : Number(p.total_amount || 0));
+  }, 0);
+
+  const approvedBudgetRequests = filteredPayments.filter((p) => p.status === 'aprovado');
+  const approvedBudgetAmount = approvedBudgetRequests.reduce((acc, p) => {
+    if (selectedCompanyId === 'todos') return acc + Number(p.total_amount || 0);
+    const storeSplit = p.splits?.find((s) => s.company_id === selectedCompanyId);
+    return acc + (storeSplit ? Number(storeSplit.amount || 0) : Number(p.total_amount || 0));
+  }, 0);
+
+  const paidBudgetRequests = filteredPayments.filter((p) => p.status === 'pago');
+  const paidBudgetAmount = paidBudgetRequests.reduce((acc, p) => {
+    if (selectedCompanyId === 'todos') return acc + Number(p.total_amount || 0);
+    const storeSplit = p.splits?.find((s) => s.company_id === selectedCompanyId);
+    return acc + (storeSplit ? Number(storeSplit.amount || 0) : Number(p.total_amount || 0));
+  }, 0);
+
+  const totalBudgetAmount = openBudgetAmount + approvedBudgetAmount + paidBudgetAmount;
+
+  // Monthly spent per limit
+  const currentMonthLimits = useMemo(() => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+
+    return budgetLimits.map((limit) => {
+      // Sum all requests in current month for this company and category
+      const monthSpend = payments
+        .filter((p) => {
+          const pDate = new Date(p.created_at);
+          const isThisMonth = pDate.getFullYear() === currentYear && pDate.getMonth() === currentMonth;
+          const isCategory = limit.category === 'geral' || p.category === limit.category;
+          const isCompany = p.splits?.some((s) => s.company_id === limit.company_id);
+          const isNotRejected = p.status !== 'rejeitado' && p.status !== 'cancelado';
+          return isThisMonth && isCategory && isCompany && isNotRejected;
+        })
+        .reduce((acc, p) => {
+          const split = p.splits?.find((s) => s.company_id === limit.company_id);
+          return acc + (split ? Number(split.amount || 0) : Number(p.total_amount || 0));
+        }, 0);
+
+      const percentage = limit.monthly_limit > 0 ? (monthSpend / Number(limit.monthly_limit)) * 100 : 0;
+      const isExceeded = monthSpend > Number(limit.monthly_limit);
+      const isNearThreshold = percentage >= Number(limit.alert_threshold_percentage || 80);
+
+      return {
+        ...limit,
+        monthSpend,
+        percentage,
+        isExceeded,
+        isNearThreshold,
+      };
+    });
+  }, [budgetLimits, payments]);
 
   // Create Minute
   const handleCreateMinute = async (e: React.FormEvent) => {
@@ -123,20 +273,100 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
     }
   };
 
-  // KPI Calculations
-  const totalFinancialAmount = payments.reduce((acc, p) => acc + (p.total_amount || 0), 0);
-  const paidFinancialAmount = payments
-    .filter((p) => p.status === 'pago')
-    .reduce((acc, p) => acc + (p.total_amount || 0), 0);
-  const pendingApprovals = payments.filter((p) => p.status === 'pendente_aprovacao');
-  const pendingApprovalAmount = pendingApprovals.reduce((acc, p) => acc + (p.total_amount || 0), 0);
+  // Create Budget Limit
+  const handleCreateLimit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentEmployee || !limitCompanyId || !limitAmount || !limitPurpose.trim()) return;
+    setSavingLimit(true);
 
-  // Headcount by department
-  const headcountByDept: Record<string, number> = {};
-  employees.forEach((e) => {
-    const dept = e.department || 'Geral';
-    headcountByDept[dept] = (headcountByDept[dept] || 0) + 1;
-  });
+    try {
+      const { error } = await supabase.from('store_budget_limits').insert({
+        company_id: limitCompanyId,
+        category: limitCategory,
+        purpose_name: limitPurpose.trim(),
+        monthly_limit: Number(limitAmount),
+        alert_threshold_percentage: 80.0,
+        requires_board_approval: true,
+        active: true,
+        created_by: currentEmployee.id,
+      });
+
+      if (error) throw error;
+
+      alert('Teto orçamentário configurado com sucesso!');
+      setShowLimitModal(false);
+      setLimitPurpose('');
+      setLimitAmount('');
+      await loadData();
+    } catch (err: any) {
+      alert('Erro ao configurar teto orçamentário: ' + err.message);
+    } finally {
+      setSavingLimit(false);
+    }
+  };
+
+  // Delete Limit
+  const handleDeleteLimit = async (id: string) => {
+    if (!confirm('Deseja remover este teto orçamentário?')) return;
+    await supabase.from('store_budget_limits').delete().eq('id', id);
+    loadData();
+  };
+
+  // Executive Direct Approval
+  const handleDirectApprove = async () => {
+    if (!approvalPayment || !currentEmployee) return;
+    const finalSig = useSavedSignature ? savedSignature?.signature_data : customSignature;
+
+    if (!finalSig) {
+      alert('Por favor assine digitalmente para autorizar este orçamento.');
+      return;
+    }
+
+    setApproving(true);
+    try {
+      await supabase
+        .from('payment_requests')
+        .update({
+          status: 'aprovado',
+          approved_by: currentEmployee.id,
+          approved_at: new Date().toISOString(),
+          approval_signature: finalSig,
+          approval_notes: approvalNotes.trim() || 'Aprovado pela Diretoria Executiva',
+          locked: true,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', approvalPayment.id);
+
+      await supabase.from('payment_request_logs').insert({
+        payment_request_id: approvalPayment.id,
+        employee_id: currentEmployee.id,
+        action: 'aprovacao',
+        title: 'Aprovado pela Diretoria',
+        description: `${currentEmployee.name} aprovou formalmente o orçamento em deliberação executiva.`,
+      });
+
+      // Notify payer
+      if (approvalPayment.payer_id) {
+        await supabase.from('notifications').insert({
+          employee_id: approvalPayment.payer_id,
+          type: 'payment',
+          title: `Orçamento Aprovado pela Diretoria: ${approvalPayment.title}`,
+          subtitle: `Autorizado por ${currentEmployee.name}. Liberado para liquidação!`,
+          target_view: 'payments',
+          read: false,
+          metadata: { payment_id: approvalPayment.id, action: 'pay' },
+        });
+      }
+
+      alert('Orçamento autorizado e assinado com sucesso!');
+      setApprovalPayment(null);
+      loadData();
+    } catch (err: any) {
+      alert('Erro ao aprovar: ' + err.message);
+    } finally {
+      setApproving(false);
+    }
+  };
 
   if (!canViewExecutive) {
     return (
@@ -144,7 +374,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
         <Lock className="w-12 h-12 text-red-400 mx-auto opacity-70" />
         <h2 className="text-xl font-bold text-white">Acesso Restrito à Diretoria</h2>
         <p className="text-xs text-slate-400 leading-relaxed">
-          Este módulo contém informações confidenciais, relatórios executivos e atas de deliberações estratégicas da alta administração.
+          Este módulo contém informações confidenciais, relatórios executivos de orçamento, alçadas e atas de deliberações estratégicas da alta administração.
         </p>
       </div>
     );
@@ -157,41 +387,81 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
             <Landmark className="w-7 h-7 text-indigo-400" />
-            Painel da Diretoria & Governança
+            Painel da Diretoria, Orçamentos & Governança
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Visão consolidada de KPIs operacionais, atas de reunião e aprovações estratégicas.
+            Visão executiva em tempo real: orçamentos em aberto, aprovados, valores pagos e controle de limites por loja.
           </p>
         </div>
 
-        {activeTab === 'atas' && canManageExecutive && (
-          <button
-            onClick={() => setShowMinuteModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded-xl font-medium shadow-lg shadow-indigo-600/30 transition-all text-sm"
+        {/* Global Store Filter */}
+        <div className="flex items-center gap-2 bg-[#0b1428] border border-[#172545] p-2 rounded-2xl">
+          <Building2 className="w-4 h-4 text-indigo-400 ml-1" />
+          <span className="text-xs text-slate-300 font-semibold">Loja / Unidade:</span>
+          <select
+            value={selectedCompanyId}
+            onChange={(e) => setSelectedCompanyId(e.target.value)}
+            className="px-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-indigo-500 font-bold"
           >
-            <Plus className="w-4 h-4" />
-            Nova Ata de Reunião
-          </button>
-        )}
+            <option value="todos">🌐 Todas as Lojas (Consolidado)</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} {c.code ? `(${c.code})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#172545] pb-2">
+      <div className="flex items-center gap-2 border-b border-[#172545] pb-2 overflow-x-auto">
         <button
           onClick={() => setActiveTab('dashboard')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 cursor-pointer ${
             activeTab === 'dashboard'
               ? 'bg-indigo-600/20 text-indigo-400 border border-indigo-500/40 shadow-md'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
           }`}
         >
           <BarChart3 className="w-4 h-4" />
-          <span>Painel Executivo (KPIs)</span>
+          <span>Visão Geral & Orçamentos</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('limites')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'limites'
+              ? 'bg-amber-600/20 text-amber-400 border border-amber-500/40 shadow-md'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <Sliders className="w-4 h-4" />
+          <span>Limites de Custo por Loja (Alçadas)</span>
+          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
+            {budgetLimits.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('aprovacoes')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'aprovacoes'
+              ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/40 shadow-md'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>Aprovações Estratégicas</span>
+          {openBudgetRequests.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
+              {openBudgetRequests.length}
+            </span>
+          )}
         </button>
 
         <button
           onClick={() => setActiveTab('atas')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 cursor-pointer ${
             activeTab === 'atas'
               ? 'bg-blue-600/20 text-blue-400 border border-blue-500/40 shadow-md'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
@@ -203,134 +473,322 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
             {minutes.length}
           </span>
         </button>
-
-        <button
-          onClick={() => setActiveTab('aprovacoes')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-            activeTab === 'aprovacoes'
-              ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/40 shadow-md'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
-          }`}
-        >
-          <ShieldCheck className="w-4 h-4" />
-          <span>Aprovações Estratégicas</span>
-          {pendingApprovals.length > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
-              {pendingApprovals.length}
-            </span>
-          )}
-        </button>
       </div>
 
       {/* Content */}
       {loading ? (
-        <div className="text-center py-20 text-slate-500">Carregando dados executivos...</div>
+        <div className="text-center py-20 text-slate-500">Carregando dados da Diretoria...</div>
       ) : activeTab === 'dashboard' ? (
-        /* TAB DASHBOARD EXECUTIVO */
+        /* TAB 1: VISÃO GERAL & ORÇAMENTOS */
         <div className="space-y-6">
-          {/* Executive KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl">
-              <p className="text-xs text-slate-400 font-semibold">Total Orçado & Contas</p>
-              <p className="text-2xl font-extrabold text-white mt-1">
-                R$ {totalFinancialAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+          {/* 3 Real-time Budget Metric Cards (Requisito 6) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* Card 1: Orçamentos em Aberto */}
+            <div className="bg-[#0b1428] rounded-2xl border border-amber-500/30 p-6 shadow-xl relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <Clock className="w-4 h-4" /> Orçamentos em Aberto
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
+                  {openBudgetRequests.length} solicitações
+                </span>
+              </div>
+              <p className="text-3xl font-black text-white mt-3">
+                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(openBudgetAmount)}
               </p>
-              <p className="text-[11px] text-emerald-400 mt-1">
-                R$ {paidFinancialAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} pagos
-              </p>
-            </div>
-
-            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl">
-              <p className="text-xs text-slate-400 font-semibold">Aprovações Pendentes</p>
-              <p className="text-2xl font-extrabold text-amber-400 mt-1">
-                {pendingApprovals.length} solicitações
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">
-                Total: R$ {pendingApprovalAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+              <p className="text-xs text-slate-400 mt-1">
+                Aguardando aprovação / assinatura
               </p>
             </div>
 
-            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl">
-              <p className="text-xs text-slate-400 font-semibold">Headcount Total</p>
-              <p className="text-2xl font-extrabold text-white mt-1">{employees.length} colaboradores</p>
-              <p className="text-[11px] text-blue-400 mt-1">
-                Em {companies.length} empresas / unidades
+            {/* Card 2: Orçamentos Aprovados */}
+            <div className="bg-[#0b1428] rounded-2xl border border-blue-500/30 p-6 shadow-xl relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4" /> Orçamentos Aprovados
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold">
+                  {approvedBudgetRequests.length} prontos
+                </span>
+              </div>
+              <p className="text-3xl font-black text-white mt-3">
+                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(approvedBudgetAmount)}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                Aguardando liquidação / pagamento
               </p>
             </div>
 
-            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl">
-              <p className="text-xs text-slate-400 font-semibold">Governança & Atas</p>
-              <p className="text-2xl font-extrabold text-indigo-400 mt-1">
-                {minutes.length} deliberações
+            {/* Card 3: Valor Pago */}
+            <div className="bg-[#0b1428] rounded-2xl border border-emerald-500/30 p-6 shadow-xl relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" /> Valor Total Pago
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                  {paidBudgetRequests.length} liquidados
+                </span>
+              </div>
+              <p className="text-3xl font-black text-emerald-400 mt-3">
+                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(paidBudgetAmount)}
               </p>
-              <p className="text-[11px] text-slate-400 mt-1">Última reunião este mês</p>
+              <p className="text-xs text-slate-400 mt-1">
+                Total liquidado com comprovante
+              </p>
             </div>
           </div>
 
-          {/* Charts & Distribution */}
-          <div className="grid md:grid-cols-2 gap-6">
-            {/* Headcount por Departamento */}
-            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl space-y-4">
-              <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                <Users className="w-4 h-4 text-blue-400" />
-                Distribuição de Colaboradores por Setor
+          {/* Quick List of Recent Budgets */}
+          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-white text-base flex items-center gap-2">
+                <Receipt className="w-5 h-5 text-indigo-400" />
+                Orçamentos Recentes ({selectedCompanyId === 'todos' ? 'Todas as Lojas' : companies.find(c => c.id === selectedCompanyId)?.name})
               </h3>
-
-              <div className="space-y-2.5">
-                {Object.entries(headcountByDept).map(([dept, count]) => {
-                  const pct = Math.round((count / employees.length) * 100);
-                  return (
-                    <div key={dept} className="space-y-1">
-                      <div className="flex justify-between text-xs font-semibold">
-                        <span className="text-slate-300">{dept}</span>
-                        <span className="text-slate-400">
-                          {count} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="w-full bg-[#070d1e] h-2 rounded-full overflow-hidden border border-[#1e2d54]">
-                        <div
-                          className="bg-gradient-to-r from-blue-500 to-indigo-500 h-full rounded-full"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
 
-            {/* Unidades & Lojas */}
-            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl space-y-4">
-              <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                <Building className="w-4 h-4 text-indigo-400" />
-                Unidades e Filiais em Operação
-              </h3>
-
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {companies.map((c) => {
-                  const compEmployees = employees.filter((e) => e.company_id === c.id);
-                  return (
-                    <div
-                      key={c.id}
-                      className="p-3 rounded-xl bg-[#070d1e] border border-[#1e2d54] flex items-center justify-between text-xs"
-                    >
-                      <div>
-                        <p className="font-semibold text-slate-200">{c.name}</p>
-                        <p className="text-[10px] text-slate-400">{c.address || 'Matriz / Loja'}</p>
+            <div className="divide-y divide-[#172545] max-h-80 overflow-y-auto pr-1">
+              {filteredPayments.length === 0 ? (
+                <p className="text-center text-xs text-slate-500 py-6">Nenhum orçamento para esta visualização.</p>
+              ) : (
+                filteredPayments.slice(0, 10).map((p) => (
+                  <div key={p.id} className="py-3 flex items-center justify-between gap-4 flex-wrap">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          p.status === 'pago'
+                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                            : p.status === 'aprovado'
+                            ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                            : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                        }`}>
+                          {p.status === 'pago' ? 'PAGO' : p.status === 'aprovado' ? 'APROVADO' : 'EM ABERTO'}
+                        </span>
+                        <h4 className="text-sm font-bold text-white">{p.title}</h4>
                       </div>
-                      <span className="px-2 py-1 rounded-lg bg-[#0b1428] text-slate-300 font-bold border border-[#1e2d54]">
-                        {compEmployees.length} colaboradores
-                      </span>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Solicitante: <strong className="text-slate-200">{p.creator?.name}</strong> • Vencimento: {new Date(p.due_date).toLocaleDateString('pt-BR')}
+                      </p>
                     </div>
-                  );
-                })}
-              </div>
+
+                    <div className="text-right">
+                      <p className="text-sm font-black text-emerald-400">
+                        {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(p.total_amount)}
+                      </p>
+                      {p.quotes && p.quotes.length > 1 && (
+                        <span className="text-[10px] text-indigo-400">{p.quotes.length} cotações</span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
-      ) : activeTab === 'atas' ? (
-        /* TAB ATAS CONFIDENCIAIS */
+      ) : activeTab === 'limites' ? (
+        /* TAB 2: LIMITES DE CUSTO POR LOJA & ALÇADAS (Requisito 8) */
+        <div className="space-y-6">
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <Sliders className="w-5 h-5 text-amber-400" />
+                Tetos Orçamentários por Loja & Finalidade
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Defina limites máximos de gastos mensais por loja e finalidade (ex: Limpeza + Água + Café = R$ 500/mês). Qualquer orçamento acima do teto exigirá autorização da Diretoria.
+              </p>
+            </div>
+
+            {canManageExecutive && (
+              <button
+                onClick={() => setShowLimitModal(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white rounded-xl font-bold text-xs shadow-lg shadow-amber-600/30 transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Definir Novo Teto Orçamentário
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {currentMonthLimits.length === 0 ? (
+              <div className="col-span-2 bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
+                <Sliders className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
+                <p className="text-slate-400 text-sm">Nenhum teto orçamentário configurado ainda.</p>
+                <p className="text-xs text-slate-500 mt-1">Clique no botão acima para definir limites de gastos por loja.</p>
+              </div>
+            ) : (
+              currentMonthLimits.map((limit) => (
+                <div
+                  key={limit.id}
+                  className={`bg-[#0b1428] rounded-2xl border p-5 shadow-xl space-y-4 transition-all ${
+                    limit.isExceeded
+                      ? 'border-red-500/70 shadow-red-950/20'
+                      : limit.isNearThreshold
+                      ? 'border-amber-500/70 shadow-amber-950/20'
+                      : 'border-[#172545]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#121f3f] text-indigo-300 border border-[#1e2d54]">
+                        {limit.company?.name || 'Loja'}
+                      </span>
+                      <h4 className="text-base font-bold text-white mt-1.5">{limit.purpose_name}</h4>
+                      <span className="text-xs text-slate-400">Categoria: {limit.category}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {limit.isExceeded ? (
+                        <span className="px-2.5 py-1 rounded-full bg-red-950 text-red-400 border border-red-800 text-[10px] font-bold flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" /> LIMITE ESTOURADO
+                        </span>
+                      ) : limit.isNearThreshold ? (
+                        <span className="px-2.5 py-1 rounded-full bg-amber-950 text-amber-400 border border-amber-800 text-[10px] font-bold">
+                          ATENÇÃO ({limit.percentage.toFixed(0)}%)
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-bold">
+                          DENTRO DO LIMITE
+                        </span>
+                      )}
+
+                      {canManageExecutive && (
+                        <button
+                          onClick={() => handleDeleteLimit(limit.id)}
+                          className="p-1.5 text-slate-500 hover:text-red-400 rounded-lg transition-colors"
+                          title="Excluir Limite"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span className="text-slate-300">
+                        Gasto no Mês: <strong className="text-white">R$ {limit.monthSpend.toFixed(2)}</strong>
+                      </span>
+                      <span className="text-slate-400">
+                        Teto: <strong className="text-emerald-400">R$ {Number(limit.monthly_limit).toFixed(2)}</strong>
+                      </span>
+                    </div>
+                    <div className="w-full bg-[#070d1e] h-3 rounded-full overflow-hidden border border-[#1e2d54]">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          limit.isExceeded
+                            ? 'bg-gradient-to-r from-red-600 to-rose-500'
+                            : limit.isNearThreshold
+                            ? 'bg-gradient-to-r from-amber-500 to-orange-500'
+                            : 'bg-gradient-to-r from-emerald-500 to-teal-500'
+                        }`}
+                        style={{ width: `${Math.min(limit.percentage, 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      ) : activeTab === 'aprovacoes' ? (
+        /* TAB 3: APROVAÇÕES ESTRATÉGICAS */
         <div className="space-y-4">
+          {openBudgetRequests.length === 0 ? (
+            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
+              <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-3 opacity-40" />
+              <p className="text-slate-400 text-sm">Nenhuma aprovação estratégica pendente no momento.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {openBudgetRequests.map((p) => (
+                <div
+                  key={p.id}
+                  className={`bg-[#0b1428] rounded-2xl border p-5 shadow-xl space-y-3 ${
+                    p.exceeds_budget_limit ? 'border-amber-500/60' : 'border-[#172545]'
+                  }`}
+                >
+                  {p.exceeds_budget_limit && (
+                    <div className="px-3 py-1 bg-amber-950/80 border border-amber-700/60 rounded-xl text-xs text-amber-300 flex items-center justify-between">
+                      <span className="font-bold flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                        Ultrapassou o Teto da Loja — Exige Autorização Especial da Diretoria
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-4 flex-wrap">
+                    <div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 uppercase">
+                        {p.category}
+                      </span>
+                      <h4 className="font-bold text-white text-base mt-1">{p.title}</h4>
+                      <p className="text-xs text-slate-400">
+                        Solicitante: <strong className="text-slate-200">{p.creator?.name}</strong> • Vencimento:{' '}
+                        <strong className="text-slate-200">
+                          {new Date(p.due_date + 'T00:00:00').toLocaleDateString('pt-BR')}
+                        </strong>
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        <p className="text-lg font-extrabold text-emerald-400">
+                          R$ {p.total_amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </p>
+                        <span className="text-[10px] font-semibold text-slate-400">
+                          {p.payment_method.toUpperCase()}
+                        </span>
+                      </div>
+
+                      <button
+                        onClick={() => setApprovalPayment(p)}
+                        className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <PenLine className="w-3.5 h-3.5" /> Aprovar Agora
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Competing quotes preview */}
+                  {p.quotes && p.quotes.length > 0 && (
+                    <div className="pt-2 border-t border-[#172545] flex items-center gap-2 flex-wrap">
+                      <span className="text-[11px] text-slate-400 font-semibold">Cotações:</span>
+                      {p.quotes.map((q, idx) => (
+                        <span
+                          key={idx}
+                          className={`text-[10px] px-2.5 py-1 rounded-lg border ${
+                            q.is_selected
+                              ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700 font-bold'
+                              : 'bg-[#070d1e] text-slate-300 border-[#1e2d54]'
+                          }`}
+                        >
+                          {q.supplier_name}: R$ {Number(q.amount).toFixed(2)} {q.is_selected && '★'}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* TAB 4: ATAS CONFIDENCIAIS */
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            {canManageExecutive && (
+              <button
+                onClick={() => setShowMinuteModal(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded-xl font-medium shadow transition-all text-xs cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> Nova Ata de Reunião
+              </button>
+            )}
+          </div>
+
           {minutes.length === 0 ? (
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
               <FileLock2 className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
@@ -373,46 +831,187 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
             </div>
           )}
         </div>
-      ) : (
-        /* TAB APROVAÇÕES ESTRATÉGICAS */
-        <div className="space-y-4">
-          {pendingApprovals.length === 0 ? (
-            <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
-              <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-3 opacity-40" />
-              <p className="text-slate-400 text-sm">Nenhuma aprovação estratégica pendente no momento.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {pendingApprovals.map((p) => (
-                <div
-                  key={p.id}
-                  className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl flex items-center justify-between gap-4 flex-wrap"
-                >
-                  <div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 uppercase">
-                      {p.category}
-                    </span>
-                    <h4 className="font-bold text-white text-base mt-1">{p.title}</h4>
-                    <p className="text-xs text-slate-400">
-                      Solicitante: <strong className="text-slate-200">{p.creator?.name}</strong> • Vencimento:{' '}
-                      <strong className="text-slate-200">
-                        {new Date(p.due_date + 'T00:00:00').toLocaleDateString('pt-BR')}
-                      </strong>
-                    </p>
-                  </div>
+      )}
 
-                  <div className="text-right">
-                    <p className="text-lg font-extrabold text-emerald-400">
-                      R$ {p.total_amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                    </p>
-                    <span className="text-[10px] font-semibold text-slate-400">
-                      {p.payment_method.toUpperCase()}
-                    </span>
-                  </div>
-                </div>
-              ))}
+      {/* Modal: Definir Teto Orçamentário (Alçada) */}
+      {showLimitModal && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={() => setShowLimitModal(false)}
+        >
+          <div
+            className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#172545]">
+              <h2 className="text-base font-bold text-white flex items-center gap-2 text-amber-400">
+                <Sliders className="w-5 h-5" />
+                Configurar Teto Orçamentário
+              </h2>
+              <button onClick={() => setShowLimitModal(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
             </div>
-          )}
+
+            <form onSubmit={handleCreateLimit} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Loja / Unidade</label>
+                <select
+                  value={limitCompanyId}
+                  onChange={(e) => setLimitCompanyId(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                >
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Finalidade / Descrição do Limite</label>
+                <input
+                  type="text"
+                  value={limitPurpose}
+                  onChange={(e) => setLimitPurpose(e.target.value)}
+                  required
+                  placeholder="Ex: Compra de produto de limpeza + Água + Café"
+                  className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Categoria</label>
+                  <select
+                    value={limitCategory}
+                    onChange={(e) => setLimitCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="materiais">Limpeza & Copa</option>
+                    <option value="fornecedor">Fornecedores / Compras</option>
+                    <option value="servico">Serviços</option>
+                    <option value="manutencao">Manutenção</option>
+                    <option value="geral">Geral (Todos os Custos)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Limite Mensal (R$)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={limitAmount}
+                    onChange={(e) => setLimitAmount(e.target.value)}
+                    required
+                    placeholder="500,00"
+                    className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs font-bold text-emerald-400 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#172545]">
+                <button
+                  type="button"
+                  onClick={() => setShowLimitModal(false)}
+                  className="px-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-300"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingLimit}
+                  className="px-5 py-2 bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 text-white rounded-xl text-xs font-bold shadow-md transition-all disabled:opacity-50"
+                >
+                  {savingLimit ? 'Salvando...' : 'Salvar Teto'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Direct Executive Approval */}
+      {approvalPayment && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setApprovalPayment(null)}
+        >
+          <div
+            className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#172545]">
+              <h2 className="text-base font-bold text-white flex items-center gap-2 text-emerald-400">
+                <ShieldCheck className="w-5 h-5" />
+                Aprovação Executiva da Diretoria
+              </h2>
+              <button onClick={() => setApprovalPayment(null)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs space-y-1">
+              <p className="text-white font-bold">{approvalPayment.title}</p>
+              <p className="text-slate-400">
+                Valor: <strong className="text-emerald-400 font-bold">R$ {approvalPayment.total_amount.toFixed(2)}</strong> • Solicitante: {approvalPayment.creator?.name}
+              </p>
+            </div>
+
+            {/* Signature */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-300">Assinatura do Diretor</label>
+                {savedSignature && (
+                  <button
+                    type="button"
+                    onClick={() => setUseSavedSignature(!useSavedSignature)}
+                    className="text-[11px] text-blue-400 font-semibold"
+                  >
+                    {useSavedSignature ? 'Desenhar outra' : 'Usar assinatura salva'}
+                  </button>
+                )}
+              </div>
+
+              {useSavedSignature && savedSignature ? (
+                <div className="bg-white rounded-xl p-2 flex items-center justify-center">
+                  <img src={savedSignature.signature_data} alt="Assinatura" className="max-h-16" />
+                </div>
+              ) : (
+                <SignaturePad
+                  onSave={(data) => setCustomSignature(data)}
+                  onCancel={() => setCustomSignature(null)}
+                />
+              )}
+
+              <input
+                type="text"
+                value={approvalNotes}
+                onChange={(e) => setApprovalNotes(e.target.value)}
+                placeholder="Parecer ou notas da Diretoria (Opcional)"
+                className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#172545]">
+              <button
+                type="button"
+                onClick={() => setApprovalPayment(null)}
+                className="px-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-300"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleDirectApprove}
+                disabled={approving || (!useSavedSignature && !customSignature)}
+                className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {approving ? 'Gravando...' : 'Confirmar Aprovação'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

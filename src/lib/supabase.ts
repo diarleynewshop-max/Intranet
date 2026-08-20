@@ -222,6 +222,48 @@ export interface PaymentRequestComment {
   employee?: Employee | null;
 }
 
+export interface PaymentRequestQuote {
+  id?: string;
+  payment_request_id?: string;
+  supplier_name: string;
+  supplier_document?: string | null;
+  amount: number;
+  payment_conditions?: string | null;
+  file_url?: string | null;
+  file_name?: string | null;
+  is_selected: boolean;
+  notes?: string | null;
+  created_at?: string;
+}
+
+export interface StoreBudgetLimit {
+  id: string;
+  company_id: string;
+  category: string;
+  purpose_name: string;
+  monthly_limit: number;
+  alert_threshold_percentage: number;
+  requires_board_approval: boolean;
+  active: boolean;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  company?: Company | null;
+  creator?: Employee | null;
+}
+
+export interface PaymentRequestLog {
+  id: string;
+  payment_request_id: string;
+  employee_id?: string | null;
+  action: string;
+  title: string;
+  description?: string | null;
+  details?: Record<string, any>;
+  created_at: string;
+  employee?: Employee | null;
+}
+
 export interface PaymentRequest {
   id: string;
   title: string;
@@ -251,6 +293,10 @@ export interface PaymentRequest {
   paid_at: string | null;
   payment_notes: string | null;
   payment_proof_auth: string | null;
+  selected_quote_id?: string | null;
+  exceeds_budget_limit?: boolean;
+  budget_limit_warning?: string | null;
+  locked?: boolean;
   created_at: string;
   updated_at: string;
   creator?: Employee | null;
@@ -261,6 +307,8 @@ export interface PaymentRequest {
   splits?: PaymentRequestSplit[];
   stakeholders?: PaymentRequestStakeholder[];
   comments?: PaymentRequestComment[];
+  quotes?: PaymentRequestQuote[];
+  logs?: PaymentRequestLog[];
 }
 
 // --- RH (Recursos Humanos) ---

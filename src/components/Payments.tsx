@@ -30,6 +30,13 @@ import {
   CreditCard,
   QrCode,
   Sparkles,
+  Edit3,
+  Lock,
+  History,
+  TrendingUp,
+  Award,
+  AlertTriangle,
+  FileCheck,
 } from 'lucide-react';
 import {
   supabase,
@@ -39,6 +46,9 @@ import {
   type PaymentRequestSplit,
   type PaymentRequestStakeholder,
   type PaymentRequestComment,
+  type PaymentRequestQuote,
+  type StoreBudgetLimit,
+  type PaymentRequestLog,
   type PaymentCategory,
   type PaymentMethod,
   type PaymentRequestStatus,
@@ -60,6 +70,7 @@ interface PaymentsProps {
 export function Payments({ currentEmployee, employees, initialSelectedId }: PaymentsProps) {
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [budgetLimits, setBudgetLimits] = useState<StoreBudgetLimit[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filters
@@ -75,7 +86,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
   const [executionModalPayment, setExecutionModalPayment] = useState<PaymentRequest | null>(null);
   const [detailsModalPayment, setDetailsModalPayment] = useState<PaymentRequest | null>(null);
 
-  // Load companies & payments
+  // Load companies, limits & payments
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -83,7 +94,11 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
       const { data: compData } = await supabase.from('companies').select('*').order('name');
       if (compData) setCompanies(compData as Company[]);
 
-      // 2. Load payment requests with relations
+      // 2. Load budget limits
+      const { data: limitsData } = await supabase.from('store_budget_limits').select('*, company:companies(*)');
+      if (limitsData) setBudgetLimits(limitsData as StoreBudgetLimit[]);
+
+      // 3. Load payment requests with relations
       const { data: payData, error: payError } = await supabase
         .from('payment_requests')
         .select(`
@@ -95,7 +110,9 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
           payer_user:employees!paid_by(*),
           splits:payment_request_splits(*, company:companies(*)),
           stakeholders:payment_request_stakeholders(*, employee:employees(*)),
-          comments:payment_request_comments(*, employee:employees(*))
+          comments:payment_request_comments(*, employee:employees(*)),
+          quotes:payment_request_quotes(*),
+          logs:payment_request_logs(*, employee:employees(*))
         `)
         .order('created_at', { ascending: false });
 
@@ -113,7 +130,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
     loadData();
   }, [loadData]);
 
-  // Deep linking when initialSelectedId is provided (e.g. from notification)
+  // Deep linking when initialSelectedId is provided
   useEffect(() => {
     if (initialSelectedId && payments.length > 0) {
       const match = payments.find((p) => p.id === initialSelectedId);
@@ -134,7 +151,8 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
         (p.description && p.description.toLowerCase().includes(searchLower)) ||
         (p.pix_key && p.pix_key.toLowerCase().includes(searchLower)) ||
         (p.barcode && p.barcode.includes(searchLower)) ||
-        (p.creator?.name && p.creator.name.toLowerCase().includes(searchLower));
+        (p.creator?.name && p.creator.name.toLowerCase().includes(searchLower)) ||
+        (p.quotes && p.quotes.some((q) => q.supplier_name.toLowerCase().includes(searchLower)));
 
       // Status Filter
       const matchStatus = statusFilter === 'todos' || p.status === statusFilter;
@@ -195,13 +213,21 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
   // Delete payment
   const handleDeletePayment = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('Tem certeza que deseja excluir esta solicitação de pagamento?')) return;
+    if (!confirm('Tem certeza que deseja excluir esta solicitação de orçamento?')) return;
     try {
       await supabase.from('payment_requests').delete().eq('id', id);
       loadData();
     } catch (err) {
       console.error('Erro ao excluir:', err);
     }
+  };
+
+  // Check if budget is editable (Requester/Admin, untouched and pending)
+  const isBudgetEditable = (p: PaymentRequest) => {
+    const isOwner = p.created_by === currentEmployee?.id;
+    const isAdmin = currentEmployee?.role === 'admin';
+    const isUntouched = (p.status === 'rascunho' || p.status === 'pendente_aprovacao') && !p.approved_at && !p.paid_at && !p.locked;
+    return (isOwner || isAdmin) && isUntouched;
   };
 
   return (
@@ -211,13 +237,13 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-emerald-400 text-xs font-semibold mb-2">
             <Receipt className="w-3.5 h-3.5" />
-            <span>Módulo Financeiro & Orçamentos</span>
+            <span>Módulo Financeiro, Cotações & Orçamentos</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Pagamentos & Orçamentos
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Envie orçamentos com rateio por loja, aprove com assinatura digital e acompanhe comprovantes de liquidação.
+            Gestão de orçamentos com cotações comparativas, rateio por loja, alçadas de aprovação e comprovantes.
           </p>
         </div>
 
@@ -238,7 +264,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
         <div className="bg-[#0b1428] rounded-2xl p-5 border border-[#172545] shadow-xl relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Pendente Aprovação
+              Orçamentos em Aberto
             </span>
             <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
               <Clock className="w-4 h-4" />
@@ -248,14 +274,14 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             {formatMoney(metrics.pendingApprovalValue)}
           </p>
           <p className="text-xs text-amber-400/90 mt-1 font-medium">
-            {metrics.pendingApprovalCount} solicitação(ões) aguardando assinatura
+            {metrics.pendingApprovalCount} aguardando aprovação
           </p>
         </div>
 
         <div className="bg-[#0b1428] rounded-2xl p-5 border border-[#172545] shadow-xl relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Aguardando Pagamento
+              Orçamentos Aprovados
             </span>
             <div className="p-2 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/30">
               <CreditCard className="w-4 h-4" />
@@ -265,7 +291,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             {formatMoney(metrics.pendingPaymentValue)}
           </p>
           <p className="text-xs text-blue-400/90 mt-1 font-medium">
-            {metrics.pendingPaymentCount} aprovada(s) para liquidação
+            {metrics.pendingPaymentCount} aguardando pagamento
           </p>
         </div>
 
@@ -289,7 +315,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
         <div className="bg-[#0b1428] rounded-2xl p-5 border border-[#172545] shadow-xl relative overflow-hidden">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Total Geral de Solicitações
+              Total Geral Registrado
             </span>
             <div className="p-2 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30">
               <Receipt className="w-4 h-4" />
@@ -299,7 +325,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             {metrics.totalCount}
           </p>
           <p className="text-xs text-purple-400/90 mt-1 font-medium">
-            Registradas na plataforma Órbita
+            Orçamentos no sistema
           </p>
         </div>
       </div>
@@ -316,7 +342,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
                 : 'text-slate-400 hover:text-slate-200 hover:bg-[#121f3f]'
             }`}
           >
-            Todos os Pagamentos
+            Todos os Orçamentos
           </button>
           <button
             onClick={() => setTabFilter('my_requests')}
@@ -326,7 +352,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
                 : 'text-slate-400 hover:text-slate-200 hover:bg-[#121f3f]'
             }`}
           >
-            Minhas Solicitações
+            Meus Orçamentos Lançados
           </button>
           <button
             onClick={() => setTabFilter('my_approvals')}
@@ -337,7 +363,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             }`}
           >
             <PenLine className="w-3.5 h-3.5" />
-            Minhas Aprovações Pendentes
+            Aprovações Pendentes
           </button>
           <button
             onClick={() => setTabFilter('my_payments')}
@@ -348,7 +374,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             }`}
           >
             <CreditCard className="w-3.5 h-3.5" />
-            Meus Pagamentos a Efetuar
+            Pagamentos a Efetuar
           </button>
         </div>
 
@@ -360,7 +386,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por título, fornecedor, PIX, código de barras..."
+              placeholder="Buscar por título, fornecedor, cotação, PIX..."
               className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
             />
           </div>
@@ -402,12 +428,12 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
       {loading ? (
         <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-16 text-center shadow-xl">
           <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-slate-400 text-sm font-medium">Carregando solicitações de pagamento...</p>
+          <p className="text-slate-400 text-sm font-medium">Carregando solicitações de orçamento...</p>
         </div>
       ) : filteredPayments.length === 0 ? (
         <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-16 text-center shadow-xl">
           <Receipt className="w-16 h-16 text-slate-600 mx-auto mb-3 opacity-40" />
-          <h3 className="text-lg font-bold text-white">Nenhum pagamento ou orçamento encontrado</h3>
+          <h3 className="text-lg font-bold text-white">Nenhum orçamento encontrado</h3>
           <p className="text-slate-400 text-xs mt-1 max-w-md mx-auto">
             Não foram encontradas solicitações com os filtros selecionados. Clique no botão acima para cadastrar um novo orçamento.
           </p>
@@ -424,7 +450,8 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
               currentEmployee?.role === 'admin' ||
               currentEmployee?.role === 'gerente';
             const isCreator = payment.created_by === currentEmployee?.id;
-            const canDelete = isCreator || currentEmployee?.role === 'admin';
+            const canDelete = (isCreator && !payment.approved_at && !payment.paid_at) || currentEmployee?.role === 'admin';
+            const canEdit = isBudgetEditable(payment);
 
             // Due date status
             const dueDate = new Date(payment.due_date);
@@ -433,14 +460,28 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             const isOverdue = dueDate < today && payment.status !== 'pago';
             const isDueToday = dueDate.toDateString() === today.toDateString() && payment.status !== 'pago';
 
+            // Selected quote
+            const selectedQuote = payment.quotes?.find((q) => q.is_selected || q.id === payment.selected_quote_id);
+
             return (
               <div
                 key={payment.id}
                 onClick={() => setDetailsModalPayment(payment)}
-                className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 hover:border-emerald-500/40 hover:shadow-2xl hover:shadow-emerald-950/20 transition-all cursor-pointer group"
+                className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 hover:border-emerald-500/40 hover:shadow-2xl hover:shadow-emerald-950/20 transition-all cursor-pointer group relative overflow-hidden"
               >
+                {/* Exceeds budget limit banner */}
+                {payment.exceeds_budget_limit && (
+                  <div className="mb-3 px-3 py-1.5 rounded-xl bg-amber-950/60 border border-amber-600/50 flex items-center justify-between text-xs text-amber-300">
+                    <span className="flex items-center gap-1.5 font-bold">
+                      <AlertTriangle className="w-4 h-4 text-amber-400" />
+                      Acima do Limite Orçamentário da Loja (Requer Aprovação da Diretoria)
+                    </span>
+                    <span className="text-[11px] text-amber-400/80">Alçada Especial</span>
+                  </div>
+                )}
+
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                  {/* Left Column: Title, Category, Due Date, Info */}
+                  {/* Left Column */}
                   <div className="space-y-2.5 flex-1 min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
                       <span
@@ -462,6 +503,25 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
                       <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#121f3f] text-slate-300 border border-[#1e2d54]">
                         Forma: {paymentMethodLabels[payment.payment_method] || payment.payment_method}
                       </span>
+
+                      {payment.quotes && payment.quotes.length > 1 && (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-950/80 text-indigo-300 border border-indigo-800">
+                          {payment.quotes.length} Cotações Comparadas
+                        </span>
+                      )}
+
+                      {selectedQuote && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-700">
+                          <Award className="w-3 h-3 text-emerald-400" />
+                          Opção Escolhida: {selectedQuote.supplier_name}
+                        </span>
+                      )}
+
+                      {payment.locked && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                          <Lock className="w-3 h-3" /> Intocável
+                        </span>
+                      )}
 
                       {isOverdue && (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-950/80 text-red-400 border border-red-800">
@@ -487,7 +547,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
                       )}
                     </div>
 
-                    {/* Quebra por Loja Tags */}
+                    {/* Quebra por Loja */}
                     {payment.splits && payment.splits.length > 0 && (
                       <div className="flex items-center gap-1.5 flex-wrap pt-1">
                         <span className="text-[11px] text-slate-400 font-semibold flex items-center gap-1">
@@ -506,7 +566,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
                       </div>
                     )}
 
-                    {/* Envolvidos / Stakeholders */}
+                    {/* Envolvidos */}
                     <div className="flex items-center gap-4 text-xs text-slate-400 pt-1 flex-wrap">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[11px] text-slate-500">Solicitante:</span>
@@ -562,6 +622,23 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
+                      {/* Action: Edit (Only if untouched & pending) */}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingPayment(payment);
+                            setShowFormModal(true);
+                          }}
+                          className="p-2 rounded-xl bg-[#121f3f] hover:bg-[#1a2d5e] text-blue-400 border border-[#1e2d54] text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
+                          title="Editar Orçamento (Permitido enquanto não aprovado)"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Editar</span>
+                        </button>
+                      )}
+
                       {/* Action 1: Approve with Digital Signature */}
                       {payment.status === 'pendente_aprovacao' && isApprover && (
                         <button
@@ -593,18 +670,19 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
                       )}
 
                       {/* Action 3: View Attached Invoice */}
-                      {payment.invoice_url && (
-                        <a
-                          href={payment.invoice_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
+                      {(payment.invoice_url || (payment.quotes && payment.quotes.some((q) => q.file_url))) && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDetailsModalPayment(payment);
+                          }}
                           className="p-2 rounded-xl bg-[#121f3f] hover:bg-[#1a2d5e] text-blue-400 border border-[#1e2d54] text-xs font-semibold flex items-center gap-1 transition-all"
                           title="Ver Orçamento / Documento Anexo"
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Orçamento</span>
-                        </a>
+                          <span className="hidden sm:inline">Anexos</span>
+                        </button>
                       )}
 
                       {/* Action 4: View Attached Receipt */}
@@ -648,6 +726,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
           currentEmployee={currentEmployee}
           employees={employees}
           companies={companies}
+          budgetLimits={budgetLimits}
           initialData={editingPayment}
           onClose={() => {
             setShowFormModal(false);
@@ -702,6 +781,11 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             setDetailsModalPayment(null);
             setExecutionModalPayment(p);
           }}
+          onOpenEdit={(p) => {
+            setDetailsModalPayment(null);
+            setEditingPayment(p);
+            setShowFormModal(true);
+          }}
         />
       )}
     </div>
@@ -712,10 +796,24 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
 // SUB-COMPONENT: PaymentFormModal (Criação & Edição de Orçamento)
 // -------------------------------------------------------------
 
+interface FormQuoteItem {
+  id?: string;
+  supplier_name: string;
+  supplier_document: string;
+  amount: string;
+  payment_conditions: string;
+  file_url?: string | null;
+  file_name?: string | null;
+  file?: File | null;
+  notes: string;
+  is_selected: boolean;
+}
+
 interface PaymentFormModalProps {
   currentEmployee: Employee | null;
   employees: Employee[];
   companies: Company[];
+  budgetLimits: StoreBudgetLimit[];
   initialData: PaymentRequest | null;
   onClose: () => void;
   onSuccess: () => void;
@@ -725,6 +823,7 @@ function PaymentFormModal({
   currentEmployee,
   employees,
   companies,
+  budgetLimits,
   initialData,
   onClose,
   onSuccess,
@@ -751,6 +850,33 @@ function PaymentFormModal({
   // File upload
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
 
+  // Quotes comparison
+  const [quotes, setQuotes] = useState<FormQuoteItem[]>(() => {
+    if (initialData?.quotes && initialData.quotes.length > 0) {
+      return initialData.quotes.map((q) => ({
+        id: q.id,
+        supplier_name: q.supplier_name,
+        supplier_document: q.supplier_document || '',
+        amount: String(q.amount),
+        payment_conditions: q.payment_conditions || '',
+        file_url: q.file_url || null,
+        file_name: q.file_name || null,
+        notes: q.notes || '',
+        is_selected: Boolean(q.is_selected || q.id === initialData.selected_quote_id),
+      }));
+    }
+    return [
+      {
+        supplier_name: '',
+        supplier_document: '',
+        amount: '',
+        payment_conditions: '',
+        notes: '',
+        is_selected: true,
+      },
+    ];
+  });
+
   // People
   const [approverId, setApproverId] = useState<string>(
     initialData?.approver_id || ''
@@ -773,7 +899,6 @@ function PaymentFormModal({
         }));
       }
       if (companies.length > 0) {
-        // Default to first company or current employee's company
         const defaultComp = currentEmployee?.company_id || companies[0]?.id;
         return [{ company_id: defaultComp, amount: '', percentage: '100' }];
       }
@@ -826,9 +951,71 @@ function PaymentFormModal({
     setSplits(splits.filter((_, i) => i !== idx));
   };
 
+  // Quotes management
+  const handleAddQuote = () => {
+    setQuotes([
+      ...quotes,
+      {
+        supplier_name: '',
+        supplier_document: '',
+        amount: '',
+        payment_conditions: '',
+        notes: '',
+        is_selected: quotes.length === 0,
+      },
+    ]);
+  };
+
+  const handleRemoveQuote = (idx: number) => {
+    if (quotes.length === 1) return;
+    const next = quotes.filter((_, i) => i !== idx);
+    if (!next.some((q) => q.is_selected) && next.length > 0) {
+      next[0].is_selected = true;
+    }
+    setQuotes(next);
+  };
+
+  const handleQuoteChange = (idx: number, field: keyof FormQuoteItem, val: any) => {
+    const next = [...quotes];
+    next[idx] = { ...next[idx], [field]: val };
+
+    // If setting selected quote and it has amount, sync total amount
+    if (field === 'is_selected' && val === true) {
+      next.forEach((q, i) => {
+        if (i !== idx) q.is_selected = false;
+      });
+      if (next[idx].amount) {
+        setTotalAmount(next[idx].amount);
+      }
+    } else if (field === 'amount' && next[idx].is_selected) {
+      setTotalAmount(val);
+    }
+    setQuotes(next);
+  };
+
   const splitSum = splits.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
   const totalNum = Number(totalAmount) || 0;
   const isSplitBalanced = Math.abs(splitSum - totalNum) < 0.05;
+
+  // Real-time limit check against store budget limits
+  const limitBreach = useMemo(() => {
+    if (!totalNum || splits.length === 0) return null;
+
+    for (const split of splits) {
+      const matchLimit = budgetLimits.find(
+        (l) => l.company_id === split.company_id && l.active && (l.category === category || l.category === 'geral')
+      );
+      if (matchLimit && Number(split.amount) > Number(matchLimit.monthly_limit)) {
+        return {
+          company: matchLimit.company?.name || 'Loja',
+          limit: Number(matchLimit.monthly_limit),
+          amount: Number(split.amount),
+          purpose: matchLimit.purpose_name,
+        };
+      }
+    }
+    return null;
+  }, [totalNum, splits, category, budgetLimits]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -841,6 +1028,12 @@ function PaymentFormModal({
       alert(
         `A soma dos rateios por loja (R$ ${splitSum.toFixed(2)}) não corresponde ao valor total (R$ ${totalNum.toFixed(2)}).`
       );
+      return;
+    }
+
+    // If locked or approved, prevent editing
+    if (initialData?.locked || (initialData?.approved_at && initialData?.created_by !== currentEmployee?.id)) {
+      alert('Este orçamento já foi aprovado e não pode mais ser modificado (imutável).');
       return;
     }
 
@@ -858,10 +1051,36 @@ function PaymentFormModal({
           const { data: urlData } = supabase.storage.from('forms').getPublicUrl(fileName);
           uploadedInvoiceUrl = urlData.publicUrl;
           uploadedInvoiceName = invoiceFile.name;
-        } else {
-          console.warn('Erro ao fazer upload do orçamento:', uploadErr);
         }
       }
+
+      // Upload quote files
+      const processedQuotes = await Promise.all(
+        quotes.map(async (q) => {
+          let fileUrl = q.file_url || null;
+          let fileName = q.file_name || null;
+          if (q.file) {
+            const fileExt = q.file.name.split('.').pop();
+            const storagePath = `payments/quotes/${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+            const { error: quoteUploadErr } = await supabase.storage.from('forms').upload(storagePath, q.file);
+            if (!quoteUploadErr) {
+              const { data: urlData } = supabase.storage.from('forms').getPublicUrl(storagePath);
+              fileUrl = urlData.publicUrl;
+              fileName = q.file.name;
+            }
+          }
+          return {
+            ...q,
+            file_url: fileUrl,
+            file_name: fileName,
+          };
+        })
+      );
+
+      const exceedsBudget = Boolean(limitBreach);
+      const budgetWarning = limitBreach
+        ? `Excede o teto de R$ ${limitBreach.limit.toFixed(2)} em ${limitBreach.company} (${limitBreach.purpose}).`
+        : null;
 
       // 1. Insert or Update payment_requests
       const payload: any = {
@@ -877,10 +1096,13 @@ function PaymentFormModal({
         bank_info: bankInfo.trim() || null,
         invoice_url: uploadedInvoiceUrl,
         invoice_file_name: uploadedInvoiceName,
-        created_by: currentEmployee?.id || null,
+        created_by: initialData ? initialData.created_by : currentEmployee?.id || null,
         approver_id: approverId || null,
         payer_id: payerId || null,
         status: 'pendente_aprovacao',
+        exceeds_budget_limit: exceedsBudget,
+        budget_limit_warning: budgetWarning,
+        locked: false,
         updated_at: new Date().toISOString(),
       };
 
@@ -899,7 +1121,25 @@ function PaymentFormModal({
       }
 
       if (paymentId) {
-        // 2. Insert splits (Quebra por Loja)
+        // 2. Insert Quotes (payment_request_quotes)
+        await supabase.from('payment_request_quotes').delete().eq('payment_request_id', paymentId);
+        const validQuotes = processedQuotes.filter((q) => q.supplier_name.trim());
+        if (validQuotes.length > 0) {
+          const quoteRecords = validQuotes.map((q) => ({
+            payment_request_id: paymentId,
+            supplier_name: q.supplier_name.trim(),
+            supplier_document: q.supplier_document.trim() || null,
+            amount: Number(q.amount) || Number(totalAmount),
+            payment_conditions: q.payment_conditions.trim() || null,
+            file_url: q.file_url || null,
+            file_name: q.file_name || null,
+            is_selected: Boolean(q.is_selected),
+            notes: q.notes.trim() || null,
+          }));
+          await supabase.from('payment_request_quotes').insert(quoteRecords);
+        }
+
+        // 3. Insert splits (Quebra por Loja)
         await supabase.from('payment_request_splits').delete().eq('payment_request_id', paymentId);
         if (splits.length > 0) {
           const splitRecords = splits
@@ -915,7 +1155,7 @@ function PaymentFormModal({
           }
         }
 
-        // 3. Insert stakeholders
+        // 4. Insert stakeholders
         await supabase.from('payment_request_stakeholders').delete().eq('payment_request_id', paymentId);
         const stakeholderSet = new Set<string>();
         if (approverId) stakeholderSet.add(approverId);
@@ -937,8 +1177,25 @@ function PaymentFormModal({
           await supabase.from('payment_request_stakeholders').insert(stakeholderRecords);
         }
 
-        // 4. Send notifications
-        // A. To Approver
+        // 5. Audit Log (payment_request_logs)
+        await supabase.from('payment_request_logs').insert({
+          payment_request_id: paymentId,
+          employee_id: currentEmployee?.id || null,
+          action: initialData ? 'edicao' : 'criacao',
+          title: initialData ? 'Orçamento Editado' : 'Orçamento Criado',
+          description: initialData
+            ? `${currentEmployee?.name} atualizou os dados do orçamento.`
+            : `${currentEmployee?.name} cadastrou uma nova solicitação de orçamento de R$ ${Number(totalAmount).toFixed(2)}.`,
+          details: {
+            total_amount: Number(totalAmount),
+            category,
+            quotes_count: validQuotes.length,
+            exceeds_budget_limit: exceedsBudget,
+          },
+        });
+
+        // 6. Send notifications
+        // A. Approver
         if (approverId && approverId !== currentEmployee?.id) {
           await supabase.from('notifications').insert({
             employee_id: approverId,
@@ -951,34 +1208,22 @@ function PaymentFormModal({
           });
         }
 
-        // B. To Payer
-        if (payerId && payerId !== currentEmployee?.id && payerId !== approverId) {
-          await supabase.from('notifications').insert({
-            employee_id: payerId,
-            type: 'payment',
-            title: `Novo Orçamento Registrado: ${title}`,
-            subtitle: `Você foi designado como responsável pelo pagamento deste orçamento.`,
-            target_view: 'payments',
-            read: false,
-            metadata: { payment_id: paymentId, action: 'info' },
-          });
-        }
-
-        // C. To other stakeholders
-        const otherNotify = selectedStakeholders.filter(
-          (id) => id !== currentEmployee?.id && id !== approverId && id !== payerId
-        );
-        if (otherNotify.length > 0) {
-          const bulk = otherNotify.map((empId) => ({
-            employee_id: empId,
-            type: 'payment',
-            title: `Marcado no Orçamento: ${title}`,
-            subtitle: `${currentEmployee?.name} incluiu você no acompanhamento desta solicitação.`,
-            target_view: 'payments',
-            read: false,
-            metadata: { payment_id: paymentId, action: 'info' },
-          }));
-          await supabase.from('notifications').insert(bulk);
+        // B. If limit exceeded, notify Store Director & Executive Board
+        if (exceedsBudget) {
+          const boardEmployees = employees.filter((e) => e.role === 'admin' || e.role === 'gerente');
+          const notifyList = boardEmployees.filter((e) => e.id !== currentEmployee?.id && e.id !== approverId);
+          if (notifyList.length > 0) {
+            const bulk = notifyList.map((emp) => ({
+              employee_id: emp.id,
+              type: 'payment',
+              title: `⚠️ Alerta de Alçada: ${title}`,
+              subtitle: `Orçamento de R$ ${Number(totalAmount).toFixed(2)} excedeu o teto de ${limitBreach?.company}. Requer atenção da Diretoria.`,
+              target_view: 'executive',
+              read: false,
+              metadata: { payment_id: paymentId, action: 'limit_alert' },
+            }));
+            await supabase.from('notifications').insert(bulk);
+          }
         }
       }
 
@@ -1005,10 +1250,10 @@ function PaymentFormModal({
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-white">
-                {initialData ? 'Editar Orçamento / Pagamento' : 'Nova Solicitação de Pagamento'}
+                {initialData ? 'Editar Orçamento / Pagamento' : 'Nova Solicitação de Orçamento'}
               </h2>
               <p className="text-xs text-slate-400">
-                Preencha os dados, defina o rateio por loja e marque os responsáveis.
+                Preencha os dados, adicione cotações comparativas e defina o rateio por loja.
               </p>
             </div>
           </div>
@@ -1019,11 +1264,26 @@ function PaymentFormModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto py-5 space-y-6 pr-1">
+          {/* Limit breach alert */}
+          {limitBreach && (
+            <div className="p-4 rounded-2xl bg-amber-950/60 border border-amber-600/70 space-y-1.5 animate-pulse">
+              <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Atenção: Teto Orçamentário da Loja Ultrapassado</span>
+              </div>
+              <p className="text-xs text-amber-200/90 leading-relaxed">
+                Este valor de R$ {limitBreach.amount.toFixed(2)} ultrapassa o teto mensal de{' '}
+                <strong>R$ {limitBreach.limit.toFixed(2)}</strong> configurado pela Diretoria para{' '}
+                <strong>{limitBreach.purpose}</strong> em {limitBreach.company}. O orçamento será encaminhado para autorização especial da Diretoria.
+              </p>
+            </div>
+          )}
+
           {/* Main Info */}
           <div className="space-y-4">
             <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
               <FileText className="w-4 h-4 text-emerald-400" />
-              Informações do Pagamento
+              Informações do Orçamento
             </h4>
 
             <div>
@@ -1035,7 +1295,7 @@ function PaymentFormModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
-                placeholder="Ex: Pagamento de Fornecedor de Embalagens / Serviço de TI"
+                placeholder="Ex: Compra de Material de Limpeza e Café / Serviço de Manutenção TI"
                 className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-all"
               />
             </div>
@@ -1043,27 +1303,27 @@ function PaymentFormModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Categoria
+                  Categoria / Finalidade
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as PaymentCategory)}
                   className="w-full px-3 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-emerald-500 transition-all"
                 >
-                  <option value="fornecedor">Fornecedor</option>
+                  <option value="fornecedor">Fornecedor / Compras</option>
                   <option value="servico">Prestação de Serviços</option>
-                  <option value="manutencao">Manutenção / Reparos</option>
+                  <option value="manutencao">Manutenção & Reparos</option>
+                  <option value="materiais">Produtos de Limpeza & Copa</option>
                   <option value="reembolso">Reembolso de Despesas</option>
                   <option value="impostos">Impostos & Tributos</option>
                   <option value="aluguel">Aluguel & Condomínio</option>
-                  <option value="materiais">Materiais & Insumos</option>
                   <option value="outros">Outros Custos</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Valor Total (R$) <span className="text-red-400">*</span>
+                  Valor Total Previsto (R$) <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="number"
@@ -1093,15 +1353,145 @@ function PaymentFormModal({
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Observações / Justificativa
+                Justificativa / Observações
               </label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={2}
-                placeholder="Detalhes adicionais, fornecedor, número de nota fiscal..."
+                placeholder="Detalhes adicionais sobre a necessidade da compra ou serviço..."
                 className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-all"
               />
+            </div>
+          </div>
+
+          {/* Comparative Quotes Section */}
+          <div className="space-y-4 pt-2 border-t border-[#172545]">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <TrendingUp className="w-4 h-4 text-indigo-400" />
+                  Cotações Comparativas de Fornecedores
+                </h4>
+                <p className="text-[11px] text-slate-400">
+                  Adicione múltiplos orçamentos para comparação de preços e condições.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddQuote}
+                className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 px-2.5 py-1 bg-indigo-950/40 rounded-lg border border-indigo-800/40 flex items-center gap-1 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" /> Adicionar Cotação
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {quotes.map((quote, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3.5 rounded-2xl bg-[#070d1e] border transition-all space-y-3 ${
+                    quote.is_selected
+                      ? 'border-emerald-500/60 shadow-md shadow-emerald-950/20'
+                      : 'border-[#1e2d54]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-200">
+                      <input
+                        type="radio"
+                        name="selected_quote_radio"
+                        checked={quote.is_selected}
+                        onChange={() => handleQuoteChange(idx, 'is_selected', true)}
+                        className="text-emerald-500 focus:ring-0"
+                      />
+                      <span>Cotação #{idx + 1} {quote.is_selected && <span className="text-emerald-400 font-bold ml-1">(Opção Recomendada / Principal)</span>}</span>
+                    </label>
+
+                    {quotes.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveQuote(idx)}
+                        className="p-1 text-slate-500 hover:text-red-400 text-xs flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Remover
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+                        Nome do Fornecedor / Empresa
+                      </label>
+                      <input
+                        type="text"
+                        value={quote.supplier_name}
+                        onChange={(e) => handleQuoteChange(idx, 'supplier_name', e.target.value)}
+                        placeholder="Ex: Fornecedor A LTDA"
+                        className="w-full px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+                        Valor Proposto (R$)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={quote.amount}
+                        onChange={(e) => handleQuoteChange(idx, 'amount', e.target.value)}
+                        placeholder="0,00"
+                        className="w-full px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-lg text-xs font-bold text-emerald-400 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+                        Condições de Pagamento / Prazo
+                      </label>
+                      <input
+                        type="text"
+                        value={quote.payment_conditions}
+                        onChange={(e) => handleQuoteChange(idx, 'payment_conditions', e.target.value)}
+                        placeholder="Ex: 30 dias no boleto / 5% desconto Pix"
+                        className="w-full px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quote File Upload */}
+                  <div className="flex items-center gap-3 pt-1">
+                    <label className="flex-1 flex items-center gap-2 px-3 py-2 bg-[#0b1428] border border-dashed border-[#1e2d54] hover:border-indigo-500/50 rounded-lg cursor-pointer text-xs text-slate-300">
+                      <Upload className="w-3.5 h-3.5 text-indigo-400" />
+                      <span className="truncate">
+                        {quote.file ? quote.file.name : quote.file_name || 'Anexar PDF ou Foto da Proposta deste Fornecedor'}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,image/*"
+                        className="hidden"
+                        onChange={(e) => handleQuoteChange(idx, 'file', e.target.files?.[0] || null)}
+                      />
+                    </label>
+
+                    {(quote.file || quote.file_url) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleQuoteChange(idx, 'file', null);
+                          handleQuoteChange(idx, 'file_url', null);
+                          handleQuoteChange(idx, 'file_name', null);
+                        }}
+                        className="p-2 bg-red-950/40 text-red-400 rounded-lg hover:bg-red-900/50"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -1195,16 +1585,16 @@ function PaymentFormModal({
               </div>
             )}
 
-            {/* Upload invoice/quote/boleto file */}
+            {/* Upload principal invoice/quote file */}
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Anexo do Orçamento / Boleto / Nota Fiscal (PDF ou Imagem)
+                Documento Principal do Orçamento / Boleto / Nota Fiscal (PDF ou Foto)
               </label>
               <div className="flex items-center gap-3">
                 <label className="flex-1 flex items-center justify-center gap-2 p-3 bg-[#070d1e] border-2 border-dashed border-[#1e2d54] hover:border-emerald-500/50 rounded-xl cursor-pointer transition-all text-xs text-slate-300">
                   <Upload className="w-4 h-4 text-emerald-400" />
                   <span>
-                    {invoiceFile ? invoiceFile.name : initialData?.invoice_file_name || 'Clique para selecionar arquivo'}
+                    {invoiceFile ? invoiceFile.name : initialData?.invoice_file_name || 'Clique para selecionar arquivo principal'}
                   </span>
                   <input
                     type="file"
@@ -1321,7 +1711,7 @@ function PaymentFormModal({
             </div>
           </div>
 
-          {/* Pessoas Envolvidas / Responsáveis */}
+          {/* Pessoas Envolvidas */}
           <div className="space-y-4 pt-2 border-t border-[#172545]">
             <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
               <Users className="w-4 h-4 text-purple-400" />
@@ -1434,7 +1824,7 @@ function PaymentFormModal({
 }
 
 // -------------------------------------------------------------
-// SUB-COMPONENT: PaymentApprovalModal (Aprovação com Assinatura)
+// SUB-COMPONENT: PaymentApprovalModal (Aprovação com Assinatura & Escolha de Opção)
 // -------------------------------------------------------------
 
 interface PaymentApprovalModalProps {
@@ -1459,7 +1849,14 @@ function PaymentApprovalModal({
   const [rejectionReason, setRejectionReason] = useState('');
   const [processing, setProcessing] = useState(false);
 
-  // Load current user's saved signature
+  // Selected quote for approval
+  const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(() => {
+    if (payment.selected_quote_id) return payment.selected_quote_id;
+    const initialSelected = payment.quotes?.find((q) => q.is_selected);
+    return initialSelected?.id || payment.quotes?.[0]?.id || null;
+  });
+
+  // Load signature
   useEffect(() => {
     (async () => {
       if (!currentEmployee) return;
@@ -1486,13 +1883,32 @@ function PaymentApprovalModal({
     const finalSig = useSavedSignature ? savedSignature?.signature_data : customSignatureData;
 
     if (!finalSig) {
-      alert('Por favor assine digitalmente para confirmar a aprovação.');
+      alert('Por favor assine digitalmente para confirmar a autorização do orçamento.');
       return;
     }
 
     setProcessing(true);
     try {
-      // 1. Update payment request
+      // Find chosen quote amount
+      const chosenQuote = payment.quotes?.find((q) => q.id === selectedQuoteId);
+      const finalAmount = chosenQuote ? Number(chosenQuote.amount) : Number(payment.total_amount);
+
+      // 1. Update quote selection in payment_request_quotes
+      if (payment.quotes && payment.quotes.length > 0) {
+        await supabase
+          .from('payment_request_quotes')
+          .update({ is_selected: false })
+          .eq('payment_request_id', payment.id);
+
+        if (selectedQuoteId) {
+          await supabase
+            .from('payment_request_quotes')
+            .update({ is_selected: true })
+            .eq('id', selectedQuoteId);
+        }
+      }
+
+      // 2. Update payment request
       await supabase
         .from('payment_requests')
         .update({
@@ -1501,11 +1917,28 @@ function PaymentApprovalModal({
           approved_at: new Date().toISOString(),
           approval_signature: finalSig,
           approval_notes: approvalNotes.trim() || null,
+          selected_quote_id: selectedQuoteId,
+          total_amount: finalAmount,
+          locked: true,
           updated_at: new Date().toISOString(),
         })
         .eq('id', payment.id);
 
-      // 2. Notify Payer (Responsável Financeiro)
+      // 3. Audit Log
+      await supabase.from('payment_request_logs').insert({
+        payment_request_id: payment.id,
+        employee_id: currentEmployee.id,
+        action: 'aprovacao',
+        title: 'Orçamento Aprovado',
+        description: `${currentEmployee.name} aprovou e assinou digitalmente este orçamento.`,
+        details: {
+          approved_amount: finalAmount,
+          selected_quote_supplier: chosenQuote?.supplier_name || null,
+          notes: approvalNotes.trim() || null,
+        },
+      });
+
+      // 4. Notify Payer (Responsável Financeiro)
       if (payment.payer_id) {
         await supabase.from('notifications').insert({
           employee_id: payment.payer_id,
@@ -1518,7 +1951,7 @@ function PaymentApprovalModal({
         });
       }
 
-      // 3. Notify Requester / Creator
+      // 5. Notify Requester / Creator
       if (payment.created_by && payment.created_by !== currentEmployee.id) {
         await supabase.from('notifications').insert({
           employee_id: payment.created_by,
@@ -1529,26 +1962,6 @@ function PaymentApprovalModal({
           read: false,
           metadata: { payment_id: payment.id, action: 'approved' },
         });
-      }
-
-      // 4. Notify other stakeholders
-      if (payment.stakeholders && payment.stakeholders.length > 0) {
-        const others = payment.stakeholders
-          .map((s) => s.employee_id)
-          .filter((id) => id !== currentEmployee.id && id !== payment.payer_id && id !== payment.created_by);
-
-        if (others.length > 0) {
-          const bulk = others.map((empId) => ({
-            employee_id: empId,
-            type: 'payment',
-            title: `Orçamento Aprovado: ${payment.title}`,
-            subtitle: `Aprovado por ${currentEmployee.name}.`,
-            target_view: 'payments',
-            read: false,
-            metadata: { payment_id: payment.id, action: 'info' },
-          }));
-          await supabase.from('notifications').insert(bulk);
-        }
       }
 
       alert('Orçamento aprovado e assinado digitalmente com sucesso!');
@@ -1576,9 +1989,18 @@ function PaymentApprovalModal({
         .update({
           status: 'rejeitado',
           rejection_reason: rejectionReason.trim(),
+          locked: true,
           updated_at: new Date().toISOString(),
         })
         .eq('id', payment.id);
+
+      await supabase.from('payment_request_logs').insert({
+        payment_request_id: payment.id,
+        employee_id: currentEmployee.id,
+        action: 'rejeicao',
+        title: 'Orçamento Rejeitado',
+        description: `${currentEmployee.name} rejeitou o orçamento. Motivo: ${rejectionReason.trim()}`,
+      });
 
       // Notify Requester
       if (payment.created_by) {
@@ -1619,7 +2041,7 @@ function PaymentApprovalModal({
                 Aprovação & Assinatura Digital
               </h2>
               <p className="text-xs text-slate-400">
-                Analise o orçamento e autorize com sua assinatura salva no Órbita.
+                Selecione a cotação aprovada e autorize com sua assinatura digital.
               </p>
             </div>
           </div>
@@ -1643,7 +2065,7 @@ function PaymentApprovalModal({
               </div>
 
               <div className="text-right shrink-0">
-                <span className="text-[10px] text-slate-400 font-semibold uppercase">Valor</span>
+                <span className="text-[10px] text-slate-400 font-semibold uppercase">Valor Total</span>
                 <p className="text-xl font-black text-emerald-400">
                   {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
                     payment.total_amount
@@ -1652,38 +2074,64 @@ function PaymentApprovalModal({
               </div>
             </div>
 
-            {/* Split preview */}
-            {payment.splits && payment.splits.length > 0 && (
-              <div className="pt-2 border-t border-[#172545] flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] text-slate-400 font-semibold">Rateio:</span>
-                {payment.splits.map((s, idx) => (
-                  <span
-                    key={idx}
-                    className="text-[10px] px-2 py-0.5 rounded-md bg-[#0b1428] text-blue-300 border border-[#1e2d54]"
-                  >
-                    {s.company?.name}: R$ {Number(s.amount).toFixed(2)}
-                  </span>
-                ))}
-              </div>
-            )}
+            {/* Select winning quote if multiple */}
+            {payment.quotes && payment.quotes.length > 0 && (
+              <div className="pt-3 border-t border-[#172545] space-y-2">
+                <label className="block text-xs font-bold text-slate-200">
+                  Demarcar a Cotação / Fornecedor Escolhido:
+                </label>
+                <div className="grid grid-cols-1 gap-2">
+                  {payment.quotes.map((q) => (
+                    <label
+                      key={q.id}
+                      className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                        selectedQuoteId === q.id
+                          ? 'bg-emerald-950/40 border-emerald-500/70 shadow'
+                          : 'bg-[#0b1428] border-[#1e2d54] hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="radio"
+                          name="approval_quote_choice"
+                          checked={selectedQuoteId === q.id}
+                          onChange={() => setSelectedQuoteId(q.id || null)}
+                          className="text-emerald-500 focus:ring-0"
+                        />
+                        <div>
+                          <p className="text-xs font-bold text-white">{q.supplier_name}</p>
+                          {q.payment_conditions && (
+                            <p className="text-[10px] text-slate-400">{q.payment_conditions}</p>
+                          )}
+                        </div>
+                      </div>
 
-            {/* View document link */}
-            {payment.invoice_url && (
-              <div className="pt-2 border-t border-[#172545] flex items-center justify-between">
-                <span className="text-xs text-slate-400">Documento de Orçamento / Proposta:</span>
-                <a
-                  href={payment.invoice_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1 bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/40 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                >
-                  <Eye className="w-3.5 h-3.5" /> Abrir Documento Anexo
-                </a>
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-extrabold text-emerald-400">
+                          {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                            q.amount
+                          )}
+                        </span>
+                        {q.file_url && (
+                          <a
+                            href={q.file_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-1.5 bg-blue-950/60 text-blue-300 rounded-lg text-[10px] font-semibold flex items-center gap-1 border border-blue-800"
+                          >
+                            <FileText className="w-3 h-3" /> Ver Proposta
+                          </a>
+                        )}
+                      </div>
+                    </label>
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Rejection Form or Signature Form */}
+          {/* Rejection or Approval signature */}
           {showRejectForm ? (
             <div className="p-4 rounded-2xl bg-red-950/20 border border-red-900/50 space-y-3">
               <h4 className="text-xs font-bold text-red-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -1720,7 +2168,7 @@ function PaymentApprovalModal({
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                   <PenLine className="w-4 h-4 text-amber-400" />
-                  Assinatura Digital de Aprovação
+                  Assinatura Digital de Autorização
                 </h4>
 
                 {savedSignature && (
@@ -1850,27 +2298,13 @@ function PaymentExecutionModal({
   onSuccess,
 }: PaymentExecutionModalProps) {
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const [paymentDate, setPaymentDate] = useState<string>(
-    new Date().toISOString().split('T')[0]
-  );
+  const [paymentProofAuth, setPaymentProofAuth] = useState('');
   const [paymentNotes, setPaymentNotes] = useState('');
-  const [authCode, setAuthCode] = useState('');
-  const [copiedKey, setCopiedKey] = useState(false);
   const [processing, setProcessing] = useState(false);
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 2000);
-  };
-
-  const handleConfirmPayment = async (e: React.FormEvent) => {
+  const handleExecutePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentEmployee) return;
-    if (!receiptFile && !payment.receipt_url) {
-      alert('Por favor anexe o arquivo do comprovante de pagamento.');
-      return;
-    }
 
     setProcessing(true);
     try {
@@ -1885,77 +2319,53 @@ function PaymentExecutionModal({
           const { data: urlData } = supabase.storage.from('forms').getPublicUrl(fileName);
           uploadedReceiptUrl = urlData.publicUrl;
           uploadedReceiptName = receiptFile.name;
-        } else {
-          throw new Error('Falha no upload do comprovante: ' + uploadErr.message);
         }
       }
 
-      // 1. Update payment request status to pago
       await supabase
         .from('payment_requests')
         .update({
           status: 'pago',
           paid_by: currentEmployee.id,
-          paid_at: new Date(paymentDate).toISOString(),
+          paid_at: new Date().toISOString(),
           receipt_url: uploadedReceiptUrl,
           receipt_file_name: uploadedReceiptName,
+          payment_proof_auth: paymentProofAuth.trim() || null,
           payment_notes: paymentNotes.trim() || null,
-          payment_proof_auth: authCode.trim() || null,
+          locked: true,
           updated_at: new Date().toISOString(),
         })
         .eq('id', payment.id);
 
-      // 2. Notify Creator / Requester
+      await supabase.from('payment_request_logs').insert({
+        payment_request_id: payment.id,
+        employee_id: currentEmployee.id,
+        action: 'pagamento',
+        title: 'Pagamento Liquidado',
+        description: `${currentEmployee.name} liquidou o pagamento e anexou o comprovante.`,
+        details: {
+          auth_code: paymentProofAuth.trim() || null,
+        },
+      });
+
+      // Notify Requester
       if (payment.created_by) {
         await supabase.from('notifications').insert({
           employee_id: payment.created_by,
           type: 'payment',
-          title: `Pagamento Concluído: ${payment.title}`,
-          subtitle: `${currentEmployee.name} realizou o pagamento e anexou o comprovante.`,
+          title: `Pagamento Efetuado: ${payment.title}`,
+          subtitle: `O financeiro realizou o pagamento e anexou o comprovante.`,
           target_view: 'payments',
           read: false,
           metadata: { payment_id: payment.id, action: 'paid' },
         });
       }
 
-      // 3. Notify Approver
-      if (payment.approver_id && payment.approver_id !== currentEmployee.id) {
-        await supabase.from('notifications').insert({
-          employee_id: payment.approver_id,
-          type: 'payment',
-          title: `Orçamento Liquidado: ${payment.title}`,
-          subtitle: `Pagamento de R$ ${Number(payment.total_amount).toFixed(2)} efetuado com sucesso.`,
-          target_view: 'payments',
-          read: false,
-          metadata: { payment_id: payment.id, action: 'paid' },
-        });
-      }
-
-      // 4. Notify other stakeholders
-      if (payment.stakeholders && payment.stakeholders.length > 0) {
-        const others = payment.stakeholders
-          .map((s) => s.employee_id)
-          .filter((id) => id !== currentEmployee.id && id !== payment.created_by && id !== payment.approver_id);
-
-        if (others.length > 0) {
-          const bulk = others.map((empId) => ({
-            employee_id: empId,
-            type: 'payment',
-            title: `Pagamento Efetuado: ${payment.title}`,
-            subtitle: `Comprovante disponível no sistema Órbita.`,
-            target_view: 'payments',
-            read: false,
-            metadata: { payment_id: payment.id, action: 'info' },
-          }));
-          await supabase.from('notifications').insert(bulk);
-        }
-      }
-
-      alert('Pagamento registrado e comprovante anexado com sucesso!');
+      alert('Pagamento liquidado com sucesso!');
       onSuccess();
     } catch (err: any) {
       console.error('Erro ao efetuar pagamento:', err);
-      alert('Erro ao registrar pagamento: ' + err.message);
+      alert('Erro ao efetuar pagamento: ' + err.message);
     } finally {
       setProcessing(false);
     }
@@ -1964,21 +2374,17 @@ function PaymentExecutionModal({
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
       <div
-        className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-2xl p-6 shadow-2xl my-8 max-h-[90vh] flex flex-col"
+        className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-lg p-6 shadow-2xl my-8 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between pb-4 border-b border-[#172545] shrink-0">
+        <div className="flex items-center justify-between pb-4 border-b border-[#172545]">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
               <CreditCard className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg sm:text-xl font-bold text-white">
-                Efetuar Pagamento & Anexar Comprovante
-              </h2>
-              <p className="text-xs text-slate-400">
-                Copie os dados bancários ou chave PIX e anexe o comprovante de transferência.
-              </p>
+              <h2 className="text-lg font-bold text-white">Liquidação de Pagamento</h2>
+              <p className="text-xs text-slate-400">Anexe o comprovante bancário de quitação.</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-[#121f3f]">
@@ -1986,158 +2392,70 @@ function PaymentExecutionModal({
           </button>
         </div>
 
-        <form onSubmit={handleConfirmPayment} className="flex-1 overflow-y-auto py-5 space-y-5">
-          {/* Payment Data Card with 1-click copy */}
-          <div className="p-4 rounded-2xl bg-[#070d1e] border border-emerald-500/30 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-400">Valor a Pagar:</span>
-              <span className="text-xl font-black text-emerald-400">
-                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
-                  payment.total_amount
-                )}
-              </span>
-            </div>
-
-            {/* PIX Key */}
-            {payment.payment_method === 'pix' && payment.pix_key && (
-              <div className="p-3 bg-[#0b1428] rounded-xl border border-[#1e2d54] flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-                    Chave PIX ({payment.pix_key_type || 'Geral'})
-                  </span>
-                  <p className="text-xs font-mono font-bold text-white truncate mt-0.5">
-                    {payment.pix_key}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(payment.pix_key!)}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow cursor-pointer shrink-0"
-                >
-                  {copiedKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedKey ? 'Copiado!' : 'Copiar PIX'}
-                </button>
-              </div>
-            )}
-
-            {/* Boleto Barcode */}
-            {payment.payment_method === 'boleto' && payment.barcode && (
-              <div className="p-3 bg-[#0b1428] rounded-xl border border-[#1e2d54] flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-                    Código de Barras / Linha Digitável
-                  </span>
-                  <p className="text-xs font-mono font-bold text-white truncate mt-0.5">
-                    {payment.barcode}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(payment.barcode!)}
-                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow cursor-pointer shrink-0"
-                >
-                  {copiedKey ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedKey ? 'Copiado!' : 'Copiar Código'}
-                </button>
-              </div>
-            )}
-
-            {/* Bank details */}
-            {payment.bank_info && (
-              <div className="p-3 bg-[#0b1428] rounded-xl border border-[#1e2d54]">
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">
-                  Dados Bancários
-                </span>
-                <p className="text-xs text-slate-200 whitespace-pre-line">{payment.bank_info}</p>
-              </div>
-            )}
-          </div>
-
-          {/* Upload Comprovante */}
-          <div className="space-y-3">
-            <label className="block text-xs font-semibold text-slate-300">
-              Comprovante de Pagamento (PDF ou Imagem) <span className="text-red-400">*</span>
-            </label>
-            <label className="flex flex-col items-center justify-center p-6 bg-[#070d1e] border-2 border-dashed border-emerald-500/40 hover:border-emerald-500 rounded-2xl cursor-pointer transition-all">
-              <Upload className="w-8 h-8 text-emerald-400 mb-2" />
-              <p className="text-xs font-bold text-white">
-                {receiptFile ? receiptFile.name : 'Clique para selecionar o arquivo do comprovante'}
-              </p>
-              <p className="text-[11px] text-slate-500 mt-1">Formatos aceitos: PDF, PNG, JPG, JPEG</p>
-              <input
-                type="file"
-                accept=".pdf,image/*"
-                required={!payment.receipt_url}
-                className="hidden"
-                onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
-              />
-            </label>
-          </div>
-
-          {/* Payment Date & Auth code */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Data do Pagamento
-              </label>
-              <input
-                type="date"
-                value={paymentDate}
-                onChange={(e) => setPaymentDate(e.target.value)}
-                required
-                className="w-full px-3 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Código de Autenticação Bancária (Opcional)
-              </label>
-              <input
-                type="text"
-                value={authCode}
-                onChange={(e) => setAuthCode(e.target.value)}
-                placeholder="Ex: AUT-984712048-X"
-                className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
+        <form onSubmit={handleExecutePayment} className="py-5 space-y-4">
+          <div className="p-3 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs space-y-1">
+            <p className="text-slate-400">Título: <strong className="text-white">{payment.title}</strong></p>
+            <p className="text-slate-400">Valor Total: <strong className="text-emerald-400 font-bold">R$ {payment.total_amount.toFixed(2)}</strong></p>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Anexo do Comprovante Bancário (PDF ou Foto) <span className="text-red-400">*</span>
+            </label>
+            <div className="flex items-center gap-3">
+              <label className="flex-1 flex items-center justify-center gap-2 p-3 bg-[#070d1e] border-2 border-dashed border-[#1e2d54] hover:border-emerald-500/50 rounded-xl cursor-pointer text-xs text-slate-300">
+                <Upload className="w-4 h-4 text-emerald-400" />
+                <span>{receiptFile ? receiptFile.name : 'Selecionar comprovante'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,image/*"
+                  className="hidden"
+                  onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
+              Código / Autenticação Bancária
+            </label>
+            <input
+              type="text"
+              value={paymentProofAuth}
+              onChange={(e) => setPaymentProofAuth(e.target.value)}
+              placeholder="Ex: AUT-984712048-X"
+              className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
               Observações do Pagador (Opcional)
             </label>
             <input
               type="text"
               value={paymentNotes}
               onChange={(e) => setPaymentNotes(e.target.value)}
-              placeholder="Ex: Pago via conta jurídica do Banco Itaú"
-              className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              placeholder="Ex: Pago via conta jurídica Itaú"
+              className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#172545]">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#172545]">
             <button
               type="button"
               onClick={onClose}
-              disabled={processing}
-              className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 hover:bg-[#121f3f] text-xs font-bold"
+              className="px-4 py-2 rounded-xl border border-[#1e2d54] text-slate-300 hover:bg-[#121f3f] text-xs font-bold"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={processing || (!receiptFile && !payment.receipt_url)}
-              className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold transition-all shadow-lg shadow-emerald-600/30 disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 disabled:opacity-50"
             >
-              {processing ? (
-                'Enviando Comprovante...'
-              ) : (
-                <>
-                  <CheckCircle2 className="w-4 h-4" /> Concluir Pagamento & Notificar
-                </>
-              )}
+              {processing ? 'Gravando...' : 'Concluir Pagamento'}
             </button>
           </div>
         </form>
@@ -2147,7 +2465,7 @@ function PaymentExecutionModal({
 }
 
 // -------------------------------------------------------------
-// SUB-COMPONENT: PaymentDetailsModal (Detalhes & Protocolo)
+// SUB-COMPONENT: PaymentDetailsModal (Detalhes, Documentos & Histórico)
 // -------------------------------------------------------------
 
 interface PaymentDetailsModalProps {
@@ -2157,6 +2475,7 @@ interface PaymentDetailsModalProps {
   onRefresh: () => void;
   onOpenApproval?: (p: PaymentRequest) => void;
   onOpenPayment?: (p: PaymentRequest) => void;
+  onOpenEdit?: (p: PaymentRequest) => void;
 }
 
 function PaymentDetailsModal({
@@ -2166,10 +2485,12 @@ function PaymentDetailsModal({
   onRefresh,
   onOpenApproval,
   onOpenPayment,
+  onOpenEdit,
 }: PaymentDetailsModalProps) {
   const [commentText, setCommentText] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
   const [comments, setComments] = useState<PaymentRequestComment[]>(payment.comments || []);
+  const [activeTab, setActiveTab] = useState<'info' | 'documentos' | 'historico'>('info');
 
   const isApprover =
     payment.approver_id === currentEmployee?.id ||
@@ -2180,6 +2501,15 @@ function PaymentDetailsModal({
     payment.payer_id === currentEmployee?.id ||
     currentEmployee?.role === 'admin' ||
     currentEmployee?.role === 'gerente';
+
+  const isEditable =
+    (payment.created_by === currentEmployee?.id || currentEmployee?.role === 'admin') &&
+    (payment.status === 'rascunho' || payment.status === 'pendente_aprovacao') &&
+    !payment.approved_at &&
+    !payment.paid_at &&
+    !payment.locked;
+
+  const selectedQuote = payment.quotes?.find((q) => q.is_selected || q.id === payment.selected_quote_id);
 
   const handleSendComment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2231,6 +2561,11 @@ function PaymentDetailsModal({
               <span className="text-xs font-semibold text-slate-400">
                 Protocolo: #{payment.id.substring(0, 8).toUpperCase()}
               </span>
+              {payment.locked && (
+                <span className="text-xs font-semibold text-slate-400 px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 flex items-center gap-1">
+                  <Lock className="w-3 h-3" /> Imutável
+                </span>
+              )}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-white print:text-black">{payment.title}</h2>
             {payment.description && (
@@ -2239,6 +2574,18 @@ function PaymentDetailsModal({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 print:hidden">
+            {isEditable && onOpenEdit && (
+              <button
+                type="button"
+                onClick={() => onOpenEdit(payment)}
+                className="p-2 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 border border-blue-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Editar Orçamento (Apenas enquanto pendente)"
+              >
+                <Edit3 className="w-4 h-4" />
+                <span className="hidden sm:inline">Editar</span>
+              </button>
+            )}
+
             <button
               onClick={handlePrint}
               className="p-2 rounded-xl bg-[#121f3f] text-slate-300 hover:text-white border border-[#1e2d54] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -2253,192 +2600,481 @@ function PaymentDetailsModal({
           </div>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto py-6 space-y-6 pr-1">
-          {/* Top grid details */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] print:bg-gray-50 print:border-gray-300">
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Valor Total</span>
-              <p className="text-xl font-black text-emerald-400 print:text-emerald-700">
-                {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
-                  payment.total_amount
-                )}
-              </p>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Vencimento</span>
-              <p className="text-sm font-bold text-white print:text-black mt-0.5">
-                {new Date(payment.due_date).toLocaleDateString('pt-BR')}
-              </p>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Forma de Pagto</span>
-              <p className="text-sm font-bold text-white print:text-black mt-0.5">
-                {paymentMethodLabels[payment.payment_method]}
-              </p>
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Categoria</span>
-              <p className="text-sm font-bold text-white print:text-black mt-0.5">
-                {paymentCategoryLabels[payment.category]}
-              </p>
-            </div>
-          </div>
+        {/* Modal Navigation Tabs */}
+        <div className="flex items-center gap-2 border-b border-[#172545] pt-3 pb-2 shrink-0 print:hidden">
+          <button
+            onClick={() => setActiveTab('info')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              activeTab === 'info'
+                ? 'bg-blue-600 text-white shadow'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-[#121f3f]'
+            }`}
+          >
+            Informações & Rateio
+          </button>
+          <button
+            onClick={() => setActiveTab('documentos')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'documentos'
+                ? 'bg-blue-600 text-white shadow'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-[#121f3f]'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Documentos & Cotações
+            {payment.quotes && payment.quotes.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-blue-500/40 text-[10px]">
+                {payment.quotes.length}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('historico')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'historico'
+                ? 'bg-blue-600 text-white shadow'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-[#121f3f]'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            Histórico & Auditoria
+            {payment.logs && payment.logs.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-indigo-500/40 text-[10px]">
+                {payment.logs.length}
+              </span>
+            )}
+          </button>
+        </div>
 
-          {/* Store Breakdown Table */}
-          {payment.splits && payment.splits.length > 0 && (
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-300 print:text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Building2 className="w-4 h-4 text-blue-400" />
-                Detalhamento do Rateio por Loja
-              </h4>
-              <div className="rounded-2xl border border-[#1e2d54] print:border-gray-300 overflow-hidden bg-[#070d1e] print:bg-white">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#121f3f] print:bg-gray-100 text-slate-300 print:text-gray-700 font-bold border-b border-[#1e2d54] print:border-gray-300">
-                    <tr>
-                      <th className="p-3">Loja / Unidade</th>
-                      <th className="p-3">Código</th>
-                      <th className="p-3 text-right">Porcentagem</th>
-                      <th className="p-3 text-right">Valor Rateado</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#172545] print:divide-gray-200">
-                    {payment.splits.map((split, i) => (
-                      <tr key={i} className="text-slate-200 print:text-gray-800">
-                        <td className="p-3 font-semibold">{split.company?.name || 'Loja'}</td>
-                        <td className="p-3 text-slate-400">{split.company?.code || '-'}</td>
-                        <td className="p-3 text-right font-medium text-blue-300 print:text-blue-700">
-                          {split.percentage ? `${split.percentage}%` : '-'}
-                        </td>
-                        <td className="p-3 text-right font-bold text-emerald-400 print:text-emerald-700">
-                          {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
-                            split.amount
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto py-5 space-y-6 pr-1">
+          {payment.exceeds_budget_limit && (
+            <div className="p-3.5 rounded-2xl bg-amber-950/60 border border-amber-600/70 flex items-center justify-between text-xs text-amber-300">
+              <span className="flex items-center gap-2 font-bold">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                {payment.budget_limit_warning || 'Orçamento acima do teto orçamentário configurado pela Diretoria.'}
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-amber-900/60 text-amber-200 text-[10px] font-bold">
+                Autorização Especial
+              </span>
+            </div>
+          )}
+
+          {activeTab === 'info' && (
+            <div className="space-y-6">
+              {/* Top grid details */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] print:bg-gray-50 print:border-gray-300">
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Valor Total</span>
+                  <p className="text-xl font-black text-emerald-400 print:text-emerald-700">
+                    {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                      payment.total_amount
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Vencimento</span>
+                  <p className="text-sm font-bold text-white print:text-black mt-0.5">
+                    {new Date(payment.due_date).toLocaleDateString('pt-BR')}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Forma de Pagto</span>
+                  <p className="text-sm font-bold text-white print:text-black mt-0.5">
+                    {paymentMethodLabels[payment.payment_method]}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Categoria</span>
+                  <p className="text-sm font-bold text-white print:text-black mt-0.5">
+                    {paymentCategoryLabels[payment.category]}
+                  </p>
+                </div>
+              </div>
+
+              {/* Chosen Quote Spotlight if exists */}
+              {selectedQuote && (
+                <div className="p-4 rounded-2xl bg-emerald-950/30 border border-emerald-500/50 flex items-center justify-between gap-4 flex-wrap">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
+                        ★ Opção Escolhida & Aprovada
+                      </span>
+                      <h4 className="text-sm font-bold text-white">{selectedQuote.supplier_name}</h4>
+                      {selectedQuote.payment_conditions && (
+                        <p className="text-xs text-slate-300">{selectedQuote.payment_conditions}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-right">
+                    <span className="text-[10px] text-slate-400 uppercase">Valor Vencedor</span>
+                    <p className="text-lg font-black text-emerald-400">
+                      {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                        selectedQuote.amount
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Store Breakdown Table */}
+              {payment.splits && payment.splits.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-slate-300 print:text-gray-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4 text-blue-400" />
+                    Detalhamento do Rateio por Loja
+                  </h4>
+                  <div className="rounded-2xl border border-[#1e2d54] print:border-gray-300 overflow-hidden bg-[#070d1e] print:bg-white">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#121f3f] print:bg-gray-100 text-slate-300 print:text-gray-700 font-bold border-b border-[#1e2d54] print:border-gray-300">
+                        <tr>
+                          <th className="p-3">Loja / Unidade</th>
+                          <th className="p-3">Código</th>
+                          <th className="p-3 text-right">Porcentagem</th>
+                          <th className="p-3 text-right">Valor Rateado</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#172545] print:divide-gray-200">
+                        {payment.splits.map((split, i) => (
+                          <tr key={i} className="text-slate-200 print:text-gray-800">
+                            <td className="p-3 font-semibold">{split.company?.name || 'Loja'}</td>
+                            <td className="p-3 text-slate-400">{split.company?.code || '-'}</td>
+                            <td className="p-3 text-right font-medium text-blue-300 print:text-blue-700">
+                              {split.percentage ? `${split.percentage}%` : '-'}
+                            </td>
+                            <td className="p-3 text-right font-bold text-emerald-400 print:text-emerald-700">
+                              {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                                split.amount
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Approver & Payment Execution Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Approval Card */}
+                <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] print:bg-gray-50 print:border-gray-300 space-y-2">
+                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider flex items-center gap-1">
+                    <PenLine className="w-3.5 h-3.5 text-amber-400" />
+                    Assinatura & Autorização
+                  </span>
+
+                  {payment.approved_at && payment.approval_signature ? (
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        <span className="text-xs font-bold text-white print:text-black">
+                          Aprovado por {payment.approver_user?.name || payment.approver?.name || 'Aprovador'}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">
+                        Data: {new Date(payment.approved_at).toLocaleString('pt-BR')}
+                      </p>
+                      {payment.approval_notes && (
+                        <p className="text-xs text-slate-300 italic">"{payment.approval_notes}"</p>
+                      )}
+                      <div className="bg-white rounded-xl p-2 flex items-center justify-center border border-gray-200">
+                        <img
+                          src={payment.approval_signature}
+                          alt="Assinatura Digital"
+                          className="max-h-16 max-w-full"
+                        />
+                      </div>
+                    </div>
+                  ) : payment.status === 'pendente_aprovacao' ? (
+                    <div className="py-4 text-center space-y-2">
+                      <Clock className="w-6 h-6 text-amber-400 mx-auto" />
+                      <p className="text-xs text-slate-300">Aguardando assinatura do aprovador.</p>
+                      {isApprover && onOpenApproval && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenApproval(payment)}
+                          className="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition-all shadow print:hidden cursor-pointer"
+                        >
+                          Assinar Agora
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 py-2">Não aprovado ou rejeitado.</p>
+                  )}
+                </div>
+
+                {/* Payment Execution Card */}
+                <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] print:bg-gray-50 print:border-gray-300 space-y-2">
+                  <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider flex items-center gap-1">
+                    <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
+                    Liquidação Financeira
+                  </span>
+
+                  {payment.status === 'pago' ? (
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        <span className="text-xs font-bold text-white print:text-black">
+                          Pago por {payment.payer_user?.name || payment.payer?.name || 'Financeiro'}
+                        </span>
+                      </div>
+                      {payment.paid_at && (
+                        <p className="text-[10px] text-slate-400">
+                          Data do Pagamento: {new Date(payment.paid_at).toLocaleDateString('pt-BR')}
+                        </p>
+                      )}
+                      {payment.payment_proof_auth && (
+                        <p className="text-[11px] font-mono text-emerald-400">
+                          Autenticação: {payment.payment_proof_auth}
+                        </p>
+                      )}
+                      {payment.receipt_url && (
+                        <a
+                          href={payment.receipt_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all print:hidden"
+                        >
+                          <Download className="w-3.5 h-3.5" /> Baixar Comprovante
+                        </a>
+                      )}
+                    </div>
+                  ) : payment.status === 'aprovado' ? (
+                    <div className="py-4 text-center space-y-2">
+                      <Check className="w-6 h-6 text-blue-400 mx-auto" />
+                      <p className="text-xs text-slate-300">Aprovado! Aguardando liquidação pelo financeiro.</p>
+                      {isPayer && onOpenPayment && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenPayment(payment)}
+                          className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow print:hidden cursor-pointer"
+                        >
+                          Efetuar Pagamento
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 py-2">Aguardando aprovação prévia.</p>
+                  )}
+                </div>
               </div>
             </div>
           )}
 
-          {/* Approver & Signature Block */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Approval Card */}
-            <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] print:bg-gray-50 print:border-gray-300 space-y-2">
-              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider flex items-center gap-1">
-                <PenLine className="w-3.5 h-3.5 text-amber-400" />
-                Assinatura & Autorização
-              </span>
+          {/* TAB: Documentos & Cotações Vinculadas */}
+          {activeTab === 'documentos' && (
+            <div className="space-y-5">
+              {/* Primary Invoice Attachment */}
+              <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-3">
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-emerald-400" />
+                  Documento Principal Vinculado (Orçamento / Boleto / NF)
+                </h4>
 
-              {payment.approved_at && payment.approval_signature ? (
-                <div className="space-y-2 pt-1">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-bold text-white print:text-black">
-                      Aprovado por {payment.approver_user?.name || payment.approver?.name || 'Aprovador'}
-                    </span>
+                {payment.invoice_url ? (
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-[#0b1428] border border-[#172545]">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-xl bg-blue-500/20 text-blue-400">
+                        <FileText className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-white">
+                          {payment.invoice_file_name || 'Documento de Orçamento'}
+                        </p>
+                        <p className="text-[10px] text-slate-400">Anexo principal da solicitação</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={payment.invoice_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> Abrir / Visualizar
+                      </a>
+                      <a
+                        href={payment.invoice_url}
+                        download
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 bg-[#121f3f] text-slate-300 hover:text-white rounded-xl text-xs border border-[#1e2d54]"
+                        title="Baixar Arquivo"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
                   </div>
-                  <p className="text-[10px] text-slate-400">
-                    Data: {new Date(payment.approved_at).toLocaleString('pt-BR')}
+                ) : (
+                  <p className="text-xs text-slate-500 py-3 text-center">
+                    Nenhum documento principal vinculado a este orçamento.
                   </p>
-                  {payment.approval_notes && (
-                    <p className="text-xs text-slate-300 italic">"{payment.approval_notes}"</p>
-                  )}
-                  <div className="bg-white rounded-xl p-2 flex items-center justify-center border border-gray-200">
-                    <img
-                      src={payment.approval_signature}
-                      alt="Assinatura Digital"
-                      className="max-h-16 max-w-full"
-                    />
+                )}
+              </div>
+
+              {/* Quotes Proposals Gallery */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <TrendingUp className="w-4 h-4 text-indigo-400" />
+                  Propostas de Fornecedores ({payment.quotes?.length || 0})
+                </h4>
+
+                {payment.quotes && payment.quotes.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {payment.quotes.map((q, idx) => (
+                      <div
+                        key={idx}
+                        className={`p-4 rounded-2xl bg-[#070d1e] border space-y-2.5 relative ${
+                          q.is_selected
+                            ? 'border-emerald-500/60 shadow-lg shadow-emerald-950/20'
+                            : 'border-[#1e2d54]'
+                        }`}
+                      >
+                        {q.is_selected && (
+                          <div className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">
+                            ★ Vencedora
+                          </div>
+                        )}
+
+                        <div>
+                          <span className="text-[10px] text-slate-500 uppercase font-semibold">Fornecedor</span>
+                          <h5 className="text-sm font-bold text-white">{q.supplier_name}</h5>
+                          {q.supplier_document && (
+                            <p className="text-[10px] text-slate-400">Doc: {q.supplier_document}</p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-xs text-slate-400">Valor Proposto:</span>
+                          <span className="text-sm font-black text-emerald-400">
+                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                              q.amount
+                            )}
+                          </span>
+                        </div>
+
+                        {q.payment_conditions && (
+                          <p className="text-[11px] text-slate-300 bg-[#0b1428] p-2 rounded-lg border border-[#172545]">
+                            <strong>Condições:</strong> {q.payment_conditions}
+                          </p>
+                        )}
+
+                        {q.file_url ? (
+                          <a
+                            href={q.file_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full py-2 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 border border-indigo-500/40 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> Ver PDF / Foto da Proposta
+                          </a>
+                        ) : (
+                          <span className="text-[10px] text-slate-500 block text-center py-1">
+                            Sem arquivo anexo
+                          </span>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                </div>
-              ) : payment.status === 'pendente_aprovacao' ? (
-                <div className="py-4 text-center space-y-2">
-                  <Clock className="w-6 h-6 text-amber-400 mx-auto" />
-                  <p className="text-xs text-slate-300">Aguardando assinatura do aprovador.</p>
-                  {isApprover && onOpenApproval && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenApproval(payment)}
-                      className="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition-all shadow print:hidden"
-                    >
-                      Assinar Agora
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 py-2">Não aprovado ou rejeitado.</p>
-              )}
-            </div>
+                ) : (
+                  <p className="text-xs text-slate-500 py-3 text-center">
+                    Nenhuma cotação concorrente registrada.
+                  </p>
+                )}
+              </div>
 
-            {/* Payment Execution Card */}
-            <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] print:bg-gray-50 print:border-gray-300 space-y-2">
-              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider flex items-center gap-1">
-                <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
-                Liquidação Financeira
-              </span>
-
-              {payment.status === 'pago' ? (
-                <div className="space-y-2 pt-1">
-                  <div className="flex items-center gap-2">
+              {/* Receipt File */}
+              {payment.receipt_url && (
+                <div className="p-4 rounded-2xl bg-emerald-950/20 border border-emerald-800/40 space-y-2">
+                  <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-bold text-white print:text-black">
-                      Pago por {payment.payer_user?.name || payment.payer?.name || 'Financeiro'}
-                    </span>
-                  </div>
-                  {payment.paid_at && (
-                    <p className="text-[10px] text-slate-400">
-                      Data do Pagamento: {new Date(payment.paid_at).toLocaleDateString('pt-BR')}
-                    </p>
-                  )}
-                  {payment.payment_proof_auth && (
-                    <p className="text-[11px] font-mono text-emerald-400">
-                      Autenticação: {payment.payment_proof_auth}
-                    </p>
-                  )}
-                  {payment.receipt_url && (
+                    Comprovante de Pagamento & Liquidação
+                  </h4>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold text-white">
+                        {payment.receipt_file_name || 'Comprovante Bancário'}
+                      </p>
+                      {payment.payment_proof_auth && (
+                        <p className="text-[11px] font-mono text-emerald-300">
+                          Autenticação: {payment.payment_proof_auth}
+                        </p>
+                      )}
+                    </div>
                     <a
                       href={payment.receipt_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all print:hidden"
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5"
                     >
                       <Download className="w-3.5 h-3.5" /> Baixar Comprovante
                     </a>
-                  )}
+                  </div>
                 </div>
-              ) : payment.status === 'aprovado' ? (
-                <div className="py-4 text-center space-y-2">
-                  <Check className="w-6 h-6 text-blue-400 mx-auto" />
-                  <p className="text-xs text-slate-300">Aprovado! Aguardando liquidação pelo financeiro.</p>
-                  {isPayer && onOpenPayment && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenPayment(payment)}
-                      className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow print:hidden"
-                    >
-                      Efetuar Pagamento
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400 py-2">Aguardando aprovação prévia.</p>
               )}
             </div>
-          </div>
+          )}
+
+          {/* TAB: Histórico & Auditoria */}
+          {activeTab === 'historico' && (
+            <div className="space-y-4">
+              <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                <History className="w-4 h-4 text-indigo-400" />
+                Trilha de Auditoria & Linha do Tempo
+              </h4>
+
+              <div className="space-y-2.5">
+                {payment.logs && payment.logs.length > 0 ? (
+                  payment.logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="p-3 rounded-2xl bg-[#070d1e] border border-[#1e2d54] flex items-start gap-3"
+                    >
+                      <div className="p-2 rounded-xl bg-[#121f3f] text-indigo-400 shrink-0 mt-0.5">
+                        <History className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between flex-wrap gap-1">
+                          <span className="text-xs font-bold text-white">{log.title}</span>
+                          <span className="text-[10px] text-slate-500">
+                            {new Date(log.created_at).toLocaleString('pt-BR')}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-300 mt-0.5">{log.description}</p>
+                        {log.employee && (
+                          <p className="text-[10px] text-slate-400 mt-1">
+                            Responsável: <strong>{log.employee.name}</strong> ({log.employee.department})
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-6 text-xs text-slate-500 bg-[#070d1e] rounded-2xl border border-[#1e2d54]">
+                    Nenhum log registrado para este orçamento.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Comments & Discussion Thread */}
-          <div className="space-y-3 print:hidden">
+          <div className="space-y-3 print:hidden pt-3 border-t border-[#172545]">
             <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
               <MessageSquare className="w-4 h-4 text-blue-400" />
-              Mensagens & Histórico Interno ({comments.length})
+              Mensagens & Despachos Internos ({comments.length})
             </h4>
 
-            <div className="space-y-2 max-h-48 overflow-y-auto p-3 rounded-2xl bg-[#070d1e] border border-[#1e2d54]">
+            <div className="space-y-2 max-h-44 overflow-y-auto p-3 rounded-2xl bg-[#070d1e] border border-[#1e2d54]">
               {comments.length === 0 ? (
-                <p className="text-center text-xs text-slate-500 py-4">Nenhum comentário registrado ainda.</p>
+                <p className="text-center text-xs text-slate-500 py-3">Nenhum comentário registrado ainda.</p>
               ) : (
                 comments.map((c) => (
                   <div key={c.id} className="p-2.5 rounded-xl bg-[#0b1428] border border-[#172545] space-y-1">
@@ -2465,7 +3101,7 @@ function PaymentDetailsModal({
               <button
                 type="submit"
                 disabled={sendingComment || !commentText.trim()}
-                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50"
+                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
                 Enviar
