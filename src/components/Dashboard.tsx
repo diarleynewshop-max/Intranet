@@ -3,8 +3,6 @@ import {
   Megaphone,
   CalendarDays,
   Receipt,
-  FileText,
-  MessageSquare,
   Users,
   TrendingUp,
   Clock,
@@ -130,12 +128,6 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
         return <PartyPopper className="w-3 h-3 text-pink-400" />;
       case 'regras':
         return <Shield className="w-3 h-3 text-amber-400" />;
-      case 'beneficios':
-        return <Gift className="w-3 h-3 text-emerald-400" />;
-      case 'evento':
-        return <CalendarDays className="w-3 h-3 text-blue-400" />;
-      case 'financeiro':
-        return <Receipt className="w-3 h-3 text-emerald-400" />;
       case 'campanha':
         return <Sparkles className="w-3 h-3 text-indigo-400" />;
       case 'novidades':

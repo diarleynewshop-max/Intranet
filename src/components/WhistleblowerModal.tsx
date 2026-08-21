@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ShieldAlert,
   Lock,
   FileCheck,
   Send,
@@ -9,7 +8,6 @@ import {
   Copy,
   Check,
   Eye,
-  MessageSquare,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
@@ -77,13 +75,17 @@ export function WhistleblowerModal({ isOpen, onClose }: WhistleblowerModalProps)
 
     setLoadingTrack(true);
     try {
-      const { data, error } = await supabase
-        .from('gris_whistleblower_reports')
-        .select('*')
-        .eq('protocol_code', trackProtocol.trim().toUpperCase())
-        .maybeSingle();
+      /*
+        A tabela só é legível pelo comitê (admin). O denunciante consulta pelo
+        protocolo através desta função SECURITY DEFINER, que exige o código
+        exato — sem ele, nada é devolvido.
+      */
+      const { data: rows, error } = await supabase.rpc('track_whistleblower_report', {
+        p_code: trackProtocol.trim().toUpperCase(),
+      });
 
       if (error) throw error;
+      const data = Array.isArray(rows) ? rows[0] : rows;
       if (!data) {
         alert('Protocolo não encontrado. Verifique o código digitado.');
         setTrackingReport(null);

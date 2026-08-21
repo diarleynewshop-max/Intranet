@@ -2,17 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   GraduationCap,
   PlayCircle,
-  FileText,
   CheckCircle2,
   Clock,
   Award,
   Plus,
   Search,
-  Filter,
-  Sparkles,
-  BookOpen,
   X,
-  ExternalLink,
 } from 'lucide-react';
 import {
   supabase,

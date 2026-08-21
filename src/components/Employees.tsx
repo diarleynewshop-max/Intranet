@@ -14,10 +14,7 @@ import {
   Upload,
   Camera,
   Image as ImageIcon,
-  Check,
-  Sparkles,
   Cake,
-  Calendar,
 } from 'lucide-react';
 import {
   supabase,

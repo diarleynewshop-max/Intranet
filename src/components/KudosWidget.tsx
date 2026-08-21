@@ -5,13 +5,10 @@ import {
   Heart,
   Send,
   Plus,
-  Users,
   Flame,
   Zap,
   Target,
-  Smile,
   X,
-  MessageSquare,
 } from 'lucide-react';
 import {
   supabase,

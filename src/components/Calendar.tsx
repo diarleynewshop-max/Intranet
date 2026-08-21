@@ -907,7 +907,9 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
             >
               <span>Lista</span>
               {events.filter((e) =>
-                e.attendees?.some((a) => a.employee_id === currentEmployee?.id && a.status === 'pending')
+                (attendeesMap[e.id] || []).some(
+                  (a) => a.employee_id === currentEmployee?.id && a.status === 'pending'
+                )
               ).length > 0 && (
                 <span className="flex items-center gap-1">
                   <span className="relative flex h-2 w-2">
@@ -1133,6 +1135,8 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                       const myAttendance = (attendeesMap[ev.id] || []).find(
                         (a) => a.employee_id === currentEmployee?.id
                       );
+                      const isAccepted =
+                        isCreator || !myAttendance || myAttendance.status === 'accepted';
                       const isMedical = ev.title.includes('🩺') || ev.title.toLowerCase().includes('atestado') || ev.title.toLowerCase().includes('afastamento');
                       const isVacation = ev.title.includes('🌴') || ev.title.toLowerCase().includes('férias');
 

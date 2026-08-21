@@ -1,16 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
-  Users,
-  Building,
-  Briefcase,
   Search,
-  ChevronDown,
-  ChevronRight,
-  Mail,
   MessageSquare,
-  Shield,
-  Layers,
-  Sparkles,
 } from 'lucide-react';
 import { type Employee, type Company, roleLabels, roleColors } from '@/lib/supabase';
 

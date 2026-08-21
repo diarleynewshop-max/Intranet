@@ -10,15 +10,12 @@ import {
   User,
   Sparkles,
   Smile,
-  Building,
   Mail,
-  Briefcase,
   CheckCheck,
-  Circle,
   Hash,
   UserPlus,
-  MoreVertical,
   Filter,
+  ChevronLeft,
 } from 'lucide-react';
 import {
   supabase,

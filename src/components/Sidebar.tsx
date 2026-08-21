@@ -21,7 +21,6 @@ import {
   Headphones,
   Search,
   ChevronRight,
-  Sparkles,
   Layers,
 } from 'lucide-react';
 import type { View } from '@/App';

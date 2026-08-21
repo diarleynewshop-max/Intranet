@@ -8,13 +8,10 @@ import {
   Pencil,
   Users,
   Upload,
-  Camera,
   Image as ImageIcon,
   Phone,
   Mail,
-  FileText,
   Search,
-  CheckCircle2,
   Store,
   ExternalLink,
 } from 'lucide-react';

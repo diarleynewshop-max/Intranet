@@ -1,148 +1,130 @@
-# 🚀 Roadmap Estratégico — Órbita Intranet
+# 🚀 Roadmap Estratégico & Evolução Contínua — Órbita Intranet
 
-Planejamento e divisão modular por setores corporativos para expansão do sistema Órbita Intranet.
+Planejamento estratégico, visão consolidada por setores e **blocos de evolução contínua** para a plataforma corporativa Órbita Intranet.
 
 ---
 
-## 📌 Status Geral dos Setores
+## 📌 Status Geral dos Setores (Módulos Base)
 
 | Setor / Módulo | Status | Prioridade | Principais Funcionalidades |
 | :--- | :---: | :---: | :--- |
-| **Financeiro** | ✅ Concluído | Alta | Contas a Pagar, Orçamentos, Quebra por Loja, Assinatura Digital e Comprovantes |
-| **Compras** | ✅ Concluído | Alta | Requisições de Compras, Cotações e Formulários |
-| **Comunicação** | ✅ Concluído | Alta | Aniversariantes do Mês/Dia, Felicitações Diretas, Banners de Campanhas e Mural |
-| **RH (Recursos Humanos)** | ✅ Concluído | Alta | Processos Seletivos Internos com 1 Clique, Gestão de Vagas e Checklist de Desligamento |
-| **DP (Departamento Pessoal)** | ✅ Concluído | Alta | Ponto Eletrônico Diário com Geolocalização, Espelho de Ponto, Atestados Médicos e Banco de Horas |
-| **Benefícios** | ✅ Concluído | Média | Gestão de Divisão VR/VA, Linhas de VT, Dependentes do Plano de Saúde e Convênios |
-| **Diretoria** | ✅ Concluído | Média | Painel Executivo (KPIs Consolidados), Atas Confidenciais e Central de Aprovações |
+| **Financeiro & Pagamentos** | ✅ Concluído | Alta | Contas a Pagar, Orçamentos, Quebra por Loja, Assinatura Digital e Comprovantes |
+| **Compras & Requisições** | ✅ Concluído | Alta | Requisições de Compras, Cotações e Formulários |
+| **Comunicação & Mural** | ✅ Concluído | Alta | Aniversariantes do Mês/Dia, Felicitações Diretas, Banners de Campanhas, Enquetes e Mural |
+| **RH (Recursos Humanos)** | ✅ Concluído | Alta | Processos Seletivos Internos, Gestão de Vagas, Onboarding e Checklist de Desligamento |
+| **DP (Departamento Pessoal)** | ✅ Concluído | Alta | Ponto Eletrônico, Espelho de Ponto, Atestados Médicos, Abonos, Banco de Horas e Holerites |
+| **Benefícios & Empresas** | ✅ Concluído | Alta | Gestão Multi-Empresa, VR/VA, Linhas de VT, Dependentes de Saúde, Custos Empresa vs Colaborador |
+| **Diretoria & Governança** | ✅ Concluído | Média | Painel Executivo (KPIs Consolidados), Atas Confidenciais e Central de Aprovações |
 | **GRIS (Gestão de Riscos)** | ✅ Concluído | Média | Matriz de Riscos (Impacto x Probabilidade), Planos 5W2H e Checklists de Auditoria em Lojas |
+| **Suporte TI & Ativos** | ✅ Concluído | Média | Gestão de Chamados com SLA, Inventário de Equipamentos/Máquinas |
+| **LMS / Treinamentos** | ✅ Concluído | Média | Cursos Corporativos, Vídeos e Aulas de Capacitação |
+| **Chat Corporativo** | ✅ Concluído | Média | Mensagens Diretas, Canais de Comunicação e Realtime |
 
 ---
 
-## 🏢 Detalhamento por Setor
-
-### 1. 👥 RH — Recursos Humanos
-*Foco no desenvolvimento de pessoas, recrutamento interno e desligamentos humanizados e organizados.*
-
-- [x] **Processo Seletivo Interno**:
-  - Mural de vagas abertas exclusivas para colaboradores.
-  - Inscrição e envio de currículo/perfil interno com 1 clique.
-  - Etapas de seleção (Triagem, Entrevista com Gestor, Teste Prático, Aprovado, Reprovado).
-  - Notificação de aprovação/feedback para o colaborador.
-- [x] **Demissão / Desligamento de Colaboradores**:
-  - Formulário estruturado de solicitação de desligamento (pelo gestor ou colaborador).
-  - Entrevista de desligamento (motivos, feedback e avaliação).
-  - Checklist digital de desligamento (devolução de crachá, computador, celular, uniforme e acessos).
-  - Assinatura digital do termo de rescisão e entrega de documentos.
+# 🧱 BLOCOS DE EVOLUÇÃO E MELHORIAS
 
 ---
 
-### 2. ⏱️ DP — Departamento Pessoal
-*Foco na gestão operacional, jornada de trabalho e conformidade trabalhista.*
+### 🛡️ BLOCO 1: Segurança, RBAC Granular & LGPD
+*Garantir conformidade total com a LGPD e privacidade rigorosa entre colaboradores, gestores e RH/DP.*
 
-- [x] **Ponto Eletrônico & Jornada**:
-  - Registro de ponto diário (Entrada 1, Saída 1 / Almoço, Entrada 2 / Retorno, Saída 2) com geolocalização e relógio em tempo real.
-  - Visualização de Espelho de Ponto mensal pelo colaborador.
-  - Envio e validação de Atestados Médicos com upload de foto/PDF, CID e CRM.
-  - Solicitação de ajuste/abono de ponto com aprovação do gestor imediato.
-  - Acompanhamento de Banco de Horas (horas positivas / negativas e saldo mensal).
-
----
-
-### 3. 🎁 Benefícios
-*Gestão centralizada de todos os auxílios e convênios oferecidos pela empresa.*
-
-- [x] **Vale Refeição / Alimentação (VR / VA)**:
-  - Consulta de saldo e regras de recarga mensal.
-  - Simulador interativo e solicitação de alteração/divisão de saldo (ex: 50% VR / 50% VA).
-- [x] **Vale Transporte (VT)**:
-  - Cadastro e alteração de itinerário (linhas de ônibus/metrô).
-  - Solicitação de 2ª via de cartão transporte.
-  - Opção de termo de renúncia de VT com declaração formal.
-- [x] **Plano de Saúde & Odontológico**:
-  - Inclusão e gestão de dependentes com certidões e CPF.
-  - Carteirinha virtual e guia de adesão.
-- [x] **Outros Benefícios Corporativos**:
-  - Seguro de vida corporativo, Gympass/TotalPass e parcerias educacionais.
+- [ ] **Controle de Acesso por Papel (RBAC Granular)**:
+  - Separação estrita de perfis: `Administrador`, `Diretoria`, `Gestor/Líder`, `RH`, `DP`, `Financeiro`, `TI` e `Colaborador`.
+  - Colaborador padrão acessa **estritamente seu próprio portal** (seus holerites, seus benefícios, seu espelho de ponto, seus reembolsos e suas avaliações).
+  - Ocultação de dados salariais e de custos de terceiros para não-administradores/RH.
+- [ ] **Conformidade LGPD & Mascaramento**:
+  - Mascaramento automático de CPF, contas bancárias e documentos sensíveis nas listagens gerais.
+  - Termos de consentimento e aceite de privacidade registrados com timestamp e versão.
+- [ ] **Validação de Políticas de Linha (RLS - Row Level Security)**:
+  - Auditoria das tabelas `payslips`, `employee_benefit_allocations`, `payment_requests` e `hr_evaluations` com políticas RLS ativas no Supabase.
 
 ---
 
-### 4. 📢 Comunicação & Endomarketing
-*Engajamento, celebração de conquistas e cultura corporativa.*
+### 🗄️ BLOCO 2: Infraestrutura Supabase & Storage
+*Homologação de armazenamento seguro de arquivos, logs e integridade de banco de dados.*
 
-- [x] **Aniversariantes do Mês**:
-  - Card dinâmico com fotos e nomes dos aniversariantes do dia e do mês.
-  - Envio de mensagens de felicitações diretamente pelo card ou chat.
-  - Filtro por loja/empresa ou visão geral da rede.
-- [x] **Eventos & Celebrações**:
-  - Calendário de eventos sociais, workshops e reuniões com confirmação de presença (RSVP).
-  - Sincronização direta com Google Agenda.
-- [x] **Datas Comemorativas & Campanhas**:
-  - Campanhas temáticas (Outubro Rosa, Novembro Azul, Metas, Treinamentos).
-  - Banners comemorativos e mensagens institucionais da liderança.
+- [ ] **Organização e Políticas de Buckets de Storage**:
+  - Configuração e validação das permissões nos buckets:
+    - 🔒 `payslips`: Acesso restrito via autenticação/assinatura de URL para documentos e holerites.
+    - 🔒 `receipts`: Comprovantes financeiros acessíveis apenas pelo solicitante, gestor e financeiro.
+    - 🔒 `whistleblower-attachments`: Anexos de denúncias totalmente anônimos e blindados.
+    - 🌐 `forms`, `avatars` e `company-logos`: Acesso público ou leitura autenticada otimizada.
+- [ ] **Auditoria de Migrações em Produção**:
+  - Verificação de execução das migrations recentes de CPF, logotipos de empresas e alocação de benefícios.
 
 ---
 
-### 5. 💰 Financeiro
-*Gestão de despesas, orçamentos e obrigações a pagar.*
+### ⚡ BLOCO 3: Performance, Mobile & PWA
+*Otimização de velocidade de carregamento, responsividade e experiência em dispositivos móveis.*
 
-- [x] **Contas a Pagar & Orçamentos**:
-  - Criação de solicitações de pagamento com categoria, vencimento e anexos.
-  - Quebra de custos por loja/empresa (% e valor rateado).
-  - Acionamento automático de aprovadores e pagadores.
-  - Aprovação rápida com assinatura digital salva no app.
-  - Envio de comprovante de pagamento e chave de autenticação bancária.
-  - Thread de discussão e histórico auditado.
-
----
-
-### 6. 🛒 Compras
-*Suprimentos, aquisições e cotações de fornecedores.*
-
-- [x] **Requisições de Compras**:
-  - Solicitação de materiais de escritório, insumos e equipamentos.
-  - Formulários dinâmicos de cotação e aprovação por alçada.
+- [ ] **Code-Splitting & Lazy Loading (`React.lazy` + `Suspense`)**:
+  - Divisão do bundle principal (~1.48 MB) para carregamento sob demanda dos módulos secundários (`DepartmentPersonnel`, `Payments`, `Benefits`, `Announcements`, `Calendar`, `ExecutiveBoard`).
+  - Redução de até 70% no tempo de abertura inicial da aplicação.
+- [ ] **PWA (Progressive Web App) & Mobile-First**:
+  - Configuração do manifesto PWA e Service Worker para permitir "Instalar aplicativo" no celular do colaborador.
+  - Otimização das telas de Ponto Diário, Solicitação de Reembolso e Holerites para uso rápido na palma da mão.
+- [ ] **Notificações Web / Push em Tempo Real**:
+  - Alertas instantâneos no navegador para aprovações de reembolso, novos holerites disponíveis e comunicados urgentes.
 
 ---
 
-### 7. 🛡️ GRIS — Gestão de Riscos & Auditoria
-*Mapeamento preventivo, conformidade operacional e auditorias.*
+### 📊 BLOCO 4: Relatórios, Exportações & Operações em Lote
+*Facilitar a rotina operacional do RH, DP e Financeiro com automações de dados em massa.*
 
-- [x] **Mapeamento de Riscos**:
-  - Matriz de risco operacional, financeiro, TI, jurídico e reputação.
-  - Cálculo de nível de risco (Impacto x Probabilidade) e planos de mitigação.
-- [x] **Ocorrências & Não Conformidades (5W2H)**:
-  - Registro de incidentes e planos de ação estruturados (What, Why, Where, When, Who, How, How Much).
-- [x] **Auditoria & Prevenção de Perdas**:
-  - Checklist de vistorias periódicas em lojas e centros de distribuição com cálculo de score de conformidade.
-
----
-
-### 8. 🏛️ Diretoria & Governança
-*Visão consolidada, governança e decisões estratégicas.*
-
-- [x] **Painel Executivo (Executive Dashboard)**:
-  - Gráficos e indicadores em tempo real de todos os setores (Financeiro, Headcount por Filial, Custos).
-- [x] **Atas de Reunião & Decisões Estratégicas**:
-  - Repositório confidencial de atas de diretoria com controle restrito de acesso e níveis de sigilo.
-- [x] **Central de Aprovações de Alto Nível**:
-  - Fila única para aprovação de investimentos e orçamentos corporativos.
+- [ ] **Exportação de Relatórios Corporativos**:
+  - Exportação em **Excel / CSV** do fechamento mensal de benefícios por filial/empresa.
+  - Relatório consolidado de horas trabalhadas, atestados e abonos para fechamento da folha.
+  - Extrato de pagamentos e reembolsos filtrado por centro de custo e período.
+- [ ] **Importações em Lote**:
+  - Importação de lote de holerites em PDF com indexação automática por CPF.
+  - Importação/Atualização cadastral de colaboradores via planilha Excel.
 
 ---
 
-## 📅 Cronograma de Implantação dos Setores
+### 🎯 BLOCO 5: Supercharger dos Módulos Funcionais
+*Refinamento e novas capacidades dentro dos módulos existentes.*
+
+- [ ] **Benefícios & Empresas**:
+  - Extrato individual para o colaborador detalhando: `Valor Total`, `Subsídio Pago pela Empresa` e `Desconto em Folha`.
+  - Histórico de vigência e adesão a planos de saúde/odonto.
+- [ ] **Departamento Pessoal & Férias**:
+  - Alerta inteligente de vencimento de período aquisitivo de férias (evitar férias em dobro).
+  - Cálculo automático de saldo residual de férias e abono pecuniário (venda de 1/3).
+- [ ] **Pagamentos & Reembolsos**:
+  - Alçadas de aprovação em múltiplos níveis (Ex: Gestor Direto ➔ Gerência ➔ Diretoria).
+  - Categorização com plano de contas contábil/financeiro.
+- [ ] **LMS & Capacitação**:
+  - Emissão automática de **Certificado de Conclusão em PDF** com validação de autenticidade.
+- [ ] **Chat & Comunicação**:
+  - Suporte a reações com emojis, envio de imagens e arquivos nas conversas.
+
+---
+
+### 🔗 BLOCO 6: Integrações Externas & Automações
+*Conexão do ecossistema Órbita com ferramentas de mercado e mensageria.*
+
+- [ ] **Notificações via WhatsApp / E-mail**:
+  - Disparo de aviso no WhatsApp/E-mail corporativo para lembretes de ponto, aprovações pendentes e holerite disponível.
+- [ ] **Integração com Sistemas de Folha e Ponto**:
+  - Geração de layout de arquivo padronizado para exportação/importação com softwares de folha (Senior, Totvs, Domínio, Secullum).
+
+---
+
+## 📅 Visão Geral do Cronograma de Evolução
 
 ```mermaid
 gantt
-    title Cronograma de Implantação dos Setores
+    title Cronograma Estratégico por Blocos
     dateFormat  YYYY-MM-DD
-    section Módulos Concluídos
-    Financeiro & Pagamentos        :done, f1, 2026-08-01, 2026-08-20
-    Compras & Formulários         :done, f2, 2026-08-01, 2026-08-20
-    Comunicação & Aniversariantes  :done, c1, 2026-08-01, 2026-08-20
-    RH (Seleção & Desligamento)    :done, rh1, 2026-08-01, 2026-08-20
-    DP (Ponto & Atestados)         :done, dp1, 2026-08-01, 2026-08-20
-    Benefícios (VR, VT, Saúde)     :done, ben1, 2026-08-01, 2026-08-20
-    Diretoria (Painel & Atas)      :done, dir1, 2026-08-01, 2026-08-20
-    GRIS (Gestão de Riscos)        :done, gris1, 2026-08-01, 2026-08-20
+    section Módulos Base (Concluídos)
+    Estrutura & Todos os Setores Core   :done, base1, 2026-08-01, 2026-08-21
+    section Bloco 1 & 2
+    Segurança, RBAC, LGPD & Storage     :active, b1, 2026-08-22, 2026-08-28
+    section Bloco 3
+    Performance (Lazy Loading) & PWA    :b2, 2026-08-29, 2026-09-05
+    section Bloco 4
+    Relatórios Excel/PDF & Lote         :b3, 2026-09-06, 2026-09-12
+    section Bloco 5 & 6
+    Evoluções Avançadas & Integrações   :b4, 2026-09-13, 2026-09-25
 ```

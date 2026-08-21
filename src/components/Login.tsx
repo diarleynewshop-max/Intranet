@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { supabase, type Employee, type EmployeeRole } from '@/lib/supabase';
-import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, UserCheck, Shield, FileText, Info, Calendar, Scale } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, Shield, FileText, Info, Scale } from 'lucide-react';
 import { OrbitaLogo } from './OrbitaLogo';
 import { PrivacyPolicyModal, TermsModal, LgpdModal } from './LegalModals';
 
@@ -12,17 +12,11 @@ declare global {
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || import.meta.env.GOOGLE_CLIENT_ID;
 
-interface LoginProps {
-  onLoginSuccess: (employee: Employee) => void;
-  employees: Employee[];
-}
-
-export function Login({ onLoginSuccess, employees }: LoginProps) {
+export function Login() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<EmployeeRole>('funcionario');
   const [department, setDepartment] = useState('Geral');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,54 +32,17 @@ export function Login({ onLoginSuccess, employees }: LoginProps) {
       setLoading(true);
       setError(null);
       try {
-        const base64Url = response.credential.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = decodeURIComponent(
-          atob(base64)
-            .split('')
-            .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-            .join('')
-        );
-        const payload = JSON.parse(jsonPayload);
-
-        if (!payload.email) throw new Error('E-mail não retornado pelo Google.');
-
-        const cleanEmail = payload.email.trim().toLowerCase();
-
-        // Check if employee exists in PostgreSQL employees table
-        const { data: existingEmp, error: searchErr } = await supabase
-          .from('employees')
-          .select('*')
-          .eq('email', cleanEmail)
-          .maybeSingle();
-
-        if (searchErr) throw searchErr;
-
-        let emp: Employee;
-        if (existingEmp) {
-          if (payload.picture && !existingEmp.avatar_url) {
-            await supabase.from('employees').update({ avatar_url: payload.picture }).eq('id', existingEmp.id);
-          }
-          emp = existingEmp as Employee;
-        } else {
-          // Create new employee automatically in Postgres
-          const { data: inserted, error: insertErr } = await supabase
-            .from('employees')
-            .insert({
-              email: cleanEmail,
-              name: payload.name || cleanEmail.split('@')[0],
-              avatar_url: payload.picture || null,
-              role: 'funcionario',
-              department: 'Geral',
-            })
-            .select('*')
-            .single();
-
-          if (insertErr) throw insertErr;
-          emp = inserted as Employee;
-        }
-
-        onLoginSuccess(emp);
+        /*
+          O ID token vai para o Supabase, que confere a assinatura junto ao
+          Google. Antes o app apenas decodificava o payload no navegador e
+          confiava nele — dava para forjar um e entrar como qualquer pessoa.
+        */
+        const { error: oauthErr } = await supabase.auth.signInWithIdToken({
+          provider: 'google',
+          token: response.credential,
+        });
+        if (oauthErr) throw oauthErr;
+        // A sessão dispara onAuthStateChange no App, que carrega o colaborador.
       } catch (err: any) {
         setError(err.message || 'Erro ao realizar autenticação com o Google.');
       } finally {
@@ -135,101 +92,53 @@ export function Login({ onLoginSuccess, employees }: LoginProps) {
 
     try {
       if (isSignUp) {
-        // Direct Postgres SignUp into employees table
-        const { data: existingEmp, error: searchErr } = await supabase
-          .from('employees')
-          .select('*')
-          .eq('email', cleanEmail)
-          .maybeSingle();
+        /*
+          O papel NÃO vem do cliente: o trigger handle_new_auth_user cria todo
+          mundo como 'funcionario'. Promoção é feita por um admin.
+        */
+        const { error: signUpErr } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: { data: { name: name.trim(), department: department.trim() } },
+        });
+        if (signUpErr) throw signUpErr;
 
-        if (searchErr) throw searchErr;
-
-        let emp: Employee;
-        if (existingEmp) {
-          const { data: updated, error: updateErr } = await supabase
-            .from('employees')
-            .update({
-              password,
-              name: name.trim(),
-              role,
-              department: department.trim(),
-            })
-            .eq('id', existingEmp.id)
-            .select('*')
-            .single();
-
-          if (updateErr) throw updateErr;
-          emp = updated as Employee;
-        } else {
-          const { data: inserted, error: insertErr } = await supabase
-            .from('employees')
-            .insert({
-              email: cleanEmail,
-              password,
-              name: name.trim(),
-              role,
-              department: department.trim(),
-            })
-            .select('*')
-            .single();
-
-          if (insertErr) throw insertErr;
-          emp = inserted as Employee;
-        }
-
-        setSuccessMsg('Conta criada com sucesso no banco de dados! Você já pode entrar.');
+        setSuccessMsg('Conta criada. Confirme o e-mail enviado antes do primeiro acesso.');
         setIsSignUp(false);
       } else {
-        // Direct Postgres SignIn query on employees table
-        const { data: empData, error: fetchErr } = await supabase
-          .from('employees')
-          .select('*')
-          .eq('email', cleanEmail)
-          .maybeSingle();
-
-        if (fetchErr) throw fetchErr;
-
-        if (empData) {
-          if (empData.password && empData.password !== password) {
-            throw new Error('Senha incorreta. Verifique suas credenciais.');
-          }
-          onLoginSuccess(empData as Employee);
-          return;
-        }
-
-        // Fallback match in demo list
-        const matched = employees.find((e) => e.email.toLowerCase() === cleanEmail);
-        if (matched) {
-          onLoginSuccess(matched);
-          return;
-        }
-
-        throw new Error('Usuário não encontrado. Verifique seu e-mail ou crie uma conta.');
+        const { error: signInErr } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (signInErr) throw signInErr;
+        // Sessão criada; o App reage via onAuthStateChange.
       }
     } catch (err: any) {
-      setError(err.message || 'Erro ao realizar autenticação no banco de dados.');
+      setError(err.message || 'Erro ao realizar autenticação.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleQuickLogin = (demoRole: EmployeeRole) => {
-    const matched = employees.find((e) => e.role === demoRole) || employees[0];
-    if (matched) {
-      onLoginSuccess(matched);
-    } else {
-      const fallback: Employee = {
-        id: 'demo-id',
-        name: demoRole === 'admin' ? 'Administrador Demo' : 'Funcionário Demo',
-        email: `${demoRole}@empresa.com`,
-        role: demoRole,
-        department: 'Diretoria',
-        position: 'Gestão',
-        company_id: null,
-        avatar_url: null,
-        created_at: new Date().toISOString(),
-      };
-      onLoginSuccess(fallback);
+  const handleForgotPassword = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      setError('Informe seu e-mail corporativo para receber o link de redefinição.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: window.location.origin,
+      });
+      if (resetErr) throw resetErr;
+      setSuccessMsg('Enviamos um link de redefinição para o seu e-mail.');
+    } catch (err: any) {
+      setError(err.message || 'Não foi possível enviar o link de redefinição.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -349,30 +258,17 @@ export function Login({ onLoginSuccess, employees }: LoginProps) {
             </div>
 
             {isSignUp && (
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Nível / Cargo</label>
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as EmployeeRole)}
-                    className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
-                  >
-                    <option value="admin">Administrador</option>
-                    <option value="gerente">Gerente</option>
-                    <option value="supervisor">Supervisor</option>
-                    <option value="operador">Operador</option>
-                    <option value="funcionario">Funcionário</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Departamento</label>
-                  <input
-                    type="text"
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Departamento</label>
+                <input
+                  type="text"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  O nível de acesso é definido pelo administrador após o cadastro.
+                </p>
               </div>
             )}
 
@@ -386,36 +282,18 @@ export function Login({ onLoginSuccess, employees }: LoginProps) {
             </button>
           </form>
 
-          {/* Quick Demo Login */}
-          <div className="mt-6 pt-5 border-t border-[#172545]">
-            <p className="text-xs font-medium text-slate-400 text-center mb-3 flex items-center justify-center gap-1.5">
-              <UserCheck className="w-3.5 h-3.5 text-blue-400" />
-              Acesso Rápido para Demonstração
-            </p>
-            <div className="grid grid-cols-3 gap-2">
+          {!isSignUp && (
+            <div className="mt-6 pt-5 border-t border-[#172545] text-center">
               <button
                 type="button"
-                onClick={() => handleQuickLogin('admin')}
-                className="py-2 px-2 bg-[#070d1e] hover:bg-[#142347] border border-[#1e2d54] rounded-xl text-slate-300 hover:text-white text-xs font-medium text-center transition-all"
+                onClick={handleForgotPassword}
+                disabled={loading}
+                className="text-xs text-blue-400 hover:underline disabled:opacity-50"
               >
-                👑 Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('gerente')}
-                className="py-2 px-2 bg-[#070d1e] hover:bg-[#142347] border border-[#1e2d54] rounded-xl text-slate-300 hover:text-white text-xs font-medium text-center transition-all"
-              >
-                👔 Gerente
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('funcionario')}
-                className="py-2 px-2 bg-[#070d1e] hover:bg-[#142347] border border-[#1e2d54] rounded-xl text-slate-300 hover:text-white text-xs font-medium text-center transition-all"
-              >
-                👤 Operador
+                Esqueci minha senha
               </button>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Public Informational & Compliance Section for Google Verification */}

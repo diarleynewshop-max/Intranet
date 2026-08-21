@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { supabase, type Employee } from '@/lib/supabase';
 import { Sidebar } from '@/components/Sidebar';
 import { Dashboard } from '@/components/Dashboard';
@@ -129,7 +130,6 @@ function App() {
       if (updated) {
         const updatedEmp = updated as Employee;
         setCurrentEmployee(updatedEmp);
-        localStorage.setItem('orbita_user_session', JSON.stringify(updatedEmp));
         setAvatarFile(null);
         setAvatarPreview(updatedEmp.avatar_url || '');
         await refreshEmployees();
@@ -214,38 +214,62 @@ function App() {
   }, []);
 
   useEffect(() => {
-    (async () => {
+    let active = true;
+
+    const applySession = async (session: Session | null) => {
+      if (!session?.user) {
+        if (!active) return;
+        setCurrentEmployee(null);
+        setIsAuthenticated(false);
+        setEmployees([]);
+        setLoading(false);
+        return;
+      }
+
+      // O trigger handle_new_auth_user garante um employee para cada auth.user.
+      const { data: emp } = await supabase
+        .from('employees')
+        .select('*')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      if (!active) return;
+
+      if (!emp) {
+        // Sessão válida sem cadastro correspondente: melhor deslogar do que
+        // seguir com a tela meio carregada.
+        await supabase.auth.signOut();
+        setCurrentEmployee(null);
+        setIsAuthenticated(false);
+        setLoading(false);
+        return;
+      }
+
+      const active_emp = emp as Employee;
+      setCurrentEmployee(active_emp);
+      setEditName(active_emp.name);
+      setEditDept(active_emp.department);
+      setEditPosition(active_emp.position || '');
+      setIsAuthenticated(true);
+
+      // O diretório só é legível depois de autenticar (RLS bloqueia anon).
       const { data: empData } = await supabase.from('employees').select('*').order('name');
-      if (empData) {
-        setEmployees(empData as Employee[]);
-      }
+      if (active && empData) setEmployees(empData as Employee[]);
 
-      // Check stored user session from localStorage
-      const savedUser = localStorage.getItem('orbita_user_session');
-      if (savedUser) {
-        try {
-          const parsed = JSON.parse(savedUser);
-          if (parsed && parsed.email) {
-            const { data: latestEmp } = await supabase
-              .from('employees')
-              .select('*')
-              .eq('email', parsed.email)
-              .maybeSingle();
-
-            const active = (latestEmp as Employee) || parsed;
-            setCurrentEmployee(active);
-            setEditName(active.name);
-            setEditDept(active.department);
-            setEditPosition(active.position || '');
-            setIsAuthenticated(true);
-            loadNotifications(active.id);
-          }
-        } catch (e) {
-          console.error('Erro ao recuperar sessão salva:', e);
-        }
-      }
+      loadNotifications(active_emp.id);
       setLoading(false);
-    })();
+    };
+
+    supabase.auth.getSession().then(({ data }) => applySession(data.session));
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      applySession(session);
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
   }, [loadNotifications]);
 
   // Periodic poll for new notifications every 15 seconds
@@ -262,18 +286,10 @@ function App() {
     if (data) setEmployees(data as Employee[]);
   };
 
-  const handleLoginSuccess = (emp: Employee) => {
-    setCurrentEmployee(emp);
-    setEditName(emp.name);
-    setEditDept(emp.department);
-    setEditPosition(emp.position || '');
-    setIsAuthenticated(true);
-    localStorage.setItem('orbita_user_session', JSON.stringify(emp));
-    loadNotifications(emp.id);
-  };
 
   const handleLogout = async () => {
-    localStorage.removeItem('orbita_user_session');
+    // Invalida o refresh token no servidor, não só o estado local.
+    await supabase.auth.signOut();
     setCurrentEmployee(null);
     setIsAuthenticated(false);
   };
@@ -446,7 +462,7 @@ function App() {
   }
 
   if (!isAuthenticated || !currentEmployee) {
-    return <Login onLoginSuccess={handleLoginSuccess} employees={employees} />;
+    return <Login />;
   }
 
   return (
