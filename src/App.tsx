@@ -437,6 +437,16 @@ function App() {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
+  const unreadCountsByView = useMemo(() => {
+    const map: Record<string, number> = {};
+    notifications.forEach((n) => {
+      if (!n.read && n.targetView) {
+        map[n.targetView] = (map[n.targetView] || 0) + 1;
+      }
+    });
+    return map;
+  }, [notifications]);
+
   return (
     <div className="min-h-screen bg-[#030712] text-slate-100 flex">
       <Sidebar
@@ -448,6 +458,7 @@ function App() {
         }}
         currentEmployee={currentEmployee}
         unreadNotificationsCount={unreadCount}
+        unreadCountsByView={unreadCountsByView}
         onOpenNotifications={() => setShowNotifications(true)}
         onLogout={handleLogout}
       />
@@ -458,6 +469,7 @@ function App() {
             <Dashboard
               employees={employees}
               currentEmployee={currentEmployee}
+              unreadCountsByView={unreadCountsByView}
               setView={setView}
               onStartDirectChat={(targetEmp) => {
                 setChatTargetEmployee(targetEmp);

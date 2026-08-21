@@ -33,6 +33,7 @@ interface SidebarProps {
   setView: (v: View) => void;
   currentEmployee: Employee | null;
   unreadNotificationsCount?: number;
+  unreadCountsByView?: Record<string, number>;
   onOpenNotifications?: () => void;
   onLogout?: () => void;
 }
@@ -106,6 +107,7 @@ export function Sidebar({
   setView,
   currentEmployee,
   unreadNotificationsCount = 0,
+  unreadCountsByView = {},
   onOpenNotifications,
   onLogout,
 }: SidebarProps) {
@@ -143,6 +145,14 @@ export function Sidebar({
 
   const isPrimaryTabActive = primaryMobileTabs.some((t) => t.id === view);
 
+  // Count unread notifications in modules outside the bottom bar
+  const otherModulesUnreadCount = useMemo(() => {
+    const primarySet = new Set(primaryMobileTabs.map((t) => t.id));
+    return Object.entries(unreadCountsByView)
+      .filter(([viewKey, count]) => !primarySet.has(viewKey as View) && count > 0)
+      .reduce((acc, [, count]) => acc + count, 0);
+  }, [unreadCountsByView]);
+
   return (
     <>
       {/* 1. Mobile Top Header Bar */}
@@ -173,7 +183,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={() => handleNav('profile')}
-              className={`p-1 rounded-full border transition-all active:scale-95 ${
+              className={`p-1 rounded-full border transition-all active:scale-95 relative ${
                 view === 'profile'
                   ? 'border-blue-500 ring-2 ring-blue-500/40'
                   : 'border-[#1e2d54] hover:border-blue-400'
@@ -191,6 +201,9 @@ export function Sidebar({
                   {currentEmployee.name.charAt(0).toUpperCase()}
                 </div>
               )}
+              {unreadCountsByView['profile'] > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-[#070d1e]" />
+              )}
             </button>
           )}
 
@@ -198,10 +211,16 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 transition-all ml-0.5"
+            className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 transition-all ml-0.5 relative"
             aria-label="Abrir Menu de Módulos"
           >
             {mobileOpen ? <X className="w-6 h-6 text-blue-400" /> : <Menu className="w-6 h-6 text-slate-200" />}
+            {!mobileOpen && otherModulesUnreadCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-[#070d1e]"></span>
+              </span>
+            )}
           </button>
         </div>
       </header>
@@ -211,6 +230,8 @@ export function Sidebar({
         {primaryMobileTabs.map((tab) => {
           const Icon = tab.icon;
           const active = view === tab.id;
+          const tabUnread = unreadCountsByView[tab.id] || 0;
+
           return (
             <button
               key={tab.id}
@@ -221,13 +242,19 @@ export function Sidebar({
               }`}
             >
               <div
-                className={`p-1.5 rounded-xl transition-all ${
+                className={`p-1.5 rounded-xl transition-all relative ${
                   active
                     ? 'bg-blue-600/20 text-blue-400 shadow-lg shadow-blue-500/20 ring-1 ring-blue-500/40'
                     : ''
                 }`}
               >
                 <Icon className={`w-5 h-5 ${active ? 'stroke-[2.5]' : 'stroke-2'}`} />
+                {tabUnread > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-[#070d1e]"></span>
+                  </span>
+                )}
               </div>
               <span className={`text-[10px] mt-0.5 font-medium tracking-tight ${active ? 'font-bold text-white' : 'text-slate-400'}`}>
                 {tab.label}
@@ -248,13 +275,19 @@ export function Sidebar({
           }`}
         >
           <div
-            className={`p-1.5 rounded-xl transition-all ${
+            className={`p-1.5 rounded-xl transition-all relative ${
               !isPrimaryTabActive || mobileOpen
                 ? 'bg-indigo-600/20 text-indigo-400 shadow-lg shadow-indigo-500/20 ring-1 ring-indigo-500/40'
                 : ''
             }`}
           >
             <Layers className="w-5 h-5 stroke-2" />
+            {otherModulesUnreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-[#070d1e]"></span>
+              </span>
+            )}
           </div>
           <span
             className={`text-[10px] mt-0.5 font-medium tracking-tight ${
@@ -297,8 +330,8 @@ export function Sidebar({
               <Bell className="w-5 h-5" />
               {unreadNotificationsCount > 0 && (
                 <span className="absolute top-1 right-1 flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-[#070d1e]"></span>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500 border-2 border-[#070d1e]"></span>
                 </span>
               )}
             </button>
@@ -352,6 +385,8 @@ export function Sidebar({
                 filteredModules.map((item) => {
                   const Icon = item.icon;
                   const active = view === item.id;
+                  const unreadCount = unreadCountsByView[item.id] || 0;
+
                   return (
                     <button
                       key={item.id}
@@ -363,8 +398,11 @@ export function Sidebar({
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`p-2 rounded-lg ${active ? 'bg-white/20 text-white' : 'bg-[#070d1e] text-blue-400'}`}>
+                        <div className={`p-2 rounded-lg relative ${active ? 'bg-white/20 text-white' : 'bg-[#070d1e] text-blue-400'}`}>
                           <Icon className="w-4 h-4 shrink-0" />
+                          {unreadCount > 0 && (
+                            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full border border-[#070d1e]" />
+                          )}
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold truncate">{item.label}</p>
@@ -373,7 +411,20 @@ export function Sidebar({
                           </p>
                         </div>
                       </div>
-                      <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
+
+                      {unreadCount > 0 ? (
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                          </span>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500 text-white font-extrabold shadow-sm">
+                            {unreadCount}
+                          </span>
+                        </span>
+                      ) : (
+                        <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
+                      )}
                     </button>
                   );
                 })
@@ -396,6 +447,8 @@ export function Sidebar({
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const active = view === item.id;
+                      const unreadCount = unreadCountsByView[item.id] || 0;
+
                       return (
                         <button
                           key={item.id}
@@ -406,17 +459,34 @@ export function Sidebar({
                               : 'text-slate-400 hover:text-slate-100 hover:bg-[#121f3f]'
                           }`}
                         >
-                          <Icon
-                            className={`w-4 h-4 shrink-0 transition-colors ${
-                              active ? 'text-white' : 'text-slate-400 group-hover:text-blue-400'
-                            }`}
-                          />
+                          <div className="relative shrink-0">
+                            <Icon
+                              className={`w-4 h-4 transition-colors ${
+                                active ? 'text-white' : 'text-slate-400 group-hover:text-blue-400'
+                              }`}
+                            />
+                            {unreadCount > 0 && !active && (
+                              <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full" />
+                            )}
+                          </div>
                           <span className="truncate flex-1 text-left">{item.label}</span>
-                          {item.badge && (
+                          
+                          {/* Notification badge / Red Dot */}
+                          {unreadCount > 0 ? (
+                            <span className="flex items-center gap-1 shrink-0 ml-auto">
+                              <span className="relative flex h-2 w-2">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                              </span>
+                              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-red-500 text-white font-extrabold shadow-sm shadow-red-500/50">
+                                {unreadCount}
+                              </span>
+                            </span>
+                          ) : item.badge ? (
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold border border-blue-500/30">
                               {item.badge}
                             </span>
-                          )}
+                          ) : null}
                         </button>
                       );
                     })}

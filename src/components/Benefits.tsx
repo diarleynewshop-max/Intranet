@@ -914,8 +914,14 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           <Receipt className="w-4 h-4" />
           <span>Reembolsos de Despesas</span>
           {pendingReimbursementsCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
-              {pendingReimbursementsCount}
+            <span className="flex items-center gap-1">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+              </span>
+              <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-xs font-extrabold shadow-sm">
+                {pendingReimbursementsCount}
+              </span>
             </span>
           )}
         </button>
@@ -949,8 +955,14 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
             <ShieldCheck className="w-4 h-4" />
             <span>Gestão RH / DP</span>
             {pendingRequestsCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold animate-pulse">
-                {pendingRequestsCount} pendente(s)
+              <span className="flex items-center gap-1">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                </span>
+                <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-xs font-extrabold shadow-sm">
+                  {pendingRequestsCount}
+                </span>
               </span>
             )}
           </button>

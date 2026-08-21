@@ -42,11 +42,12 @@ import { BirthdayWidget } from './BirthdayWidget';
 interface DashboardProps {
   employees: Employee[];
   currentEmployee?: Employee | null;
+  unreadCountsByView?: Record<string, number>;
   setView: (v: View) => void;
   onStartDirectChat?: (recipient: Employee) => void;
 }
 
-export function Dashboard({ employees, currentEmployee, setView, onStartDirectChat }: DashboardProps) {
+export function Dashboard({ employees, currentEmployee, unreadCountsByView = {}, setView, onStartDirectChat }: DashboardProps) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -255,16 +256,34 @@ export function Dashboard({ employees, currentEmployee, setView, onStartDirectCh
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {quickActions.map((a) => {
             const Icon = a.icon;
+            const notifCount = unreadCountsByView[a.view] || 0;
+
             return (
               <button
                 key={a.label}
                 onClick={() => setView(a.view)}
-                className="flex items-center gap-3 px-4 py-3.5 bg-[#0b1428] rounded-xl border border-[#172545] hover:border-blue-500/50 hover:bg-[#121f3f] transition-all text-left group"
+                className="flex items-center justify-between gap-3 px-4 py-3.5 bg-[#0b1428] rounded-xl border border-[#172545] hover:border-blue-500/50 hover:bg-[#121f3f] transition-all text-left group relative"
               >
-                <div className="p-2 rounded-lg bg-[#070d1e] text-blue-400 group-hover:text-white group-hover:bg-blue-600 transition-colors">
-                  <Icon className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-lg bg-[#070d1e] text-blue-400 group-hover:text-white group-hover:bg-blue-600 transition-colors relative shrink-0">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {notifCount > 0 && (
+                      <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-[#070d1e]"></span>
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-xs font-semibold text-slate-200 group-hover:text-white truncate">
+                    {a.label}
+                  </span>
                 </div>
-                <span className="text-xs font-semibold text-slate-200 group-hover:text-white">{a.label}</span>
+
+                {notifCount > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500 text-white font-extrabold shadow-sm shrink-0">
+                    {notifCount}
+                  </span>
+                )}
               </button>
             );
           })}

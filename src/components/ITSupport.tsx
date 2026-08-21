@@ -585,10 +585,22 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           }`}
         >
           <Headphones className="w-4 h-4" />
-          Fila de Chamados & Helpdesk
-          <span className="ml-1.5 px-2 py-0.5 text-xs bg-[#172545] rounded-full text-slate-300">
-            {tickets.length}
-          </span>
+          <span>Fila de Chamados & Helpdesk</span>
+          {openTicketsCount > 0 ? (
+            <span className="flex items-center gap-1 ml-1.5">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+              </span>
+              <span className="px-2 py-0.5 text-xs bg-red-500 text-white font-extrabold rounded-full shadow-sm">
+                {openTicketsCount}
+              </span>
+            </span>
+          ) : (
+            <span className="ml-1.5 px-2 py-0.5 text-xs bg-[#172545] rounded-full text-slate-300">
+              {tickets.length}
+            </span>
+          )}
         </button>
 
         <button

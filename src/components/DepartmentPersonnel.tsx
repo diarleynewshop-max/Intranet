@@ -1001,8 +1001,14 @@ export function DepartmentPersonnel({
           <Palmtree className="w-4 h-4" />
           <span>Gestão de Férias</span>
           {vacations.filter((v) => v.status === 'pendente').length > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
-              {vacations.filter((v) => v.status === 'pendente').length}
+            <span className="flex items-center gap-1">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+              </span>
+              <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-xs font-extrabold shadow-sm">
+                {vacations.filter((v) => v.status === 'pendente').length}
+              </span>
             </span>
           )}
         </button>
@@ -1017,6 +1023,17 @@ export function DepartmentPersonnel({
         >
           <Receipt className="w-4 h-4" />
           <span>Holerites & Rendimentos</span>
+          {payslips.filter((p) => !p.read_at && p.employee_id === currentEmployee?.id).length > 0 && (
+            <span className="flex items-center gap-1">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+              </span>
+              <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-xs font-extrabold shadow-sm">
+                {payslips.filter((p) => !p.read_at && p.employee_id === currentEmployee?.id).length}
+              </span>
+            </span>
+          )}
         </button>
 
         <button
@@ -1029,6 +1046,17 @@ export function DepartmentPersonnel({
         >
           <Shield className="w-4 h-4" />
           <span>Ficha de EPIs & Equipamentos</span>
+          {epis.filter((e) => !e.signature_data && e.employee_id === currentEmployee?.id).length > 0 && (
+            <span className="flex items-center gap-1">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+              </span>
+              <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-xs font-extrabold shadow-sm">
+                {epis.filter((e) => !e.signature_data && e.employee_id === currentEmployee?.id).length}
+              </span>
+            </span>
+          )}
         </button>
 
         <button
@@ -1041,6 +1069,17 @@ export function DepartmentPersonnel({
         >
           <FileCheck2 className="w-4 h-4" />
           <span>Atestados Médicos</span>
+          {certificates.filter((c) => c.status === 'pendente').length > 0 && (
+            <span className="flex items-center gap-1">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+              </span>
+              <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-xs font-extrabold shadow-sm">
+                {certificates.filter((c) => c.status === 'pendente').length}
+              </span>
+            </span>
+          )}
         </button>
 
         <button

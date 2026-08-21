@@ -363,7 +363,32 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             }`}
           >
             <PenLine className="w-3.5 h-3.5" />
-            Aprovações Pendentes
+            <span>Aprovações Pendentes</span>
+            {payments.filter(
+              (p) =>
+                p.status === 'pendente_aprovacao' &&
+                (p.approver_id === currentEmployee?.id ||
+                  currentEmployee?.role === 'admin' ||
+                  currentEmployee?.role === 'gerente')
+            ).length > 0 && (
+              <span className="flex items-center gap-1 ml-1">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                </span>
+                <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-[10px] font-extrabold shadow-sm">
+                  {
+                    payments.filter(
+                      (p) =>
+                        p.status === 'pendente_aprovacao' &&
+                        (p.approver_id === currentEmployee?.id ||
+                          currentEmployee?.role === 'admin' ||
+                          currentEmployee?.role === 'gerente')
+                    ).length
+                  }
+                </span>
+              </span>
+            )}
           </button>
           <button
             onClick={() => setTabFilter('my_payments')}
@@ -374,7 +399,32 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
             }`}
           >
             <CreditCard className="w-3.5 h-3.5" />
-            Pagamentos a Efetuar
+            <span>Pagamentos a Efetuar</span>
+            {payments.filter(
+              (p) =>
+                p.status === 'aprovado' &&
+                (p.payer_id === currentEmployee?.id ||
+                  currentEmployee?.role === 'admin' ||
+                  currentEmployee?.role === 'gerente')
+            ).length > 0 && (
+              <span className="flex items-center gap-1 ml-1">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                </span>
+                <span className="px-1.5 py-0.2 rounded-full bg-red-500 text-white text-[10px] font-extrabold shadow-sm">
+                  {
+                    payments.filter(
+                      (p) =>
+                        p.status === 'aprovado' &&
+                        (p.payer_id === currentEmployee?.id ||
+                          currentEmployee?.role === 'admin' ||
+                          currentEmployee?.role === 'gerente')
+                    ).length
+                  }
+                </span>
+              </span>
+            )}
           </button>
         </div>
 

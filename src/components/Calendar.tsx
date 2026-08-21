@@ -899,13 +899,23 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                 viewMode === 'list'
                   ? 'bg-blue-600 text-white shadow-md'
                   : 'text-slate-400 hover:text-white hover:bg-[#121f3f]'
               }`}
             >
-              Lista
+              <span>Lista</span>
+              {events.filter((e) =>
+                e.attendees?.some((a) => a.employee_id === currentEmployee?.id && a.status === 'pending')
+              ).length > 0 && (
+                <span className="flex items-center gap-1">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                  </span>
+                </span>
+              )}
             </button>
           </div>
 
