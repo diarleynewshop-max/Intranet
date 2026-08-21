@@ -32,10 +32,17 @@ function assertGoogleAudience(token: string) {
 }
 
 function getErrorMessage(err: unknown, fallback: string) {
-  if (err instanceof Error) return err.message;
+  const normalize = (message: string) => {
+    if (message.includes('Provider') && message.includes('is not enabled')) {
+      return 'Login Google nao habilitado no Supabase self-hosted. Configure GOTRUE_EXTERNAL_GOOGLE_ENABLED, CLIENT_ID e SECRET no container Auth.';
+    }
+    return message;
+  };
+
+  if (err instanceof Error) return normalize(err.message);
   if (typeof err === 'object' && err !== null && 'message' in err) {
     const message = (err as { message?: unknown }).message;
-    if (typeof message === 'string' && message.trim()) return message;
+    if (typeof message === 'string' && message.trim()) return normalize(message);
   }
   return fallback;
 }
