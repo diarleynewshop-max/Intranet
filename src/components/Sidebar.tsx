@@ -63,7 +63,7 @@ const navGroups: NavGroup[] = [
     items: [
       { id: 'rh', label: 'Recursos Humanos (RH)', icon: Briefcase },
       { id: 'dp', label: 'Departamento Pessoal (DP)', icon: Clock },
-      { id: 'benefits', label: 'Benefícios & Convênios', icon: Gift },
+      { id: 'benefits', label: 'Benefícios & Reembolsos', icon: Gift },
     ],
   },
   {

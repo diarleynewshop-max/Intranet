@@ -106,7 +106,7 @@ export function Dashboard({ employees, currentEmployee, setView, onStartDirectCh
   const quickActions = [
     { label: 'Férias & Holerites (DP)', icon: Palmtree, view: 'dp' as View },
     { label: 'Vagas de Carreira (RH)', icon: Briefcase, view: 'rh' as View },
-    { label: 'Meus Benefícios (VR/VT)', icon: Gift, view: 'benefits' as View },
+    { label: 'Meus Benefícios & Reembolsos', icon: Gift, view: 'benefits' as View },
     { label: 'Novo Orçamento', icon: Receipt, view: 'payments' as View },
     { label: 'Novo Comunicado', icon: Megaphone, view: 'announcements' as View },
     { label: 'Novo Evento', icon: CalendarDays, view: 'calendar' as View },

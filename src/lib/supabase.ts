@@ -563,20 +563,71 @@ export interface TimeAdjustment {
   reviewer?: Employee | null;
 }
 
-// --- Benefícios ---
+// --- Benefícios Corporativos ---
+export type BenefitCategory =
+  | 'alimentacao'
+  | 'transporte'
+  | 'saude'
+  | 'odonto'
+  | 'bem_estar'
+  | 'educacao'
+  | 'seguro'
+  | 'outro';
+
+export interface CompanyBenefit {
+  id: string;
+  title: string;
+  category: BenefitCategory;
+  provider: string;
+  description: string;
+  company_value: string;
+  legal_basis?: string | null;
+  convention_link?: string | null;
+  payroll_deduction_rule: string;
+  deduction_calculation_example?: string | null;
+  prerequisite_benefit_id?: string | null;
+  prerequisite_name?: string | null;
+  allows_employee_request: boolean;
+  active: boolean;
+  created_at: string;
+  updated_at?: string;
+  prerequisite_benefit?: CompanyBenefit | null;
+}
+
+export interface EmployeeBenefit {
+  id: string;
+  employee_id: string;
+  benefit_id: string;
+  status: 'ativo' | 'suspenso' | 'cancelado';
+  opt_in_date: string;
+  custom_value?: number | null;
+  custom_details?: Record<string, any> | null;
+  notes?: string | null;
+  assigned_by?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+  benefit?: CompanyBenefit | null;
+}
+
 export interface BenefitRequest {
   id: string;
   employee_id: string;
-  benefit_type: 'vr_va' | 'vt' | 'plano_saude' | 'plano_odonto' | 'seguro_vida' | 'gympass' | 'outro';
+  benefit_id?: string | null;
+  benefit_name?: string | null;
+  benefit_type?: 'vr_va' | 'vt' | 'plano_saude' | 'plano_odonto' | 'seguro_vida' | 'gympass' | 'outro' | string;
   request_type: string;
   details: Record<string, any>;
-  status: 'pendente' | 'em_analise' | 'atendido' | 'recusado';
+  status: 'pendente' | 'em_analise' | 'atendido' | 'aprovado' | 'recusado' | 'cancelado';
   notes?: string | null;
   reviewed_by?: string | null;
+  reviewer_feedback?: string | null;
+  manager_approval_status?: string | null;
   created_at: string;
   updated_at?: string;
   employee?: Employee | null;
   reviewer?: Employee | null;
+  benefit?: CompanyBenefit | null;
 }
 
 export interface EmployeeDependent {
