@@ -149,6 +149,20 @@ function App() {
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
+  const unreadCount = useMemo(() => {
+    return notifications.filter((n) => !n.read).length;
+  }, [notifications]);
+
+  const unreadCountsByView = useMemo(() => {
+    const map: Record<string, number> = {};
+    notifications.forEach((n) => {
+      if (!n.read && n.targetView) {
+        map[n.targetView] = (map[n.targetView] || 0) + 1;
+      }
+    });
+    return map;
+  }, [notifications]);
+
   // Load real notifications for current employee
   const loadNotifications = useCallback(async (empId: string) => {
     try {
@@ -434,18 +448,6 @@ function App() {
   if (!isAuthenticated || !currentEmployee) {
     return <Login onLoginSuccess={handleLoginSuccess} employees={employees} />;
   }
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const unreadCountsByView = useMemo(() => {
-    const map: Record<string, number> = {};
-    notifications.forEach((n) => {
-      if (!n.read && n.targetView) {
-        map[n.targetView] = (map[n.targetView] || 0) + 1;
-      }
-    });
-    return map;
-  }, [notifications]);
 
   return (
     <div className="min-h-screen bg-[#030712] text-slate-100 flex">
