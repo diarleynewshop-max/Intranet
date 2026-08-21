@@ -175,7 +175,7 @@ export function HumanResources({ currentEmployee, employees }: HumanResourcesPro
           .order('created_at', { ascending: false }),
         supabase
           .from('offboarding_requests')
-          .select('*, employee:employees(*), requester:employees(*)')
+          .select('*, employee:employees!employee_id(*), requester:employees!requested_by(*)')
           .order('created_at', { ascending: false }),
         supabase.from('companies').select('*').order('name'),
         supabase

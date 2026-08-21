@@ -205,7 +205,7 @@ export function DepartmentPersonnel({
       // 3. Load Medical Certificates (RH/DP sees all, Store Manager sees their store + self, Employee sees self)
       let certQuery = supabase
         .from('medical_certificates')
-        .select('*, employee:employees(*, company:companies(*)), reviewer:employees(*)')
+        .select('*, employee:employees!employee_id(*, company:companies(*)), reviewer:employees!reviewed_by(*)')
         .order('created_at', { ascending: false });
 
       if (!canManageDP && !isStoreManager) {
@@ -228,7 +228,7 @@ export function DepartmentPersonnel({
       // 4. Load Time Adjustments
       let adjQuery = supabase
         .from('time_adjustments')
-        .select('*, employee:employees(*), reviewer:employees(*)')
+        .select('*, employee:employees!employee_id(*), reviewer:employees!reviewed_by(*)')
         .order('created_at', { ascending: false });
 
       if (!canManageDP) {
@@ -241,7 +241,7 @@ export function DepartmentPersonnel({
       // 5. Load Férias
       let vacQuery = supabase
         .from('dp_vacation_requests')
-        .select('*, employee:employees(*), approver:employees!approved_by(*)')
+        .select('*, employee:employees!employee_id(*), approver:employees!approved_by(*)')
         .order('created_at', { ascending: false });
 
       if (!canManageDP) {
@@ -254,7 +254,7 @@ export function DepartmentPersonnel({
       // 6. Load Holerites
       let payQuery = supabase
         .from('dp_payslips')
-        .select('*, employee:employees(*)')
+        .select('*, employee:employees!employee_id(*)')
         .order('reference_month', { ascending: false });
 
       if (!canManageDP) {
@@ -267,7 +267,7 @@ export function DepartmentPersonnel({
       // 7. Load EPIs
       let epiQuery = supabase
         .from('dp_epi_assignments')
-        .select('*, employee:employees(*)')
+        .select('*, employee:employees!employee_id(*)')
         .order('created_at', { ascending: false });
 
       if (!canManageDP) {
@@ -368,7 +368,7 @@ export function DepartmentPersonnel({
           reason: vacReason.trim() || null,
           status: 'pendente',
         })
-        .select('*, employee:employees(*)')
+        .select('*, employee:employees!employee_id(*)')
         .single();
 
       if (error) throw error;
@@ -554,7 +554,7 @@ export function DepartmentPersonnel({
           notes: epiNotes.trim() || null,
           created_by: currentEmployee?.id,
         })
-        .select('*, employee:employees(*)')
+        .select('*, employee:employees!employee_id(*)')
         .single();
 
       if (insertErr) throw insertErr;
@@ -687,7 +687,7 @@ export function DepartmentPersonnel({
           notes: certNotes.trim() || null,
           status: 'pendente',
         })
-        .select('*, employee:employees(*, company:companies(*))')
+        .select('*, employee:employees!employee_id(*, company:companies(*))')
         .single();
 
       if (error) throw error;
@@ -869,7 +869,7 @@ export function DepartmentPersonnel({
           reason: adjReason.trim(),
           status: 'pendente',
         })
-        .select('*, employee:employees(*)')
+        .select('*, employee:employees!employee_id(*)')
         .single();
 
       if (error) throw error;
