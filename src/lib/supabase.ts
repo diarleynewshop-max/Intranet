@@ -31,12 +31,24 @@ export interface Employee {
   position: string | null;
   company_id: string | null;
   avatar_url: string | null;
-  cpf?: string | null;
+  /*
+    CPF NAO mora aqui: employees e lido por todo colaborador autenticado
+    (diretorio, chat, organograma) e RLS nao filtra coluna. O documento fica
+    em employee_confidential, visivel so para o dono e para o DP/RH.
+  */
   legal_company_name?: string | null;
   birth_date?: string | null;
   admission_date?: string | null;
   created_at: string;
   company?: Company | null;
+}
+
+// Dado pessoal sensivel, em tabela separada com RLS propria (dono + DP/RH).
+export interface EmployeeConfidential {
+  employee_id: string;
+  cpf?: string | null;
+  updated_at?: string | null;
+  updated_by?: string | null;
 }
 
 export interface CampaignBanner {

@@ -38,6 +38,7 @@ import {
   type DpVacationRequest,
   type DpPayslip,
   type DpEpiAssignment,
+  type EmployeeConfidential,
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
 import { SignaturePad } from '@/components/SignaturePad';
@@ -57,6 +58,13 @@ export function DepartmentPersonnel({
 
   const [currentTime, setCurrentTime] = useState(new Date());
   const [loading, setLoading] = useState(true);
+
+  /*
+    CPF nao vem mais junto de employees (aquela tabela e lida por todo
+    colaborador). Vem de employee_confidential, cuja RLS devolve so a
+    propria linha para quem nao e DP/RH.
+  */
+  const [cpfMap, setCpfMap] = useState<Record<string, string>>({});
 
   // Time Records State
   const [todayRecord, setTodayRecord] = useState<TimeRecord | null>(null);
@@ -268,6 +276,21 @@ export function DepartmentPersonnel({
 
       const { data: eData } = await epiQuery;
       if (eData) setEpis(eData as DpEpiAssignment[]);
+
+      // 8. CPFs. Sem filtro no client: a politica decide o que volta.
+      const { data: confData } = await supabase
+        .from('employee_confidential')
+        .select('employee_id, cpf');
+
+      if (confData) {
+        setCpfMap(
+          Object.fromEntries(
+            (confData as EmployeeConfidential[])
+              .filter((c) => c.cpf)
+              .map((c) => [c.employee_id, c.cpf as string])
+          )
+        );
+      }
     } catch (err) {
       console.error('Erro ao carregar dados de DP:', err);
     } finally {
@@ -278,6 +301,12 @@ export function DepartmentPersonnel({
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Retorna vazio quando o usuario nao tem permissao de ver aquele CPF.
+  const cpfOf = useCallback(
+    (empId?: string | null) => (empId ? cpfMap[empId] || '' : ''),
+    [cpfMap]
+  );
 
   // Helper calculation
   const calculateTotalMinutes = (
@@ -446,7 +475,7 @@ export function DepartmentPersonnel({
     setUploadingPay(true);
     try {
       const fileExt = payFile.name.split('.').pop()?.toLowerCase() || 'pdf';
-      const cleanDoc = (targetEmp.cpf || targetEmp.name).replace(/\D/g, '') || targetEmp.id.slice(0, 6);
+      const cleanDoc = (cpfOf(targetEmp.id) || targetEmp.name).replace(/\D/g, '') || targetEmp.id.slice(0, 6);
       const cleanFileName = `holerite_${cleanDoc}_${payMonth}_${Date.now()}.${fileExt}`;
       const filePath = `payslips/${cleanFileName}`;
 
@@ -471,7 +500,7 @@ export function DepartmentPersonnel({
         net_amount: isNaN(netNum as number) ? null : netNum,
         gross_amount: isNaN(grossNum as number) ? null : grossNum,
         deductions_amount: isNaN(dedNum as number) ? null : dedNum,
-        employee_cpf: targetEmp.cpf || null,
+        employee_cpf: cpfOf(targetEmp.id) || null,
         company_legal_name: targetEmp.legal_company_name || targetEmp.company?.legal_name || targetEmp.company?.name || null,
         created_by: currentEmployee?.id,
       });
@@ -488,7 +517,7 @@ export function DepartmentPersonnel({
         read: false,
       });
 
-      alert(`Holerite de ${targetEmp.name} (CPF: ${targetEmp.cpf || 'Não cadastrado'} • Empresa: ${targetEmp.legal_company_name || targetEmp.company?.name || 'Órbita'}) publicado com sucesso!`);
+      alert(`Holerite de ${targetEmp.name} (CPF: ${cpfOf(targetEmp.id) || 'Não cadastrado'} • Empresa: ${targetEmp.legal_company_name || targetEmp.company?.name || 'Órbita'}) publicado com sucesso!`);
       setShowUploadPayslipModal(false);
       setPayFile(null);
       setPayNetAmount('');
@@ -1292,7 +1321,7 @@ export function DepartmentPersonnel({
               const matchMonth = !payslipMonthFilter || p.reference_month === payslipMonthFilter;
               const q = payslipSearch.toLowerCase().trim();
               const empName = p.employee?.name?.toLowerCase() || '';
-              const empCpf = (p.employee_cpf || p.employee?.cpf || '').toLowerCase();
+              const empCpf = (p.employee_cpf || cpfOf(p.employee_id) || '').toLowerCase();
               const companyName = (p.company_legal_name || p.employee?.legal_company_name || p.employee?.company?.name || '').toLowerCase();
               const matchSearch = !q || empName.includes(q) || empCpf.includes(q) || companyName.includes(q) || p.reference_month.includes(q);
               return matchMonth && matchSearch;
@@ -1310,13 +1339,13 @@ export function DepartmentPersonnel({
                   const matchMonth = !payslipMonthFilter || p.reference_month === payslipMonthFilter;
                   const q = payslipSearch.toLowerCase().trim();
                   const empName = p.employee?.name?.toLowerCase() || '';
-                  const empCpf = (p.employee_cpf || p.employee?.cpf || '').toLowerCase();
+                  const empCpf = (p.employee_cpf || cpfOf(p.employee_id) || '').toLowerCase();
                   const companyName = (p.company_legal_name || p.employee?.legal_company_name || p.employee?.company?.name || '').toLowerCase();
                   const matchSearch = !q || empName.includes(q) || empCpf.includes(q) || companyName.includes(q) || p.reference_month.includes(q);
                   return matchMonth && matchSearch;
                 }).map((p) => {
                   const targetEmp = p.employee || employees.find((e) => e.id === p.employee_id);
-                  const cpfDisplay = p.employee_cpf || targetEmp?.cpf || 'CPF não informado';
+                  const cpfDisplay = p.employee_cpf || cpfOf(targetEmp?.id) || 'CPF não informado';
                   const legalCompany = p.company_legal_name || targetEmp?.legal_company_name || targetEmp?.company?.legal_name || targetEmp?.company?.name || 'Órbita Comércio';
                   const payslipLabelMap: Record<string, string> = {
                     mensal: 'Folha Mensal',
@@ -1570,7 +1599,7 @@ export function DepartmentPersonnel({
 
               const targetEmp = e.employee || employees.find((emp) => emp.id === e.employee_id);
               const empName = (targetEmp?.name || '').toLowerCase();
-              const empCpf = (targetEmp?.cpf || '').toLowerCase();
+              const empCpf = (cpfOf(targetEmp?.id) || '').toLowerCase();
               const itemName = (e.item_name || '').toLowerCase();
               const caNum = (e.ca_number || '').toLowerCase();
               return empName.includes(q) || empCpf.includes(q) || itemName.includes(q) || caNum.includes(q);
@@ -1596,7 +1625,7 @@ export function DepartmentPersonnel({
 
                   const targetEmp = e.employee || employees.find((emp) => emp.id === e.employee_id);
                   const empName = (targetEmp?.name || '').toLowerCase();
-                  const empCpf = (targetEmp?.cpf || '').toLowerCase();
+                  const empCpf = (cpfOf(targetEmp?.id) || '').toLowerCase();
                   const itemName = (e.item_name || '').toLowerCase();
                   const caNum = (e.ca_number || '').toLowerCase();
                   return empName.includes(q) || empCpf.includes(q) || itemName.includes(q) || caNum.includes(q);
@@ -1654,7 +1683,7 @@ export function DepartmentPersonnel({
                               {targetEmp?.name || 'Colaborador'}
                             </span>
                             <span className="font-mono text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-800/40">
-                              CPF: {targetEmp?.cpf || 'Não cadastrado'}
+                              CPF: {cpfOf(targetEmp?.id) || 'Não cadastrado'}
                             </span>
                             <span className="text-indigo-300 flex items-center gap-1">
                               <Building2 className="w-3 h-3" />
@@ -1985,7 +2014,7 @@ export function DepartmentPersonnel({
               if (!q) return true;
 
               const empName = (targetEmp?.name || '').toLowerCase();
-              const empCpf = (targetEmp?.cpf || '').toLowerCase();
+              const empCpf = (cpfOf(targetEmp?.id) || '').toLowerCase();
               const cid = (cert.cid || '').toLowerCase();
               const docName = (cert.doctor_name || '').toLowerCase();
               const crm = (cert.doctor_crm || '').toLowerCase();
@@ -2015,7 +2044,7 @@ export function DepartmentPersonnel({
                   if (!q) return true;
 
                   const empName = (targetEmp?.name || '').toLowerCase();
-                  const empCpf = (targetEmp?.cpf || '').toLowerCase();
+                  const empCpf = (cpfOf(targetEmp?.id) || '').toLowerCase();
                   const cid = (cert.cid || '').toLowerCase();
                   const docName = (cert.doctor_name || '').toLowerCase();
                   const crm = (cert.doctor_crm || '').toLowerCase();
@@ -2081,7 +2110,7 @@ export function DepartmentPersonnel({
                           {/* Identification: CPF & Store */}
                           <div className="flex items-center gap-3 flex-wrap text-xs text-slate-400">
                             <span className="font-mono text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-800/40 font-semibold">
-                              CPF: {targetEmp?.cpf || 'Não informado'}
+                              CPF: {cpfOf(targetEmp?.id) || 'Não informado'}
                             </span>
                             <span className="text-indigo-300 flex items-center gap-1">
                               <Building2 className="w-3 h-3" />
@@ -2405,7 +2434,7 @@ export function DepartmentPersonnel({
                   <option value="">Selecione o colaborador...</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.name} {emp.cpf ? `(CPF: ${emp.cpf})` : ''} • {emp.position || 'Geral'} • {emp.legal_company_name || emp.company?.name || 'Órbita'}
+                      {emp.name} {cpfOf(emp.id) ? `(CPF: ${cpfOf(emp.id)})` : ''} • {emp.position || 'Geral'} • {emp.legal_company_name || emp.company?.name || 'Órbita'}
                     </option>
                   ))}
                 </select>
@@ -2549,7 +2578,7 @@ export function DepartmentPersonnel({
       {/* MODAL: VISUALIZADOR DE TERMO DIGITAL DE EPI (CERTIFICADO OFICIAL) */}
       {viewingTermEpi && (() => {
         const targetEmp = viewingTermEpi.employee || employees.find((emp) => emp.id === viewingTermEpi.employee_id);
-        const cpfDisplay = targetEmp?.cpf || 'Não cadastrado';
+        const cpfDisplay = cpfOf(targetEmp?.id) || 'Não cadastrado';
         const companyName = targetEmp?.legal_company_name || targetEmp?.company?.legal_name || targetEmp?.company?.name || 'Órbita Comércio e Serviços Ltda';
 
         return (
@@ -3042,7 +3071,7 @@ export function DepartmentPersonnel({
                   <option value="">Selecione o colaborador...</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.name} {emp.cpf ? `(CPF: ${emp.cpf})` : '(Sem CPF)'} • {emp.legal_company_name || emp.company?.legal_name || emp.company?.name || 'Órbita'}
+                      {emp.name} {cpfOf(emp.id) ? `(CPF: ${cpfOf(emp.id)})` : '(Sem CPF)'} • {emp.legal_company_name || emp.company?.legal_name || emp.company?.name || 'Órbita'}
                     </option>
                   ))}
                 </select>
@@ -3052,7 +3081,7 @@ export function DepartmentPersonnel({
               {(() => {
                 const sel = employees.find((e) => e.id === payEmpId);
                 if (!sel) return null;
-                const hasCpf = Boolean(sel.cpf);
+                const hasCpf = Boolean(cpfOf(sel.id));
                 const hasCompany = Boolean(sel.legal_company_name || sel.company?.legal_name || sel.company?.name);
 
                 return (
@@ -3072,7 +3101,7 @@ export function DepartmentPersonnel({
                         <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border ${
                           hasCpf ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/50' : 'bg-red-950/50 text-red-300 border-red-800/50'
                         }`}>
-                          CPF: {sel.cpf || 'Não cadastrado'}
+                          CPF: {cpfOf(sel.id) || 'Não cadastrado'}
                         </span>
                       </div>
                     </div>

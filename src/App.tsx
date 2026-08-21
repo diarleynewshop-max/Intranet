@@ -547,7 +547,7 @@ function App() {
               onResetInitialTarget={() => setChatTargetEmployee(null)}
             />
           )}
-          {view === 'employees' && <Employees employees={employees} onRefresh={refreshEmployees} />}
+          {view === 'employees' && <Employees employees={employees} onRefresh={refreshEmployees} currentEmployee={currentEmployee} />}
           {view === 'companies' && <Companies employees={employees} onRefresh={refreshEmployees} />}
 
           {view === 'profile' && (

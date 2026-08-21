@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Plus,
   X,
@@ -25,11 +25,14 @@ import {
   roleColors,
   roleOrder,
   roleHierarchy,
+  type EmployeeConfidential,
 } from '@/lib/supabase';
+import { hasPermission } from '@/lib/permissions';
 
 interface Props {
   employees: Employee[];
   onRefresh: () => void;
+  currentEmployee: Employee | null;
 }
 
 const PRESET_AVATARS = [
@@ -49,8 +52,35 @@ const formatCPF = (val: string) => {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
 };
 
-export function Employees({ employees, onRefresh }: Props) {
+export function Employees({ employees, onRefresh, currentEmployee }: Props) {
+  /*
+    CPF so aparece para DP/RH (mesmo nivel de manage_dp). Esta tela e o
+    diretorio geral, aberto a qualquer colaborador — antes ela estampava o
+    CPF de todo mundo no cartao.
+  */
+  const canSeeCpf = hasPermission(currentEmployee?.role, 'manage_dp');
+  const [cpfMap, setCpfMap] = useState<Record<string, string>>({});
   const [companies, setCompanies] = useState<Company[]>([]);
+
+  const loadCpfs = useCallback(async () => {
+    if (!canSeeCpf) { setCpfMap({}); return; }
+    const { data } = await supabase
+      .from('employee_confidential')
+      .select('employee_id, cpf');
+    if (data) {
+      setCpfMap(
+        Object.fromEntries(
+          (data as EmployeeConfidential[])
+            .filter((c) => c.cpf)
+            .map((c) => [c.employee_id, c.cpf as string])
+        )
+      );
+    }
+  }, [canSeeCpf]);
+
+  useEffect(() => {
+    loadCpfs();
+  }, [loadCpfs]);
   const [showModal, setShowModal] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
 
@@ -109,7 +139,7 @@ export function Employees({ employees, onRefresh }: Props) {
       department: emp.department || '',
       position: emp.position || '',
       companyId: emp.company_id || '',
-      cpf: emp.cpf || '',
+      cpf: cpfMap[emp.id] || '',
       legalCompanyName: emp.legal_company_name || emp.company?.legal_name || emp.company?.name || '',
       avatarUrl: emp.avatar_url || '',
       birthDate: emp.birth_date || '',
@@ -163,17 +193,37 @@ export function Employees({ employees, onRefresh }: Props) {
         department: form.department.trim() || 'Geral',
         position: form.position.trim() || null,
         company_id: form.companyId || null,
-        cpf: form.cpf.trim() || null,
         legal_company_name: form.legalCompanyName.trim() || null,
         avatar_url: finalAvatarUrl,
         birth_date: form.birthDate || null,
         admission_date: form.admissionDate || null,
       };
 
+      let savedId = editingEmployee?.id || null;
+
       if (editingEmployee) {
         await supabase.from('employees').update(payload).eq('id', editingEmployee.id);
       } else {
-        await supabase.from('employees').insert(payload);
+        const { data: created } = await supabase
+          .from('employees')
+          .insert(payload)
+          .select('id')
+          .single();
+        savedId = created?.id || null;
+      }
+
+      // CPF vive em employee_confidential; so DP/RH grava (a RLS confirma).
+      if (canSeeCpf && savedId) {
+        await supabase.from('employee_confidential').upsert(
+          {
+            employee_id: savedId,
+            cpf: form.cpf.trim() || null,
+            updated_at: new Date().toISOString(),
+            updated_by: currentEmployee?.id || null,
+          },
+          { onConflict: 'employee_id' }
+        );
+        await loadCpfs();
       }
 
       setShowModal(false);
@@ -269,9 +319,9 @@ export function Employees({ employees, onRefresh }: Props) {
             {emp.department}
           </span>
         )}
-        {emp.cpf && (
+        {canSeeCpf && cpfMap[emp.id] && (
           <span className="text-[11px] text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-800/40 font-mono">
-            CPF: {emp.cpf}
+            CPF: {cpfMap[emp.id]}
           </span>
         )}
         {(emp.legal_company_name || emp.company?.name) && (
@@ -444,6 +494,7 @@ export function Employees({ employees, onRefresh }: Props) {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
+                {canSeeCpf && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                     CPF <span className="text-red-400">*</span>
@@ -453,11 +504,11 @@ export function Employees({ employees, onRefresh }: Props) {
                     value={form.cpf}
                     onChange={(e) => setForm({ ...form, cpf: formatCPF(e.target.value) })}
                     maxLength={14}
-                    required
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:border-blue-500 transition-all"
                     placeholder="000.000.000-00"
                   />
                 </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
