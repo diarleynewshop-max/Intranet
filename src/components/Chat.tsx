@@ -465,8 +465,12 @@ export function Chat({
 
       {/* Main Container */}
       <div className="grid lg:grid-cols-12 gap-4 h-[calc(100vh-210px)] min-h-[560px]">
-        {/* Left Sidebar: Conversations & Direct Messages */}
-        <div className="lg:col-span-4 bg-[#0b1428] rounded-2xl border border-[#172545] overflow-hidden flex flex-col shadow-xl">
+        {/* Left Sidebar: Conversations & Direct Messages (Hidden on mobile when chat is active) */}
+        <div
+          className={`${
+            selectedGroupId ? 'hidden lg:flex' : 'flex'
+          } lg:col-span-4 bg-[#0b1428] rounded-2xl border border-[#172545] overflow-hidden flex-col shadow-xl h-full`}
+        >
           {/* Search & Tabs */}
           <div className="p-3 border-b border-[#172545] space-y-2.5 bg-[#070d1e]/80">
             {/* Search Input */}
@@ -630,8 +634,12 @@ export function Chat({
           </div>
         </div>
 
-        {/* Right Area: Active Chat Window */}
-        <div className="lg:col-span-8 bg-[#0b1428] rounded-2xl border border-[#172545] overflow-hidden flex flex-col shadow-xl">
+        {/* Right Area: Active Chat Window (Hidden on mobile when NO chat is selected) */}
+        <div
+          className={`${
+            !selectedGroupId ? 'hidden lg:flex' : 'flex'
+          } lg:col-span-8 bg-[#0b1428] rounded-2xl border border-[#172545] overflow-hidden flex-col shadow-xl h-full`}
+        >
           {!selectedGroup ? (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#070d1e]/40">
               <div className="w-16 h-16 rounded-3xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-4 shadow-lg">
@@ -655,34 +663,46 @@ export function Chat({
           ) : (
             <>
               {/* Chat Header */}
-              <div className="p-3.5 px-5 border-b border-[#172545] bg-[#070d1e] flex items-center justify-between shrink-0 shadow-sm">
-                <div className="flex items-center gap-3">
+              <div className="p-3.5 px-4 sm:px-5 border-b border-[#172545] bg-[#070d1e] flex items-center justify-between shrink-0 shadow-sm">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  {/* Mobile Back to List Button */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGroupId(null)}
+                    className="lg:hidden p-1.5 -ml-1 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 transition-all shrink-0"
+                    title="Voltar para a lista"
+                  >
+                    <ChevronLeft className="w-5 h-5 text-blue-400" />
+                  </button>
+
                   {selectedGroup.is_direct ? (
                     selectedPartner?.avatar_url ? (
                       <img
                         src={selectedPartner.avatar_url}
                         alt={selectedPartner.name}
-                        className="w-10 h-10 rounded-full object-cover border border-blue-400/50 shadow-sm shrink-0"
+                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-blue-400/50 shadow-sm shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shadow-sm shrink-0">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shadow-sm shrink-0">
                         {selectedPartner ? selectedPartner.name.charAt(0).toUpperCase() : '?'}
                       </div>
                     )
                   ) : (
-                    <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-sm shrink-0">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-sm shrink-0">
                       <Hash className="w-5 h-5" />
                     </div>
                   )}
 
-                  <div>
-                    <h3 className="font-bold text-white text-sm flex items-center gap-2">
-                      {selectedGroup.is_direct
-                        ? selectedPartner?.name || selectedGroup.name
-                        : selectedGroup.name}
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-white text-sm flex items-center gap-1.5 sm:gap-2 truncate">
+                      <span className="truncate">
+                        {selectedGroup.is_direct
+                          ? selectedPartner?.name || selectedGroup.name
+                          : selectedGroup.name}
+                      </span>
                       {selectedGroup.is_direct && (
-                        <span className="text-[10px] font-normal px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30">
-                          Conversa Privada
+                        <span className="hidden sm:inline-block text-[10px] font-normal px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 shrink-0">
+                          Privada
                         </span>
                       )}
                     </h3>

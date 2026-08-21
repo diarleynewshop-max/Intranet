@@ -452,8 +452,8 @@ function App() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 lg:ml-72 min-h-screen pt-16 lg:pt-0">
-        <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+      <main className="flex-1 lg:ml-72 min-h-screen pt-16 lg:pt-0 pb-24 lg:pb-8 overflow-x-hidden">
+        <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto">
           {view === 'dashboard' && (
             <Dashboard
               employees={employees}

@@ -25,9 +25,24 @@
   background: #2563eb;
 }
 
+/* Hide scrollbar utility for mobile touch tabs */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* Smooth transitions */
 * {
   @apply transition-colors duration-150;
+}
+
+/* Safe area insets for mobile */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
 /* Line clamp utility */
@@ -54,4 +69,5 @@
 .orbit-btn-primary {
   @apply bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium rounded-xl shadow-lg shadow-blue-600/25 active:scale-95 transition-all;
 }
+
 

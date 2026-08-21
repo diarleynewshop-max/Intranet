@@ -333,7 +333,7 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
       {/* Tabs & Search & Filters */}
       <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl space-y-4">
         {/* Quick Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#172545]">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar flex-nowrap pb-1 border-b border-[#172545]">
           <button
             onClick={() => setTabFilter('all')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${

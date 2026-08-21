@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   LayoutDashboard,
   Megaphone,
@@ -19,6 +19,10 @@ import {
   Landmark,
   ShieldAlert,
   Headphones,
+  Search,
+  ChevronRight,
+  Sparkles,
+  Layers,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -36,8 +40,10 @@ interface SidebarProps {
 interface NavItem {
   id: View;
   label: string;
+  shortLabel?: string;
   icon: typeof LayoutDashboard;
   badge?: string;
+  desc?: string;
 }
 
 interface NavGroup {
@@ -46,45 +52,53 @@ interface NavGroup {
   items: NavItem[];
 }
 
-const navGroups: NavGroup[] = [
+export const navGroups: NavGroup[] = [
   {
     id: 'overview',
     title: 'Visão Geral & Mural',
     items: [
-      { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
-      { id: 'announcements', label: 'Comunicados & Mural', icon: Megaphone },
-      { id: 'calendar', label: 'Agenda Corporativa', icon: CalendarDays },
-      { id: 'chat', label: 'Chat Interno', icon: MessageSquare },
+      { id: 'dashboard', label: 'Início & Painel', shortLabel: 'Início', icon: LayoutDashboard, desc: 'Visão geral da empresa' },
+      { id: 'announcements', label: 'Comunicados & Mural', shortLabel: 'Mural', icon: Megaphone, desc: 'Notícias, avisos e campanhas' },
+      { id: 'calendar', label: 'Agenda Corporativa', shortLabel: 'Agenda', icon: CalendarDays, desc: 'Eventos e convites Google' },
+      { id: 'chat', label: 'Chat Interno', shortLabel: 'Chat', icon: MessageSquare, desc: 'Mensagens diretas e canais' },
     ],
   },
   {
     id: 'people',
     title: 'Gestão de Pessoas',
     items: [
-      { id: 'rh', label: 'Recursos Humanos (RH)', icon: Briefcase },
-      { id: 'dp', label: 'Departamento Pessoal (DP)', icon: Clock },
-      { id: 'benefits', label: 'Benefícios & Reembolsos', icon: Gift },
+      { id: 'rh', label: 'Recursos Humanos (RH)', shortLabel: 'RH', icon: Briefcase, desc: 'Vagas, recrutamento e treinamentos' },
+      { id: 'dp', label: 'Departamento Pessoal (DP)', shortLabel: 'DP', icon: Clock, desc: 'Férias, holerites, ponto e atestados' },
+      { id: 'benefits', label: 'Benefícios & Reembolsos', shortLabel: 'Benefícios', icon: Gift, desc: 'Gestão e solicitação de reembolsos' },
     ],
   },
   {
     id: 'governance',
     title: 'Finanças & Governança',
     items: [
-      { id: 'payments', label: 'Pagamentos & Custos', icon: Receipt },
-      { id: 'executive', label: 'Diretoria & Governança', icon: Landmark },
-      { id: 'gris', label: 'Gestão de Riscos (GRIS)', icon: ShieldAlert },
+      { id: 'payments', label: 'Pagamentos & Custos', shortLabel: 'Pagamentos', icon: Receipt, desc: 'Orçamentos e autorizações' },
+      { id: 'executive', label: 'Diretoria & Governança', shortLabel: 'Diretoria', icon: Landmark, desc: 'OKRs, atas e indicadores executivos' },
+      { id: 'gris', label: 'Gestão de Riscos (GRIS)', shortLabel: 'Riscos', icon: ShieldAlert, desc: 'Compliance e auditorias' },
     ],
   },
   {
     id: 'operations',
     title: 'Operações & Tecnologia',
     items: [
-      { id: 'it', label: 'TI & Suporte Técnico', icon: Headphones },
-      { id: 'forms', label: 'Formulários & Arquivos', icon: FileText },
-      { id: 'employees', label: 'Funcionários', icon: Users },
-      { id: 'companies', label: 'Empresas & Lojas', icon: Store },
+      { id: 'it', label: 'TI & Suporte Técnico', shortLabel: 'TI', icon: Headphones, desc: 'Chamados e inventário de TI' },
+      { id: 'forms', label: 'Formulários & Arquivos', shortLabel: 'Formulários', icon: FileText, desc: 'Repositório e assinaturas' },
+      { id: 'employees', label: 'Funcionários', shortLabel: 'Equipe', icon: Users, desc: 'Diretório e organograma' },
+      { id: 'companies', label: 'Empresas & Lojas', shortLabel: 'Empresas', icon: Store, desc: 'Unidades e filiais' },
     ],
   },
+];
+
+// Quick bottom navigation items on mobile
+const primaryMobileTabs: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
+  { id: 'announcements', label: 'Mural', icon: Megaphone },
+  { id: 'calendar', label: 'Agenda', icon: CalendarDays },
+  { id: 'chat', label: 'Chat', icon: MessageSquare },
 ];
 
 export function Sidebar({
@@ -96,119 +110,326 @@ export function Sidebar({
   onLogout,
 }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moduleSearch, setModuleSearch] = useState('');
 
   const handleNav = (v: View) => {
     setView(v);
     setMobileOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Filter modules in mobile search
+  const allModulesList = useMemo(() => {
+    const list: (NavItem & { groupTitle: string })[] = [];
+    navGroups.forEach((g) => {
+      g.items.forEach((item) => {
+        list.push({ ...item, groupTitle: g.title });
+      });
+    });
+    return list;
+  }, []);
+
+  const filteredModules = useMemo(() => {
+    if (!moduleSearch.trim()) return allModulesList;
+    const q = moduleSearch.toLowerCase();
+    return allModulesList.filter(
+      (m) =>
+        m.label.toLowerCase().includes(q) ||
+        (m.shortLabel && m.shortLabel.toLowerCase().includes(q)) ||
+        (m.desc && m.desc.toLowerCase().includes(q)) ||
+        m.groupTitle.toLowerCase().includes(q)
+    );
+  }, [allModulesList, moduleSearch]);
+
+  const isPrimaryTabActive = primaryMobileTabs.some((t) => t.id === view);
 
   return (
     <>
-      {/* Mobile top bar */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-50 bg-[#070d1e] border-b border-[#172545] px-4 h-16 flex items-center justify-between shadow-lg">
-        <OrbitaLogo size="sm" />
-        <div className="flex items-center gap-2">
+      {/* 1. Mobile Top Header Bar */}
+      <header className="lg:hidden fixed top-0 left-0 right-0 z-40 bg-[#070d1e]/95 backdrop-blur-md border-b border-[#172545] px-3.5 h-16 flex items-center justify-between shadow-lg">
+        <div className="flex items-center gap-2 cursor-pointer" onClick={() => handleNav('dashboard')}>
+          <OrbitaLogo size="sm" />
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {/* Notifications Button */}
           <button
+            type="button"
             onClick={onOpenNotifications}
-            className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] relative transition-colors"
+            className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 relative transition-all"
+            title="Notificações"
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="w-5 h-5 text-slate-200" />
             {unreadNotificationsCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-[#070d1e]" />
+              <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-[#070d1e]"></span>
+              </span>
             )}
           </button>
+
+          {/* User Avatar Button */}
+          {currentEmployee && (
+            <button
+              type="button"
+              onClick={() => handleNav('profile')}
+              className={`p-1 rounded-full border transition-all active:scale-95 ${
+                view === 'profile'
+                  ? 'border-blue-500 ring-2 ring-blue-500/40'
+                  : 'border-[#1e2d54] hover:border-blue-400'
+              }`}
+              title="Meu Perfil"
+            >
+              {currentEmployee.avatar_url ? (
+                <img
+                  src={currentEmployee.avatar_url}
+                  alt={currentEmployee.name}
+                  className="w-7 h-7 rounded-full object-cover"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-xs">
+                  {currentEmployee.name.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </button>
+          )}
+
+          {/* Full Drawer Toggle */}
           <button
+            type="button"
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] transition-colors"
+            className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 transition-all ml-0.5"
+            aria-label="Abrir Menu de Módulos"
           >
-            {mobileOpen ? <X className="w-6 h-6 text-slate-200" /> : <Menu className="w-6 h-6 text-slate-200" />}
+            {mobileOpen ? <X className="w-6 h-6 text-blue-400" /> : <Menu className="w-6 h-6 text-slate-200" />}
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Mobile overlay */}
+      {/* 2. Mobile Bottom Navigation Tab Bar (Native App Style) */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070d1e]/95 backdrop-blur-lg border-t border-[#172545] px-2 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-2xl">
+        {primaryMobileTabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = view === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleNav(tab.id)}
+              className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl min-w-[58px] transition-all active:scale-90 relative ${
+                active ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <div
+                className={`p-1.5 rounded-xl transition-all ${
+                  active
+                    ? 'bg-blue-600/20 text-blue-400 shadow-lg shadow-blue-500/20 ring-1 ring-blue-500/40'
+                    : ''
+                }`}
+              >
+                <Icon className={`w-5 h-5 ${active ? 'stroke-[2.5]' : 'stroke-2'}`} />
+              </div>
+              <span className={`text-[10px] mt-0.5 font-medium tracking-tight ${active ? 'font-bold text-white' : 'text-slate-400'}`}>
+                {tab.label}
+              </span>
+              {active && (
+                <span className="w-1 h-1 rounded-full bg-blue-400 mt-0.5" />
+              )}
+            </button>
+          );
+        })}
+
+        {/* Mais / Módulos Button */}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl min-w-[58px] transition-all active:scale-90 relative ${
+            !isPrimaryTabActive || mobileOpen ? 'text-indigo-400' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <div
+            className={`p-1.5 rounded-xl transition-all ${
+              !isPrimaryTabActive || mobileOpen
+                ? 'bg-indigo-600/20 text-indigo-400 shadow-lg shadow-indigo-500/20 ring-1 ring-indigo-500/40'
+                : ''
+            }`}
+          >
+            <Layers className="w-5 h-5 stroke-2" />
+          </div>
+          <span
+            className={`text-[10px] mt-0.5 font-medium tracking-tight ${
+              !isPrimaryTabActive || mobileOpen ? 'font-bold text-white' : 'text-slate-400'
+            }`}
+          >
+            Módulos
+          </span>
+          {(!isPrimaryTabActive || mobileOpen) && (
+            <span className="w-1 h-1 rounded-full bg-indigo-400 mt-0.5" />
+          )}
+        </button>
+      </nav>
+
+      {/* 3. Mobile Backdrop Overlay */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 top-16 bg-black/60 backdrop-blur-xs z-40"
+          className="lg:hidden fixed inset-0 top-16 bottom-0 bg-black/75 backdrop-blur-sm z-40 transition-opacity"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
-      {/* Sidebar */}
+      {/* 4. Responsive Sidebar & Mobile Full Drawer */}
       <aside
-        className={`fixed top-0 left-0 h-full w-72 bg-[#070d1e] border-r border-[#172545] z-40 flex flex-col transition-transform duration-300 shadow-2xl ${
+        className={`fixed top-0 left-0 h-full w-80 lg:w-72 bg-[#070d1e] border-r border-[#172545] z-50 flex flex-col transition-transform duration-300 ease-out shadow-2xl ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        {/* Logo / Brand */}
-        <div className="h-20 px-6 flex items-center justify-between border-b border-[#172545] shrink-0">
+        {/* Header (Desktop + Mobile Drawer Top) */}
+        <div className="h-20 px-5 flex items-center justify-between border-b border-[#172545] shrink-0 bg-[#070d1e]">
           <OrbitaLogo size="md" />
 
-          <button
-            onClick={onOpenNotifications}
-            className="hidden lg:flex relative p-2 text-slate-400 hover:text-white hover:bg-[#142347] rounded-xl transition-colors"
-            title="Notificações"
-          >
-            <Bell className="w-5 h-5" />
-            {unreadNotificationsCount > 0 && (
-              <span className="absolute top-1 right-1 flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-[#070d1e]"></span>
-              </span>
-            )}
-          </button>
+          {/* Desktop Notifications / Mobile Close */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onOpenNotifications}
+              className="hidden lg:flex relative p-2 text-slate-400 hover:text-white hover:bg-[#142347] rounded-xl transition-colors"
+              title="Notificações"
+            >
+              <Bell className="w-5 h-5" />
+              {unreadNotificationsCount > 0 && (
+                <span className="absolute top-1 right-1 flex h-3 w-3">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500 border-2 border-[#070d1e]"></span>
+                </span>
+              )}
+            </button>
+
+            {/* Mobile Close Button */}
+            <button
+              onClick={() => setMobileOpen(false)}
+              className="lg:hidden p-2 text-slate-400 hover:text-white hover:bg-[#142347] rounded-xl transition-colors"
+              title="Fechar menu"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Nav with Unified Blocks */}
-        <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto custom-scrollbar">
-          {navGroups.map((group) => {
-            return (
-              <div key={group.id} className="space-y-1">
-                {/* Block Title Header */}
-                <div className="px-3 pb-1 flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {group.title}
-                  </span>
-                </div>
+        {/* Quick Search on Mobile Drawer */}
+        <div className="lg:hidden px-3 pt-3 pb-1 shrink-0">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={moduleSearch}
+              onChange={(e) => setModuleSearch(e.target.value)}
+              placeholder="Buscar setor ou módulo..."
+              className="w-full pl-9 pr-8 py-2 bg-[#091124] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+            />
+            {moduleSearch && (
+              <button
+                onClick={() => setModuleSearch('')}
+                className="absolute right-2.5 top-2 text-slate-400 hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
 
-                {/* Block Group Items Container */}
-                <div className="space-y-0.5 bg-[#091124]/50 p-1 rounded-2xl border border-[#142347]/60">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const active = view === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => handleNav(item.id)}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
-                          active
-                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 font-bold'
-                            : 'text-slate-400 hover:text-slate-100 hover:bg-[#121f3f]'
-                        }`}
-                      >
-                        <Icon
-                          className={`w-4 h-4 shrink-0 transition-colors ${
-                            active ? 'text-white' : 'text-slate-400 group-hover:text-blue-400'
-                          }`}
-                        />
-                        <span className="truncate flex-1 text-left">{item.label}</span>
-                        {item.badge && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold border border-blue-500/30">
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+        {/* Nav Items List */}
+        <nav className="flex-1 px-3 py-3 space-y-4 overflow-y-auto custom-scrollbar pb-24 lg:pb-4">
+          {moduleSearch.trim() ? (
+            /* Search Results on Mobile */
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 block">
+                Resultados ({filteredModules.length})
+              </span>
+              {filteredModules.length === 0 ? (
+                <div className="text-center py-8 text-slate-500 text-xs">
+                  Nenhum módulo encontrado com "{moduleSearch}".
                 </div>
-              </div>
-            );
-          })}
+              ) : (
+                filteredModules.map((item) => {
+                  const Icon = item.icon;
+                  const active = view === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => handleNav(item.id)}
+                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl text-left transition-all ${
+                        active
+                          ? 'bg-blue-600 text-white font-bold shadow-lg shadow-blue-600/30'
+                          : 'bg-[#091124] hover:bg-[#121f3f] text-slate-200 border border-[#142347]/60'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`p-2 rounded-lg ${active ? 'bg-white/20 text-white' : 'bg-[#070d1e] text-blue-400'}`}>
+                          <Icon className="w-4 h-4 shrink-0" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold truncate">{item.label}</p>
+                          <p className={`text-[10px] truncate ${active ? 'text-blue-100' : 'text-slate-400'}`}>
+                            {item.desc || item.groupTitle}
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 opacity-50 shrink-0" />
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            /* Standard Categorized Groups */
+            navGroups.map((group) => {
+              return (
+                <div key={group.id} className="space-y-1">
+                  {/* Block Title Header */}
+                  <div className="px-3 pb-1 flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      {group.title}
+                    </span>
+                  </div>
+
+                  {/* Block Group Items Container */}
+                  <div className="space-y-0.5 bg-[#091124]/50 p-1 rounded-2xl border border-[#142347]/60">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = view === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => handleNav(item.id)}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all active:scale-[0.98] ${
+                            active
+                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 font-bold'
+                              : 'text-slate-400 hover:text-slate-100 hover:bg-[#121f3f]'
+                          }`}
+                        >
+                          <Icon
+                            className={`w-4 h-4 shrink-0 transition-colors ${
+                              active ? 'text-white' : 'text-slate-400 group-hover:text-blue-400'
+                            }`}
+                          />
+                          <span className="truncate flex-1 text-left">{item.label}</span>
+                          {item.badge && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold border border-blue-500/30">
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
         </nav>
 
-        {/* Current user card */}
+        {/* Current user card footer */}
         {currentEmployee && (
-          <div className="p-3 border-t border-[#172545] shrink-0 bg-[#070d1e]/80">
+          <div className="p-3 border-t border-[#172545] shrink-0 bg-[#070d1e] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div
               onClick={() => handleNav('profile')}
               role="button"
@@ -218,7 +439,7 @@ export function Sidebar({
                   handleNav('profile');
                 }
               }}
-              className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer group ${
+              className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer group active:scale-[0.98] ${
                 view === 'profile'
                   ? 'bg-blue-600/20 border-blue-500/60 ring-1 ring-blue-500/30'
                   : 'bg-[#0b1428] border-[#172545] hover:border-blue-500/40 hover:bg-[#121f3f]'
@@ -258,7 +479,7 @@ export function Sidebar({
                     e.stopPropagation();
                     onLogout();
                   }}
-                  className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-950/40 rounded-lg transition-colors shrink-0"
+                  className="p-2 text-slate-400 hover:text-red-400 hover:bg-red-950/40 rounded-lg transition-colors shrink-0"
                   title="Sair / Trocar Conta"
                 >
                   <LogOut className="w-4 h-4" />
@@ -271,3 +492,4 @@ export function Sidebar({
     </>
   );
 }
+

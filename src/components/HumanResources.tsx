@@ -695,7 +695,7 @@ export function HumanResources({ currentEmployee, employees }: HumanResourcesPro
       </div>
 
       {/* 6 Tabs Navigation Bar */}
-      <div className="flex items-center gap-1.5 border-b border-[#172545] pb-2 overflow-x-auto">
+      <div className="flex items-center gap-1.5 border-b border-[#172545] pb-2 overflow-x-auto no-scrollbar flex-nowrap">
         <button
           onClick={() => setActiveTab('vagas')}
           className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${

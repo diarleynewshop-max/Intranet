@@ -329,7 +329,7 @@ export function RiskManagement({ currentEmployee, employees }: RiskManagementPro
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#172545] pb-2 overflow-x-auto">
+      <div className="flex items-center gap-2 border-b border-[#172545] pb-2 overflow-x-auto no-scrollbar flex-nowrap">
         <button
           onClick={() => setActiveTab('matriz')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 ${

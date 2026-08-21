@@ -575,7 +575,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#172545]">
+      <div className="flex items-center gap-2 border-b border-[#172545] pb-2 overflow-x-auto no-scrollbar flex-nowrap">
         <button
           onClick={() => setActiveTab('chamados')}
           className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
