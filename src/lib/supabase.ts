@@ -15,6 +15,9 @@ export interface Company {
   cnpj?: string | null;
   code: string | null;
   address: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logo_url?: string | null;
   created_at: string;
 }
 

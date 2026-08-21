@@ -322,8 +322,12 @@ export function Employees({ employees, onRefresh }: Props) {
                 className="w-full flex items-center justify-between p-4 hover:bg-[#121f3f] transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                    <Building2 className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-[#070d1e] border border-[#1e2d54] p-1 flex items-center justify-center shrink-0">
+                    {c.logo_url ? (
+                      <img src={c.logo_url} alt={c.name} className="w-full h-full object-contain rounded-lg" />
+                    ) : (
+                      <Building2 className="w-5 h-5 text-blue-400" />
+                    )}
                   </div>
                   <div className="text-left">
                     <h3 className="font-bold text-white text-base">
