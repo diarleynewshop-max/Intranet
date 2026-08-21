@@ -14,6 +14,7 @@ import { DepartmentPersonnel } from '@/components/DepartmentPersonnel';
 import { Benefits } from '@/components/Benefits';
 import { ExecutiveBoard } from '@/components/ExecutiveBoard';
 import { RiskManagement } from '@/components/RiskManagement';
+import { ITSupport } from '@/components/ITSupport';
 import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
 import { NotificationsModal, type NotificationItem } from '@/components/NotificationsModal';
@@ -30,11 +31,13 @@ export type View =
   | 'benefits'
   | 'executive'
   | 'gris'
+  | 'it'
   | 'forms'
   | 'chat'
   | 'employees'
   | 'companies'
   | 'profile';
+
 
 function formatRelativeTime(dateStr: string): string {
   const diffMs = Date.now() - new Date(dateStr).getTime();
@@ -499,6 +502,10 @@ function App() {
 
           {view === 'gris' && (
             <RiskManagement currentEmployee={currentEmployee} employees={employees} />
+          )}
+
+          {view === 'it' && (
+            <ITSupport currentEmployee={currentEmployee} employees={employees} />
           )}
 
           {view === 'forms' && <Forms currentEmployee={currentEmployee} />}

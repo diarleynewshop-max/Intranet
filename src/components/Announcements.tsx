@@ -55,6 +55,7 @@ import { CampaignBanner } from './CampaignBanner';
 import { BirthdayWidget } from './BirthdayWidget';
 import { RichTextEditor, RichContentRenderer } from './RichTextEditor';
 import { PollWidget } from './PollWidget';
+import { KudosWidget } from './KudosWidget';
 
 interface Props {
   currentEmployee: Employee | null;
@@ -73,7 +74,8 @@ const EMOJI_OPTIONS = [
 
 export function Announcements({ currentEmployee }: Props) {
   // Navigation Tabs
-  const [activeTab, setActiveTab] = useState<'feed' | 'birthdays' | 'campaigns' | 'polls'>('feed');
+  const [activeTab, setActiveTab] = useState<'feed' | 'birthdays' | 'kudos' | 'campaigns' | 'polls'>('feed');
+
 
   // Main Data
   const [items, setItems] = useState<Announcement[]>([]);
@@ -763,6 +765,18 @@ export function Announcements({ currentEmployee }: Props) {
         </button>
 
         <button
+          onClick={() => setActiveTab('kudos')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+            activeTab === 'kudos'
+              ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <Award className="w-4 h-4" />
+          <span>Mural de Elogios & Kudos</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('polls')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
             activeTab === 'polls'
@@ -774,6 +788,13 @@ export function Announcements({ currentEmployee }: Props) {
           <span>Enquetes & Votações</span>
         </button>
       </div>
+
+      {/* Tab: Mural de Elogios & Reconhecimento */}
+      {activeTab === 'kudos' && (
+        <div className="space-y-6">
+          <KudosWidget currentEmployee={currentEmployee} employees={employees} />
+        </div>
+      )}
 
       {/* Tab: Aniversariantes */}
       {activeTab === 'birthdays' && (

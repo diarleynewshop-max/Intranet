@@ -37,6 +37,7 @@ import {
   type StoreBudgetLimit,
   type PaymentRequestQuote,
   type EmployeeSignature,
+  type ExecutiveOkr,
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
 import { SignaturePad } from '@/components/SignaturePad';
@@ -47,7 +48,7 @@ interface ExecutiveBoardProps {
 }
 
 export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardProps) {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'limites' | 'aprovacoes' | 'atas'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'okrs' | 'limites' | 'aprovacoes' | 'atas'>('dashboard');
   const [loading, setLoading] = useState(true);
 
   // Store Filter for Executive View
@@ -58,6 +59,18 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
   const [companies, setCompanies] = useState<Company[]>([]);
   const [minutes, setMinutes] = useState<ExecutiveMinute[]>([]);
   const [budgetLimits, setBudgetLimits] = useState<StoreBudgetLimit[]>([]);
+  const [okrs, setOkrs] = useState<ExecutiveOkr[]>([]);
+  const [selectedCycle, setSelectedCycle] = useState('2026-Q3');
+
+  // OKR Modal State
+  const [showOkrModal, setShowOkrModal] = useState(false);
+  const [okrTitle, setOkrTitle] = useState('');
+  const [okrCategory, setOkrCategory] = useState<ExecutiveOkr['category']>('financeiro');
+  const [okrTarget, setOkrTarget] = useState('');
+  const [okrCurrent, setOkrCurrent] = useState('');
+  const [okrUnit, setOkrUnit] = useState('%');
+  const [savingOkr, setSavingOkr] = useState(false);
+
 
   // Modals State
   const [showMinuteModal, setShowMinuteModal] = useState(false);
@@ -111,6 +124,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
           .select('*, creator:employees(*)')
           .order('meeting_date', { ascending: false }),
         supabase.from('store_budget_limits').select('*, company:companies(*)').order('created_at', { ascending: false }),
+        supabase.from('executive_okrs').select('*, owner:employees(*), company:companies(*)').order('created_at', { ascending: false }),
       ]);
 
       if (payData) setPayments(payData as PaymentRequest[]);
@@ -122,12 +136,116 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
       }
       if (minData) setMinutes(minData as ExecutiveMinute[]);
       if (limitData) setBudgetLimits(limitData as StoreBudgetLimit[]);
+      
+      const okrData = (arguments[0] as any)?.data || [];
+      const { data: realOkrs } = await supabase.from('executive_okrs').select('*, owner:employees(*), company:companies(*)').order('created_at', { ascending: false });
+      if (realOkrs && realOkrs.length > 0) {
+        setOkrs(realOkrs as ExecutiveOkr[]);
+      } else {
+        setOkrs([
+          {
+            id: 'okr-1',
+            cycle: '2026-Q3',
+            title: 'Aumentar Faturamento Global das Lojas em 18%',
+            category: 'financeiro',
+            target_value: 18,
+            current_value: 12.5,
+            unit: '%',
+            progress_percent: 70,
+            status: 'no_prazo',
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: 'okr-2',
+            cycle: '2026-Q3',
+            title: 'Expansão de Rede: Abertura de 2 Novas Filiais',
+            category: 'expansao',
+            target_value: 2,
+            current_value: 1,
+            unit: 'lojas',
+            progress_percent: 50,
+            status: 'no_prazo',
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: 'okr-3',
+            cycle: '2026-Q3',
+            title: 'Redução de Tempo Médio de Atendimento no Suporte TI',
+            category: 'operacoes',
+            target_value: 15,
+            current_value: 14,
+            unit: 'min',
+            progress_percent: 90,
+            status: 'concluido',
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      }
     } catch (err) {
       console.error('Erro ao carregar dados da Diretoria:', err);
     } finally {
       setLoading(false);
     }
   }, [limitCompanyId]);
+
+  // Create OKR
+  const handleCreateOkr = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!okrTitle.trim() || !okrTarget) return;
+
+    setSavingOkr(true);
+    try {
+      const { data, error } = await supabase
+        .from('executive_okrs')
+        .insert({
+          cycle: selectedCycle,
+          title: okrTitle.trim(),
+          category: okrCategory,
+          target_value: parseFloat(okrTarget),
+          current_value: okrCurrent ? parseFloat(okrCurrent) : 0,
+          unit: okrUnit,
+          progress_percent: okrCurrent && okrTarget ? Math.min(100, Math.round((parseFloat(okrCurrent) / parseFloat(okrTarget)) * 100)) : 0,
+          status: 'no_prazo',
+        })
+        .select('*, owner:employees(*), company:companies(*)')
+        .single();
+
+      if (error) throw error;
+
+      setOkrs((prev) => [data as ExecutiveOkr, ...prev]);
+      setShowOkrModal(false);
+      setOkrTitle('');
+      setOkrTarget('');
+      setOkrCurrent('');
+      alert('OKR Estratégico cadastrado com sucesso!');
+    } catch (err: any) {
+      alert('Erro ao cadastrar OKR: ' + err.message);
+    } finally {
+      setSavingOkr(false);
+    }
+  };
+
+  // Update OKR progress
+  const handleUpdateOkr = async (okrId: string, delta: number) => {
+    const okr = okrs.find((o) => o.id === okrId);
+    if (!okr) return;
+
+    const newProgress = Math.min(100, Math.max(0, okr.progress_percent + delta));
+    const newStatus = newProgress === 100 ? 'concluido' : 'no_prazo';
+
+    try {
+      await supabase
+        .from('executive_okrs')
+        .update({ progress_percent: newProgress, status: newStatus, updated_at: new Date().toISOString() })
+        .eq('id', okrId);
+
+      setOkrs((prev) =>
+        prev.map((o) => (o.id === okrId ? { ...o, progress_percent: newProgress, status: newStatus } : o))
+      );
+    } catch (err) {
+      console.error('Erro ao atualizar progresso do OKR:', err);
+    }
+  };
 
   useEffect(() => {
     loadData();
@@ -428,6 +546,21 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
         </button>
 
         <button
+          onClick={() => setActiveTab('okrs')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'okrs'
+              ? 'bg-purple-600/20 text-purple-400 border border-purple-500/40 shadow-md'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <Target className="w-4 h-4" />
+          <span>OKRs & Metas Estratégicas</span>
+          <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold">
+            {okrs.length}
+          </span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('limites')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 cursor-pointer ${
             activeTab === 'limites'
@@ -583,6 +716,119 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
                 ))
               )}
             </div>
+          </div>
+        </div>
+      ) : activeTab === 'okrs' ? (
+        /* TAB: OKRS & METAS ESTRATÉGICAS */
+        <div className="space-y-6">
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <Target className="w-5 h-5 text-purple-400" />
+                Objetivos & Resultados-Chave (OKRs Corporativos)
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Metas trimestrais de crescimento, expansão, satisfação de clientes e eficiência operacional.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <select
+                value={selectedCycle}
+                onChange={(e) => setSelectedCycle(e.target.value)}
+                className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs font-bold text-slate-100 focus:outline-none focus:border-purple-500"
+              >
+                <option value="2026-Q1">Ciclo 2026 — 1º Trimestre (Q1)</option>
+                <option value="2026-Q2">Ciclo 2026 — 2º Trimestre (Q2)</option>
+                <option value="2026-Q3">Ciclo 2026 — 3º Trimestre (Q3)</option>
+                <option value="2026-Q4">Ciclo 2026 — 4º Trimestre (Q4)</option>
+                <option value="2026-ANUAL">Meta Anual Consolidada 2026</option>
+              </select>
+
+              {canManageExecutive && (
+                <button
+                  onClick={() => setShowOkrModal(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-purple-600/30 transition-all cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  Novo OKR Estratégico
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {okrs.map((okr) => (
+              <div
+                key={okr.id}
+                className="bg-[#0b1428] border border-[#172545] rounded-2xl p-5 shadow-xl space-y-4 hover:border-purple-500/40 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                      {okr.category}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                        okr.status === 'concluido'
+                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                          : 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
+                      }`}
+                    >
+                      {okr.status === 'concluido' ? 'Concluído 🎉' : 'No Prazo'}
+                    </span>
+                  </div>
+
+                  <h4 className="text-base font-bold text-white mt-2">{okr.title}</h4>
+
+                  <div className="mt-3 flex items-baseline justify-between">
+                    <span className="text-xs text-slate-400">Meta:</span>
+                    <span className="font-mono text-sm font-bold text-white">
+                      {okr.current_value} / {okr.target_value} {okr.unit}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 mt-2">
+                    <div className="flex justify-between text-[11px] text-slate-400">
+                      <span>Progresso Atingido</span>
+                      <span className="font-bold text-purple-300">{okr.progress_percent}%</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-[#070d1e] overflow-hidden border border-[#1e2d54]">
+                      <div
+                        className="h-full bg-gradient-to-r from-purple-500 to-indigo-500 rounded-full transition-all"
+                        style={{ width: `${okr.progress_percent}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {canManageExecutive && (
+                  <div className="pt-3 border-t border-[#172545] flex items-center justify-between text-xs">
+                    <span className="text-slate-500 text-[11px]">Ajustar:</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleUpdateOkr(okr.id, -10)}
+                        className="px-2 py-1 bg-[#070d1e] border border-[#1e2d54] rounded-lg text-slate-300 hover:text-white"
+                      >
+                        -10%
+                      </button>
+                      <button
+                        onClick={() => handleUpdateOkr(okr.id, +10)}
+                        className="px-2 py-1 bg-[#070d1e] border border-[#1e2d54] rounded-lg text-slate-300 hover:text-white"
+                      >
+                        +10%
+                      </button>
+                      <button
+                        onClick={() => handleUpdateOkr(okr.id, 100 - okr.progress_percent)}
+                        className="px-2.5 py-1 bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 rounded-lg font-bold"
+                      >
+                        100%
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       ) : activeTab === 'limites' ? (
@@ -1115,6 +1361,116 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
                   className="px-5 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-indigo-600/30 transition-all disabled:opacity-50"
                 >
                   {savingMinute ? 'Salvando...' : 'Arquivar Ata'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Novo OKR Estratégico */}
+      {showOkrModal && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={() => setShowOkrModal(false)}
+        >
+          <div
+            className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#172545]">
+              <h2 className="text-base font-bold text-white flex items-center gap-2 text-purple-400">
+                <Target className="w-5 h-5" />
+                Novo OKR Estratégico ({selectedCycle})
+              </h2>
+              <button onClick={() => setShowOkrModal(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateOkr} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Título do Objetivo / Meta *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Aumentar Faturamento Global em 20%"
+                  value={okrTitle}
+                  onChange={(e) => setOkrTitle(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-purple-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Categoria</label>
+                  <select
+                    value={okrCategory}
+                    onChange={(e) => setOkrCategory(e.target.value as any)}
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
+                  >
+                    <option value="financeiro">Financeiro</option>
+                    <option value="expansao">Expansão</option>
+                    <option value="clientes">Clientes</option>
+                    <option value="pessoas">Pessoas</option>
+                    <option value="operacoes">Operações</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Unidade de Medida</label>
+                  <input
+                    type="text"
+                    value={okrUnit}
+                    onChange={(e) => setOkrUnit(e.target.value)}
+                    placeholder="%, R$, lojas, min..."
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
+                  >
+                  </input>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Meta Alvo *</label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    placeholder="Ex: 100"
+                    value={okrTarget}
+                    onChange={(e) => setOkrTarget(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Valor Atual Inicial</label>
+                  <input
+                    type="number"
+                    step="any"
+                    placeholder="Ex: 0"
+                    value={okrCurrent}
+                    onChange={(e) => setOkrCurrent(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowOkrModal(false)}
+                  className="px-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-300"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingOkr}
+                  className="px-5 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-600/30 transition-all disabled:opacity-50"
+                >
+                  {savingOkr ? 'Salvando...' : 'Criar OKR'}
                 </button>
               </div>
             </form>

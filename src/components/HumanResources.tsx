@@ -54,12 +54,24 @@ import {
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
 
+import { Organogram } from './Organogram';
+import { TrainingsLMS } from './TrainingsLMS';
+
 interface HumanResourcesProps {
   currentEmployee: Employee | null;
   employees: Employee[];
 }
 
-type HRTab = 'vagas' | 'performance' | 'onboarding' | 'clima' | 'desligamentos' | 'analytics';
+type HRTab =
+  | 'vagas'
+  | 'performance'
+  | 'onboarding'
+  | 'treinamentos'
+  | 'organograma'
+  | 'clima'
+  | 'desligamentos'
+  | 'analytics';
+
 
 export function HumanResources({ currentEmployee, employees }: HumanResourcesProps) {
   const [activeTab, setActiveTab] = useState<HRTab>('vagas');
@@ -729,6 +741,30 @@ export function HumanResources({ currentEmployee, employees }: HumanResourcesPro
         </button>
 
         <button
+          onClick={() => setActiveTab('treinamentos')}
+          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'treinamentos'
+              ? 'bg-amber-600/20 text-amber-400 border border-amber-500/40 shadow-sm'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <Award className="w-4 h-4" />
+          <span>4. Universidade & Treinamentos</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('organograma')}
+          className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'organograma'
+              ? 'bg-blue-600/20 text-blue-400 border border-blue-500/40 shadow-sm'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>5. Organograma Institucional</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('clima')}
           className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
             activeTab === 'clima'
@@ -737,7 +773,7 @@ export function HumanResources({ currentEmployee, employees }: HumanResourcesPro
           }`}
         >
           <Smile className="w-4 h-4" />
-          <span>4. Pesquisa de Clima & eNPS</span>
+          <span>6. Pesquisa de Clima & eNPS</span>
         </button>
 
         <button
@@ -749,7 +785,7 @@ export function HumanResources({ currentEmployee, employees }: HumanResourcesPro
           }`}
         >
           <UserX className="w-4 h-4" />
-          <span>5. Desligamentos & Offboarding</span>
+          <span>7. Desligamentos & Offboarding</span>
         </button>
 
         {isManagerOrAdmin && (
@@ -757,12 +793,12 @@ export function HumanResources({ currentEmployee, employees }: HumanResourcesPro
             onClick={() => setActiveTab('analytics')}
             className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
               activeTab === 'analytics'
-                ? 'bg-amber-600/20 text-amber-400 border border-amber-500/40 shadow-sm'
+                ? 'bg-teal-600/20 text-teal-400 border border-teal-500/40 shadow-sm'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
             }`}
           >
             <BarChart3 className="w-4 h-4" />
-            <span>6. People Analytics</span>
+            <span>8. People Analytics</span>
           </button>
         )}
       </div>
@@ -1256,6 +1292,10 @@ export function HumanResources({ currentEmployee, employees }: HumanResourcesPro
             )}
           </div>
         </div>
+      ) : activeTab === 'treinamentos' ? (
+        <TrainingsLMS currentEmployee={currentEmployee} employees={employees} />
+      ) : activeTab === 'organograma' ? (
+        <Organogram employees={employees} companies={companies} />
       ) : activeTab === 'clima' ? (
         /* ========================================================
            ABA 4: PESQUISA DE CLIMA & ENPS

@@ -23,13 +23,22 @@ export type ResourceAction =
   | 'create_jobs'
   | 'manage_offboarding'
   | 'manage_dp'
+  | 'manage_vacations'
+  | 'manage_payslips'
+  | 'manage_epis'
+  | 'manage_it'
   | 'approve_time_adjustments'
   | 'review_medical_certificates'
   | 'manage_benefits'
+  | 'manage_reimbursements'
   | 'view_executive'
   | 'manage_executive'
+  | 'manage_okrs'
   | 'manage_risks'
-  | 'manage_audits';
+  | 'manage_audits'
+  | 'manage_whistleblower'
+  | 'manage_procedures'
+  | 'manage_trainings';
 
 export function hasPermission(role: EmployeeRole | undefined | null, action: ResourceAction): boolean {
   if (!role) return false;
@@ -58,21 +67,33 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
     case 'manage_rh':
     case 'create_jobs':
     case 'manage_offboarding':
+    case 'manage_trainings':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'manage_dp':
+    case 'manage_vacations':
+    case 'manage_payslips':
+    case 'manage_epis':
     case 'approve_time_adjustments':
     case 'review_medical_certificates':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
+    case 'manage_it':
+      return role === 'admin' || role === 'gerente' || role === 'supervisor';
     case 'manage_benefits':
+    case 'manage_reimbursements':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'view_executive':
       return role === 'admin' || role === 'gerente';
     case 'manage_executive':
+    case 'manage_okrs':
       return role === 'admin';
     case 'manage_risks':
     case 'manage_audits':
+    case 'manage_procedures':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
+    case 'manage_whistleblower':
+      return role === 'admin'; // Apenas comitê de ética / admin
     default:
       return true;
   }
 }
+

@@ -1,0 +1,1345 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  Laptop,
+  Headphones,
+  Server,
+  AlertCircle,
+  Plus,
+  Search,
+  Filter,
+  CheckCircle2,
+  Clock,
+  MessageSquare,
+  Send,
+  Star,
+  Activity,
+  HardDrive,
+  Wifi,
+  Mail,
+  Printer,
+  Key,
+  HelpCircle,
+  User,
+  Building,
+  Calendar,
+  X,
+  Sparkles,
+  Shield,
+  FileText,
+  Paperclip,
+  Check,
+  AlertTriangle,
+  RefreshCw,
+} from 'lucide-react';
+import {
+  supabase,
+  type Employee,
+  type Company,
+  type ItTicket,
+  type ItTicketMessage,
+  type ItAsset,
+  type ItSystemStatus,
+} from '@/lib/supabase';
+import { hasPermission } from '@/lib/permissions';
+
+interface ITSupportProps {
+  currentEmployee: Employee | null;
+  employees: Employee[];
+}
+
+type ITTab = 'chamados' | 'ativos' | 'status_page';
+
+const categoryIcons: Record<ItTicket['category'], any> = {
+  hardware: Laptop,
+  software: HardDrive,
+  rede: Wifi,
+  email: Mail,
+  impressora: Printer,
+  acessos: Key,
+  outros: HelpCircle,
+};
+
+const categoryLabels: Record<ItTicket['category'], string> = {
+  hardware: 'Hardware / Computador',
+  software: 'Software / Programas',
+  rede: 'Rede & Internet',
+  email: 'E-mail Corporativo',
+  impressora: 'Impressora / Periféricos',
+  acessos: 'Acessos & Senhas',
+  outros: 'Outros Assuntos',
+};
+
+const priorityLabels: Record<ItTicket['priority'], string> = {
+  baixa: 'Baixa',
+  media: 'Média',
+  alta: 'Alta',
+  critica: 'Crítica / Urgente',
+};
+
+const priorityColors: Record<ItTicket['priority'], string> = {
+  baixa: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+  media: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+  alta: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  critica: 'bg-red-500/10 text-red-400 border-red-500/30 animate-pulse',
+};
+
+const statusLabels: Record<ItTicket['status'], string> = {
+  aberto: 'Aberto / Na Fila',
+  em_atendimento: 'Em Atendimento',
+  aguardando_usuario: 'Aguardando Usuário',
+  resolvido: 'Resolvido & Concluído',
+  cancelado: 'Cancelado',
+};
+
+const statusColors: Record<ItTicket['status'], string> = {
+  aberto: 'bg-amber-950/70 text-amber-300 border-amber-800/50',
+  em_atendimento: 'bg-blue-950/70 text-blue-300 border-blue-800/50',
+  aguardando_usuario: 'bg-purple-950/70 text-purple-300 border-purple-800/50',
+  resolvido: 'bg-emerald-950/70 text-emerald-300 border-emerald-800/50',
+  cancelado: 'bg-slate-800 text-slate-400 border-slate-700',
+};
+
+export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
+  const [activeTab, setActiveTab] = useState<ITTab>('chamados');
+  const [loading, setLoading] = useState(true);
+
+  // Tickets State
+  const [tickets, setTickets] = useState<ItTicket[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [ticketSearch, setTicketSearch] = useState('');
+  const [filterCategory, setFilterCategory] = useState('todos');
+  const [filterStatus, setFilterStatus] = useState('todos');
+  const [filterMine, setFilterMine] = useState<'all' | 'mine' | 'assigned'>('all');
+
+  // Selected Ticket Modal / Chat State
+  const [selectedTicket, setSelectedTicket] = useState<ItTicket | null>(null);
+  const [ticketMessages, setTicketMessages] = useState<ItTicketMessage[]>([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
+
+  // New Ticket Modal State
+  const [showNewTicketModal, setShowNewTicketModal] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDescription, setNewDescription] = useState('');
+  const [newCategory, setNewCategory] = useState<ItTicket['category']>('hardware');
+  const [newPriority, setNewPriority] = useState<ItTicket['priority']>('media');
+  const [newCompanyId, setNewCompanyId] = useState(currentEmployee?.company_id || '');
+  const [creatingTicket, setCreatingTicket] = useState(false);
+
+  // Rating Modal
+  const [showRatingModal, setShowRatingModal] = useState(false);
+  const [ratingValue, setRatingValue] = useState(5);
+  const [ratingFeedback, setRatingFeedback] = useState('');
+  const [savingRating, setSavingRating] = useState(false);
+
+  // Assets State
+  const [assets, setAssets] = useState<ItAsset[]>([]);
+  const [assetSearch, setAssetSearch] = useState('');
+  const [showNewAssetModal, setShowNewAssetModal] = useState(false);
+  const [newAssetTag, setNewAssetTag] = useState('');
+  const [newAssetName, setNewAssetName] = useState('');
+  const [newAssetType, setNewAssetType] = useState<ItAsset['type']>('notebook');
+  const [newAssetModel, setNewAssetModel] = useState('');
+  const [newAssetSerial, setNewAssetSerial] = useState('');
+  const [newAssetAssignee, setNewAssetAssignee] = useState('');
+  const [newAssetCompany, setNewAssetCompany] = useState('');
+  const [savingAsset, setSavingAsset] = useState(false);
+
+  // Status Page State
+  const [systemStatuses, setSystemStatuses] = useState<ItSystemStatus[]>([]);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+  const [newIncidentMessage, setNewIncidentMessage] = useState('');
+  const [newStatusValue, setNewStatusValue] = useState<ItSystemStatus['status']>('operacional');
+
+  const canManageIT = hasPermission(currentEmployee?.role, 'manage_it');
+
+  // Load Data
+  const loadData = useCallback(async () => {
+    if (!currentEmployee) return;
+    setLoading(true);
+    try {
+      const [
+        { data: ticketsData },
+        { data: companiesData },
+        { data: assetsData },
+        { data: statusData },
+      ] = await Promise.all([
+        supabase
+          .from('it_tickets')
+          .select('*, requester:employees!requester_id(*), assignee:employees!assigned_to(*), company:companies(*)')
+          .order('created_at', { ascending: false }),
+        supabase.from('companies').select('*').order('name'),
+        supabase
+          .from('it_assets')
+          .select('*, assigned_employee:employees!assigned_to(*), company:companies(*)')
+          .order('created_at', { ascending: false }),
+        supabase.from('it_system_status').select('*').order('category'),
+      ]);
+
+      if (ticketsData) setTickets(ticketsData as ItTicket[]);
+      if (companiesData) setCompanies(companiesData as Company[]);
+      if (assetsData) setAssets(assetsData as ItAsset[]);
+      if (statusData && statusData.length > 0) {
+        setSystemStatuses(statusData as ItSystemStatus[]);
+      } else {
+        // Fallback default sample statuses
+        setSystemStatuses([
+          {
+            id: 'sample-1',
+            service_name: 'ERP Corporativo & Faturamento',
+            category: 'core',
+            status: 'operacional',
+            uptime_percent: 99.9,
+            incident_message: 'Todos os sistemas operando com desempenho normal.',
+            updated_at: new Date().toISOString(),
+          },
+          {
+            id: 'sample-2',
+            service_name: 'PDVs & Caixas das Lojas',
+            category: 'lojas',
+            status: 'operacional',
+            uptime_percent: 99.8,
+            incident_message: 'Sincronização em tempo real ativa.',
+            updated_at: new Date().toISOString(),
+          },
+          {
+            id: 'sample-3',
+            service_name: 'Servidor de E-mails & Comunicação',
+            category: 'comunicacao',
+            status: 'operacional',
+            uptime_percent: 100.0,
+            incident_message: 'Sem interrupções.',
+            updated_at: new Date().toISOString(),
+          },
+          {
+            id: 'sample-4',
+            service_name: 'Links de Internet das Filiais',
+            category: 'infra',
+            status: 'operacional',
+            uptime_percent: 99.95,
+            incident_message: 'Rede estável.',
+            updated_at: new Date().toISOString(),
+          },
+        ]);
+      }
+    } catch (err) {
+      console.error('Erro ao carregar dados de TI:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [currentEmployee]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Load Messages for Selected Ticket
+  const loadTicketMessages = useCallback(async (ticketId: string) => {
+    try {
+      const { data } = await supabase
+        .from('it_ticket_messages')
+        .select('*, sender:employees(*)')
+        .eq('ticket_id', ticketId)
+        .order('created_at', { ascending: true });
+      if (data) setTicketMessages(data as ItTicketMessage[]);
+    } catch (err) {
+      console.error('Erro ao carregar mensagens:', err);
+    }
+  }, []);
+
+  const handleOpenTicketDetails = (ticket: ItTicket) => {
+    setSelectedTicket(ticket);
+    loadTicketMessages(ticket.id);
+  };
+
+  // Create Ticket
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentEmployee || !newTitle.trim() || !newDescription.trim()) return;
+
+    setCreatingTicket(true);
+    try {
+      const { data, error } = await supabase
+        .from('it_tickets')
+        .insert({
+          title: newTitle.trim(),
+          description: newDescription.trim(),
+          category: newCategory,
+          priority: newPriority,
+          requester_id: currentEmployee.id,
+          company_id: newCompanyId || null,
+          status: 'aberto',
+        })
+        .select('*, requester:employees!requester_id(*), company:companies(*)')
+        .single();
+
+      if (error) throw error;
+
+      // Notify IT Admins
+      const itAdmins = employees.filter((e) => e.role === 'admin' || e.role === 'gerente');
+      for (const admin of itAdmins.slice(0, 3)) {
+        await supabase.from('notifications').insert({
+          employee_id: admin.id,
+          type: 'ticket',
+          title: `Novo Chamado #${data.ticket_number || ''}: ${newTitle}`,
+          subtitle: `${currentEmployee.name} abriu um chamado com prioridade ${priorityLabels[newPriority]}.`,
+          target_view: 'it',
+          read: false,
+          metadata: { ticket_id: data.id },
+        });
+      }
+
+      setTickets((prev) => [data as ItTicket, ...prev]);
+      setShowNewTicketModal(false);
+      setNewTitle('');
+      setNewDescription('');
+      alert('Chamado de TI aberto com sucesso! Nossa equipe técnica já foi notificada.');
+    } catch (err: any) {
+      alert('Erro ao abrir chamado: ' + err.message);
+    } finally {
+      setCreatingTicket(false);
+    }
+  };
+
+  // Send Message in Ticket
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket || !currentEmployee || !newMessage.trim()) return;
+
+    setSendingMessage(true);
+    try {
+      const { data, error } = await supabase
+        .from('it_ticket_messages')
+        .insert({
+          ticket_id: selectedTicket.id,
+          sender_id: currentEmployee.id,
+          message: newMessage.trim(),
+        })
+        .select('*, sender:employees(*)')
+        .single();
+
+      if (error) throw error;
+
+      setTicketMessages((prev) => [...prev, data as ItTicketMessage]);
+      setNewMessage('');
+
+      // Auto update status if IT responded
+      if (canManageIT && selectedTicket.status === 'aberto') {
+        await supabase
+          .from('it_tickets')
+          .update({ status: 'em_atendimento', assigned_to: currentEmployee.id })
+          .eq('id', selectedTicket.id);
+
+        setSelectedTicket((prev) => (prev ? { ...prev, status: 'em_atendimento', assigned_to: currentEmployee.id } : null));
+        setTickets((prev) =>
+          prev.map((t) => (t.id === selectedTicket.id ? { ...t, status: 'em_atendimento', assigned_to: currentEmployee.id } : t))
+        );
+      }
+    } catch (err: any) {
+      alert('Erro ao enviar mensagem: ' + err.message);
+    } finally {
+      setSendingMessage(false);
+    }
+  };
+
+  // Update Ticket Status
+  const handleUpdateTicketStatus = async (ticketId: string, newStatus: ItTicket['status']) => {
+    try {
+      const payload: any = {
+        status: newStatus,
+        updated_at: new Date().toISOString(),
+      };
+      if (newStatus === 'resolvido') {
+        payload.resolved_at = new Date().toISOString();
+      }
+
+      const { error } = await supabase.from('it_tickets').update(payload).eq('id', ticketId);
+      if (error) throw error;
+
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, status: newStatus, resolved_at: payload.resolved_at || t.resolved_at } : t))
+      );
+      if (selectedTicket?.id === ticketId) {
+        setSelectedTicket((prev) => (prev ? { ...prev, status: newStatus } : null));
+      }
+
+      // Notify requester
+      if (selectedTicket && selectedTicket.requester_id !== currentEmployee?.id) {
+        await supabase.from('notifications').insert({
+          employee_id: selectedTicket.requester_id,
+          type: 'ticket',
+          title: `Chamado #${selectedTicket.ticket_number || ''}: ${statusLabels[newStatus]}`,
+          subtitle: `O status do seu chamado foi atualizado para ${statusLabels[newStatus]}.`,
+          target_view: 'it',
+          read: false,
+          metadata: { ticket_id: ticketId, status: newStatus },
+        });
+      }
+
+      if (newStatus === 'resolvido' && selectedTicket?.requester_id === currentEmployee?.id) {
+        setShowRatingModal(true);
+      }
+    } catch (err: any) {
+      alert('Erro ao atualizar status: ' + err.message);
+    }
+  };
+
+  // Save Rating
+  const handleSaveRating = async () => {
+    if (!selectedTicket) return;
+    setSavingRating(true);
+    try {
+      await supabase
+        .from('it_tickets')
+        .update({
+          rating: ratingValue,
+          rating_feedback: ratingFeedback.trim() || null,
+        })
+        .eq('id', selectedTicket.id);
+
+      setSelectedTicket((prev) => (prev ? { ...prev, rating: ratingValue, rating_feedback: ratingFeedback } : null));
+      setTickets((prev) =>
+        prev.map((t) => (t.id === selectedTicket.id ? { ...t, rating: ratingValue, rating_feedback: ratingFeedback } : t))
+      );
+      setShowRatingModal(false);
+      alert('Obrigado pela sua avaliação! Sua opinião ajuda a aprimorar nosso suporte.');
+    } catch (err: any) {
+      alert('Erro ao salvar avaliação: ' + err.message);
+    } finally {
+      setSavingRating(false);
+    }
+  };
+
+  // Create Asset
+  const handleCreateAsset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAssetTag.trim() || !newAssetName.trim()) return;
+
+    setSavingAsset(true);
+    try {
+      const { data, error } = await supabase
+        .from('it_assets')
+        .insert({
+          asset_tag: newAssetTag.trim().toUpperCase(),
+          name: newAssetName.trim(),
+          type: newAssetType,
+          brand_model: newAssetModel.trim() || null,
+          serial_number: newAssetSerial.trim() || null,
+          assigned_to: newAssetAssignee || null,
+          company_id: newAssetCompany || null,
+          status: newAssetAssignee ? 'em_uso' : 'disponivel',
+        })
+        .select('*, assigned_employee:employees!assigned_to(*), company:companies(*)')
+        .single();
+
+      if (error) throw error;
+
+      setAssets((prev) => [data as ItAsset, ...prev]);
+      setShowNewAssetModal(false);
+      setNewAssetTag('');
+      setNewAssetName('');
+      setNewAssetModel('');
+      setNewAssetSerial('');
+      setNewAssetAssignee('');
+      alert('Ativo de TI cadastrado com sucesso!');
+    } catch (err: any) {
+      alert('Erro ao cadastrar ativo: ' + err.message);
+    } finally {
+      setSavingAsset(false);
+    }
+  };
+
+  // Filtered Tickets
+  const filteredTickets = useMemo(() => {
+    return tickets.filter((t) => {
+      const matchesSearch =
+        t.title.toLowerCase().includes(ticketSearch.toLowerCase()) ||
+        t.description.toLowerCase().includes(ticketSearch.toLowerCase()) ||
+        t.ticket_number?.toString().includes(ticketSearch) ||
+        t.requester?.name.toLowerCase().includes(ticketSearch.toLowerCase());
+
+      const matchesCat = filterCategory === 'todos' || t.category === filterCategory;
+      const matchesStatus = filterStatus === 'todos' || t.status === filterStatus;
+
+      let matchesMine = true;
+      if (filterMine === 'mine') matchesMine = t.requester_id === currentEmployee?.id;
+      if (filterMine === 'assigned') matchesMine = t.assigned_to === currentEmployee?.id;
+
+      return matchesSearch && matchesCat && matchesStatus && matchesMine;
+    });
+  }, [tickets, ticketSearch, filterCategory, filterStatus, filterMine, currentEmployee]);
+
+  // Filtered Assets
+  const filteredAssets = useMemo(() => {
+    return assets.filter((a) => {
+      return (
+        a.asset_tag.toLowerCase().includes(assetSearch.toLowerCase()) ||
+        a.name.toLowerCase().includes(assetSearch.toLowerCase()) ||
+        (a.brand_model && a.brand_model.toLowerCase().includes(assetSearch.toLowerCase())) ||
+        (a.assigned_employee && a.assigned_employee.name.toLowerCase().includes(assetSearch.toLowerCase()))
+      );
+    });
+  }, [assets, assetSearch]);
+
+  // Status Page counters
+  const openTicketsCount = tickets.filter((t) => t.status === 'aberto' || t.status === 'em_atendimento').length;
+  const criticalTicketsCount = tickets.filter((t) => t.priority === 'critica' && t.status !== 'resolvido').length;
+  const inUseAssetsCount = assets.filter((a) => a.status === 'em_uso').length;
+
+  return (
+    <div className="space-y-8 animate-fadeIn">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#172545] pb-6">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+              <Headphones className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-white tracking-tight">TI & Suporte / Helpdesk</h1>
+              <p className="text-slate-400 text-sm mt-0.5">
+                Central de chamados técnicos, inventário de ativos corporativos e monitoramento de sistemas.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 flex-wrap">
+          <button
+            onClick={() => setShowNewTicketModal(true)}
+            className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-medium rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            Abrir Chamado de TI
+          </button>
+          {canManageIT && activeTab === 'ativos' && (
+            <button
+              onClick={() => setShowNewAssetModal(true)}
+              className="px-4 py-2.5 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-200 text-sm font-medium rounded-xl transition-all flex items-center gap-2"
+            >
+              <HardDrive className="w-4 h-4 text-emerald-400" />
+              Novo Ativo / Equipamento
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Chamados em Aberto</span>
+            <div className="p-2 bg-amber-500/10 rounded-xl text-amber-400 border border-amber-500/20">
+              <Clock className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-extrabold text-white mt-3">{openTicketsCount}</p>
+          <span className="text-xs text-amber-400/80 mt-1 block">Aguardando atendimento técnico</span>
+        </div>
+
+        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Chamados Críticos</span>
+            <div className="p-2 bg-red-500/10 rounded-xl text-red-400 border border-red-500/20">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-extrabold text-white mt-3">{criticalTicketsCount}</p>
+          <span className="text-xs text-red-400/80 mt-1 block">Alta prioridade / Urgência</span>
+        </div>
+
+        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Ativos em Uso</span>
+            <div className="p-2 bg-blue-500/10 rounded-xl text-blue-400 border border-blue-500/20">
+              <Laptop className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-extrabold text-white mt-3">{inUseAssetsCount}</p>
+          <span className="text-xs text-slate-400 mt-1 block">Dispositivos distribuídos</span>
+        </div>
+
+        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Status Geral</span>
+            <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
+              <Activity className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2 mt-3">
+            <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
+            <p className="text-2xl font-bold text-emerald-400">100% Operacional</p>
+          </div>
+          <span className="text-xs text-emerald-400/80 mt-1 block">Todos os serviços online</span>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex items-center gap-2 border-b border-[#172545]">
+        <button
+          onClick={() => setActiveTab('chamados')}
+          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === 'chamados'
+              ? 'border-blue-500 text-blue-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Headphones className="w-4 h-4" />
+          Fila de Chamados & Helpdesk
+          <span className="ml-1.5 px-2 py-0.5 text-xs bg-[#172545] rounded-full text-slate-300">
+            {tickets.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('ativos')}
+          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === 'ativos'
+              ? 'border-blue-500 text-blue-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <HardDrive className="w-4 h-4" />
+          Inventário de Ativos de TI
+          <span className="ml-1.5 px-2 py-0.5 text-xs bg-[#172545] rounded-full text-slate-300">
+            {assets.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('status_page')}
+          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === 'status_page'
+              ? 'border-blue-500 text-blue-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Server className="w-4 h-4" />
+          Status Page dos Sistemas
+        </button>
+      </div>
+
+      {/* TAB 1: CHAMADOS */}
+      {activeTab === 'chamados' && (
+        <div className="space-y-6">
+          {/* Filters Bar */}
+          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="relative flex-1 w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Buscar chamado por título, descrição, número ou solicitante..."
+                value={ticketSearch}
+                onChange={(e) => setTicketSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <div className="flex items-center gap-3 flex-wrap w-full md:w-auto">
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                className="px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+              >
+                <option value="todos">Todas as Categorias</option>
+                <option value="hardware">Hardware</option>
+                <option value="software">Software</option>
+                <option value="rede">Rede & Internet</option>
+                <option value="email">E-mail</option>
+                <option value="impressora">Impressoras</option>
+                <option value="acessos">Acessos & Senhas</option>
+              </select>
+
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+              >
+                <option value="todos">Todos os Status</option>
+                <option value="aberto">Abertos</option>
+                <option value="em_atendimento">Em Atendimento</option>
+                <option value="resolvido">Resolvidos</option>
+              </select>
+
+              <div className="flex bg-[#070d1e] p-1 rounded-xl border border-[#1e2d54]">
+                <button
+                  type="button"
+                  onClick={() => setFilterMine('all')}
+                  className={`px-3 py-1 text-xs rounded-lg transition-all ${
+                    filterMine === 'all' ? 'bg-blue-600 text-white font-medium shadow-xs' : 'text-slate-400'
+                  }`}
+                >
+                  Todos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterMine('mine')}
+                  className={`px-3 py-1 text-xs rounded-lg transition-all ${
+                    filterMine === 'mine' ? 'bg-blue-600 text-white font-medium shadow-xs' : 'text-slate-400'
+                  }`}
+                >
+                  Meus Chamados
+                </button>
+                {canManageIT && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterMine('assigned')}
+                    className={`px-3 py-1 text-xs rounded-lg transition-all ${
+                      filterMine === 'assigned' ? 'bg-blue-600 text-white font-medium shadow-xs' : 'text-slate-400'
+                    }`}
+                  >
+                    Atribuídos a Mim
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Ticket List */}
+          {loading ? (
+            <div className="p-12 text-center text-slate-400">Carregando chamados...</div>
+          ) : filteredTickets.length === 0 ? (
+            <div className="p-12 text-center bg-[#0b1428] rounded-2xl border border-[#172545] text-slate-400">
+              <Headphones className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+              <p className="font-semibold text-slate-300">Nenhum chamado encontrado.</p>
+              <p className="text-xs text-slate-500 mt-1">Precisa de ajuda? Abra um novo chamado acima.</p>
+            </div>
+          ) : (
+            <div className="grid gap-4">
+              {filteredTickets.map((ticket) => {
+                const Icon = categoryIcons[ticket.category] || HelpCircle;
+                return (
+                  <div
+                    key={ticket.id}
+                    onClick={() => handleOpenTicketDetails(ticket)}
+                    className="bg-[#0b1428] hover:bg-[#0e1a35] border border-[#172545] hover:border-blue-500/40 rounded-2xl p-5 transition-all cursor-pointer shadow-lg group relative"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-start gap-3.5">
+                        <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] text-blue-400 shrink-0">
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-mono font-bold text-blue-400">
+                              #{ticket.ticket_number || '000'}
+                            </span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${priorityColors[ticket.priority]}`}
+                            >
+                              {priorityLabels[ticket.priority]}
+                            </span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusColors[ticket.status]}`}
+                            >
+                              {statusLabels[ticket.status]}
+                            </span>
+                            <span className="text-xs text-slate-400">
+                              • {categoryLabels[ticket.category]}
+                            </span>
+                          </div>
+
+                          <h3 className="text-base font-bold text-white group-hover:text-blue-300 transition-colors mt-1">
+                            {ticket.title}
+                          </h3>
+                          <p className="text-xs text-slate-400 line-clamp-2 mt-1">{ticket.description}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex sm:flex-col items-end justify-between text-right text-xs text-slate-400 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#172545]">
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-300 font-medium">
+                            {ticket.requester?.name || 'Colaborador'}
+                          </span>
+                          {ticket.company && (
+                            <span className="px-2 py-0.5 bg-[#070d1e] rounded text-[10px] text-slate-400 border border-[#1e2d54]">
+                              {ticket.company.name}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-slate-500 mt-1">
+                          {new Date(ticket.created_at).toLocaleDateString('pt-BR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: ATIVOS DE TI */}
+      {activeTab === 'ativos' && (
+        <div className="space-y-6">
+          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="relative flex-1 w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Buscar ativo por patrimônio (PAT-001), modelo, nome ou colaborador..."
+                value={assetSearch}
+                onChange={(e) => setAssetSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredAssets.map((asset) => (
+              <div
+                key={asset.id}
+                className="bg-[#0b1428] border border-[#172545] rounded-2xl p-5 shadow-lg space-y-4 hover:border-blue-500/30 transition-all"
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 bg-[#070d1e] rounded-xl border border-[#1e2d54] text-blue-400">
+                      <Laptop className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-mono font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
+                        {asset.asset_tag}
+                      </span>
+                      <h4 className="text-sm font-bold text-white mt-1">{asset.name}</h4>
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                      asset.status === 'em_uso'
+                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                        : asset.status === 'disponivel'
+                        ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
+                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                    }`}
+                  >
+                    {asset.status === 'em_uso' ? 'Em Uso' : asset.status === 'disponivel' ? 'Disponível' : 'Manutenção'}
+                  </span>
+                </div>
+
+                <div className="bg-[#070d1e] rounded-xl p-3 border border-[#1e2d54] space-y-1.5 text-xs">
+                  <div className="flex justify-between text-slate-400">
+                    <span>Modelo:</span>
+                    <span className="text-slate-200 font-medium">{asset.brand_model || 'Não informado'}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-400">
+                    <span>Nº Série:</span>
+                    <span className="text-slate-200 font-mono">{asset.serial_number || 'N/D'}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-400">
+                    <span>Vinculado a:</span>
+                    <span className="text-blue-300 font-semibold">
+                      {asset.assigned_employee ? asset.assigned_employee.name : 'Estoque / Sem vínculo'}
+                    </span>
+                  </div>
+                  {asset.company && (
+                    <div className="flex justify-between text-slate-400">
+                      <span>Loja / Filial:</span>
+                      <span className="text-slate-300">{asset.company.name}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: STATUS PAGE */}
+      {activeTab === 'status_page' && (
+        <div className="space-y-6">
+          <div className="bg-gradient-to-r from-emerald-950/40 via-[#0b1428] to-blue-950/30 border border-emerald-500/30 rounded-2xl p-6 shadow-xl flex items-center justify-between flex-wrap gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+                <CheckCircle2 className="w-7 h-7" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white">Todos os Sistemas Operacionais</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Monitoramento contínuo da infraestrutura, banco de dados, e-mails e PDVs.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-emerald-400 font-mono bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+              Última checagem em tempo real
+            </div>
+          </div>
+
+          <div className="grid gap-4">
+            {systemStatuses.map((sys) => (
+              <div
+                key={sys.id}
+                className="bg-[#0b1428] border border-[#172545] rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg"
+              >
+                <div className="flex items-center gap-3.5">
+                  <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] text-blue-400">
+                    <Server className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-base font-bold text-white">{sys.service_name}</h4>
+                    <p className="text-xs text-slate-400 mt-0.5">{sys.incident_message || 'Operando normalmente'}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-6">
+                  <div className="text-right">
+                    <span className="text-xs text-slate-500 block">Disponibilidade</span>
+                    <span className="text-sm font-mono font-bold text-emerald-400">{sys.uptime_percent}%</span>
+                  </div>
+
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Operacional
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: NOVO CHAMADO */}
+      {showNewTicketModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl space-y-6 animate-scaleUp my-8">
+            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                  <Headphones className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white">Abrir Chamado de Suporte TI</h3>
+                  <p className="text-xs text-slate-400">Relate o incidente ou solicitação de equipamento</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowNewTicketModal(false)}
+                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-[#121f3f] transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTicket} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Título do Chamado *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Impressora da loja não conecta ou computador travando"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Categoria *</label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value as any)}
+                    className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="hardware">Hardware / Equipamento</option>
+                    <option value="software">Software / Programa</option>
+                    <option value="rede">Rede & Internet</option>
+                    <option value="email">E-mail</option>
+                    <option value="impressora">Impressora / Periférico</option>
+                    <option value="acessos">Acessos & Senhas</option>
+                    <option value="outros">Outros</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Prioridade *</label>
+                  <select
+                    value={newPriority}
+                    onChange={(e) => setNewPriority(e.target.value as any)}
+                    className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="baixa">Baixa (Dúvidas / Não afeta trabalho)</option>
+                    <option value="media">Média (Rotina normal com lentidão)</option>
+                    <option value="alta">Alta (Impede atividade de colaborador)</option>
+                    <option value="critica">Crítica (Loja parada / Sem vendas)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Loja / Empresa</label>
+                <select
+                  value={newCompanyId}
+                  onChange={(e) => setNewCompanyId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                >
+                  <option value="">Matriz / Geral</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Descrição Detalhada do Problema *
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  placeholder="Descreva o que ocorreu, mensagens de erro que apareceram e o que já tentou fazer..."
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
+                <button
+                  type="button"
+                  onClick={() => setShowNewTicketModal(false)}
+                  className="px-5 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 font-medium text-sm rounded-xl transition-all"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingTicket}
+                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50 flex items-center gap-2"
+                >
+                  {creatingTicket ? 'Abrindo Chamado...' : 'Confirmar & Abrir Chamado'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: DETALHES & CHAT DO CHAMADO */}
+      {selectedTicket && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 animate-scaleUp my-8 flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold text-blue-400">
+                    Chamado #{selectedTicket.ticket_number || '000'}
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${priorityColors[selectedTicket.priority]}`}
+                  >
+                    {priorityLabels[selectedTicket.priority]}
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusColors[selectedTicket.status]}`}
+                  >
+                    {statusLabels[selectedTicket.status]}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white mt-1">{selectedTicket.title}</h3>
+              </div>
+              <button
+                onClick={() => setSelectedTicket(null)}
+                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-[#121f3f] transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Ticket Info Box */}
+            <div className="bg-[#070d1e] rounded-2xl p-4 border border-[#1e2d54] space-y-2 text-xs">
+              <div className="flex justify-between text-slate-400">
+                <span>Solicitante:</span>
+                <span className="text-slate-200 font-semibold">{selectedTicket.requester?.name}</span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Categoria:</span>
+                <span className="text-slate-200">{categoryLabels[selectedTicket.category]}</span>
+              </div>
+              <div className="pt-2 border-t border-[#172545] text-slate-300">
+                <span className="font-semibold text-slate-400 block mb-1">Descrição Inicial:</span>
+                {selectedTicket.description}
+              </div>
+            </div>
+
+            {/* IT Admin Status Controls */}
+            {canManageIT && (
+              <div className="flex items-center justify-between gap-2 p-3 bg-blue-950/30 rounded-xl border border-blue-800/40 text-xs">
+                <span className="font-semibold text-blue-300">Ações Técnicas de TI:</span>
+                <div className="flex items-center gap-2">
+                  {selectedTicket.status !== 'em_atendimento' && (
+                    <button
+                      onClick={() => handleUpdateTicketStatus(selectedTicket.id, 'em_atendimento')}
+                      className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium transition-all"
+                    >
+                      Assumir Atendimento
+                    </button>
+                  )}
+                  {selectedTicket.status !== 'resolvido' && (
+                    <button
+                      onClick={() => handleUpdateTicketStatus(selectedTicket.id, 'resolvido')}
+                      className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium transition-all"
+                    >
+                      Marcar como Resolvido
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Ticket Messages List */}
+            <div className="flex-1 overflow-y-auto space-y-3 p-3 bg-[#070d1e] rounded-2xl border border-[#1e2d54] min-h-[160px] max-h-[260px]">
+              {ticketMessages.length === 0 ? (
+                <div className="text-center text-slate-500 text-xs py-8">
+                  Nenhuma mensagem técnica ainda. Inicie a conversa abaixo.
+                </div>
+              ) : (
+                ticketMessages.map((msg) => {
+                  const isMine = msg.sender_id === currentEmployee?.id;
+                  return (
+                    <div key={msg.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
+                      <div
+                        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs ${
+                          isMine
+                            ? 'bg-blue-600 text-white rounded-br-none'
+                            : 'bg-[#0f1d3b] text-slate-200 border border-[#1e2d54] rounded-bl-none'
+                        }`}
+                      >
+                        <span className="font-bold block text-[10px] opacity-75 mb-0.5">
+                          {msg.sender?.name || 'Usuário'}
+                        </span>
+                        {msg.message}
+                      </div>
+                      <span className="text-[10px] text-slate-500 mt-1">
+                        {new Date(msg.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Send Message Form */}
+            {selectedTicket.status !== 'resolvido' && selectedTicket.status !== 'cancelado' ? (
+              <form onSubmit={handleSendMessage} className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Escreva uma mensagem ou instrução técnica..."
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  className="flex-1 px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingMessage || !newMessage.trim()}
+                  className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold transition-all disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            ) : (
+              <div className="p-3 bg-emerald-950/40 rounded-xl border border-emerald-800/40 text-center text-xs text-emerald-300 font-medium">
+                Chamado concluído e resolvido.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: NOVO ATIVO DE TI */}
+      {showNewAssetModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-scaleUp my-8">
+            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <Laptop className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white">Cadastrar Ativo de TI</h3>
+                  <p className="text-xs text-slate-400">Patrimônio, notebooks, monitores e periféricos</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowNewAssetModal(false)}
+                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-[#121f3f] transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateAsset} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Código Patrimônio *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: PAT-0102"
+                    value={newAssetTag}
+                    onChange={(e) => setNewAssetTag(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 uppercase font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Tipo de Ativo *</label>
+                  <select
+                    value={newAssetType}
+                    onChange={(e) => setNewAssetType(e.target.value as any)}
+                    className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="notebook">Notebook</option>
+                    <option value="desktop">Computador Desktop</option>
+                    <option value="monitor">Monitor</option>
+                    <option value="celular">Smartphone / Celular</option>
+                    <option value="chip">Chip 4G / Linha</option>
+                    <option value="impressora">Impressora</option>
+                    <option value="outro">Outro Periférico</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Nome do Dispositivo *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Dell Inspiron i5 16GB"
+                  value={newAssetName}
+                  onChange={(e) => setNewAssetName(e.target.value)}
+                  className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Marca / Modelo</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Dell / Latitude 3420"
+                    value={newAssetModel}
+                    onChange={(e) => setNewAssetModel(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Número de Série</label>
+                  <input
+                    type="text"
+                    placeholder="Ex: CN-028374-11"
+                    value={newAssetSerial}
+                    onChange={(e) => setNewAssetSerial(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Atribuir ao Colaborador
+                </label>
+                <select
+                  value={newAssetAssignee}
+                  onChange={(e) => setNewAssetAssignee(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                >
+                  <option value="">Nenhum (Disponível em Estoque)</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name} ({emp.department})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
+                <button
+                  type="button"
+                  onClick={() => setShowNewAssetModal(false)}
+                  className="px-5 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 font-medium text-sm rounded-xl transition-all"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingAsset}
+                  className="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm rounded-xl shadow-lg shadow-emerald-600/30 transition-all disabled:opacity-50"
+                >
+                  {savingAsset ? 'Salvando...' : 'Cadastrar Ativo'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: AVALIAÇÃO DE ATENDIMENTO */}
+      {showRatingModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl text-center space-y-6 animate-scaleUp">
+            <div className="w-14 h-14 bg-blue-500/20 border border-blue-500/40 rounded-2xl flex items-center justify-center mx-auto text-blue-400">
+              <Star className="w-8 h-8 fill-blue-400" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-white">Como foi seu atendimento?</h3>
+              <p className="text-xs text-slate-400 mt-1">Avalie a resolução do seu chamado de suporte</p>
+            </div>
+
+            <div className="flex items-center justify-center gap-2 py-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setRatingValue(star)}
+                  className="p-1 hover:scale-125 transition-transform"
+                >
+                  <Star
+                    className={`w-8 h-8 ${
+                      star <= ratingValue ? 'text-amber-400 fill-amber-400' : 'text-slate-600'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              rows={3}
+              placeholder="Deixe um comentário ou elogio opcional..."
+              value={ratingFeedback}
+              onChange={(e) => setRatingFeedback(e.target.value)}
+              className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 resize-none text-left"
+            />
+
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShowRatingModal(false)}
+                className="px-4 py-2 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 text-sm font-medium rounded-xl"
+              >
+                Pular
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveRating}
+                disabled={savingRating}
+                className="px-6 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/30"
+              >
+                {savingRating ? 'Enviando...' : 'Enviar Avaliação'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

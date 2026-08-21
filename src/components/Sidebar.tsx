@@ -18,6 +18,7 @@ import {
   Gift,
   Landmark,
   ShieldAlert,
+  Headphones,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -76,8 +77,9 @@ const navGroups: NavGroup[] = [
   },
   {
     id: 'operations',
-    title: 'Operações & Cadastros',
+    title: 'Operações & Tecnologia',
     items: [
+      { id: 'it', label: 'TI & Suporte Técnico', icon: Headphones },
       { id: 'forms', label: 'Formulários & Arquivos', icon: FileText },
       { id: 'employees', label: 'Funcionários', icon: Users },
       { id: 'companies', label: 'Empresas & Lojas', icon: Store },

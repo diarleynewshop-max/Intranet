@@ -656,6 +656,265 @@ export interface AuditChecklist {
   auditor?: Employee | null;
 }
 
+// --- DP: Férias, Holerite & EPIs ---
+export interface DpVacationRequest {
+  id: string;
+  employee_id: string;
+  start_date: string;
+  end_date: string;
+  days_count: number;
+  period_type: 'integral' | '1_periodo' | '2_periodo' | '3_periodo';
+  sell_days: boolean;
+  advance_thirteenth: boolean;
+  reason?: string | null;
+  status: 'pendente' | 'aprovado_gestor' | 'aprovado_dp' | 'reprovado';
+  approved_by?: string | null;
+  feedback?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+  approver?: Employee | null;
+}
+
+export interface DpPayslip {
+  id: string;
+  employee_id: string;
+  reference_month: string;
+  payslip_type: 'mensal' | 'adiantamento' | 'decimo_terceiro' | 'ferias' | 'irpf';
+  file_url: string;
+  file_name: string;
+  net_amount?: number | null;
+  read_at?: string | null;
+  created_by?: string | null;
+  created_at: string;
+  employee?: Employee | null;
+}
+
+export interface DpEpiAssignment {
+  id: string;
+  employee_id: string;
+  item_name: string;
+  ca_number?: string | null;
+  quantity: number;
+  delivery_date: string;
+  return_date?: string | null;
+  status: 'em_uso' | 'devolvido' | 'danificado' | 'descartado';
+  signature_url?: string | null;
+  signed_at?: string | null;
+  notes?: string | null;
+  created_by?: string | null;
+  created_at: string;
+  employee?: Employee | null;
+}
+
+// --- TI & Suporte / Helpdesk ---
+export interface ItTicket {
+  id: string;
+  ticket_number: number;
+  title: string;
+  description: string;
+  category: 'hardware' | 'software' | 'rede' | 'email' | 'impressora' | 'acessos' | 'outros';
+  priority: 'baixa' | 'media' | 'alta' | 'critica';
+  status: 'aberto' | 'em_atendimento' | 'aguardando_usuario' | 'resolvido' | 'cancelado';
+  requester_id: string;
+  assigned_to?: string | null;
+  company_id?: string | null;
+  attachment_url?: string | null;
+  resolution_notes?: string | null;
+  rating?: number | null;
+  rating_feedback?: string | null;
+  created_at: string;
+  resolved_at?: string | null;
+  updated_at?: string;
+  requester?: Employee | null;
+  assignee?: Employee | null;
+  company?: Company | null;
+  messages?: ItTicketMessage[];
+}
+
+export interface ItTicketMessage {
+  id: string;
+  ticket_id: string;
+  sender_id: string;
+  message: string;
+  attachment_url?: string | null;
+  is_internal: boolean;
+  created_at: string;
+  sender?: Employee | null;
+}
+
+export interface ItAsset {
+  id: string;
+  asset_tag: string;
+  name: string;
+  type: 'notebook' | 'desktop' | 'monitor' | 'celular' | 'chip' | 'impressora' | 'rede' | 'outro';
+  brand_model?: string | null;
+  serial_number?: string | null;
+  assigned_to?: string | null;
+  company_id?: string | null;
+  status: 'em_uso' | 'disponivel' | 'manutencao' | 'descartado';
+  purchase_date?: string | null;
+  notes?: string | null;
+  created_at: string;
+  updated_at?: string;
+  assigned_employee?: Employee | null;
+  company?: Company | null;
+}
+
+export interface ItSystemStatus {
+  id: string;
+  service_name: string;
+  category: 'core' | 'lojas' | 'comunicacao' | 'infra';
+  status: 'operacional' | 'degradado' | 'instabilidade' | 'manutencao';
+  uptime_percent: number;
+  incident_message?: string | null;
+  updated_by?: string | null;
+  updated_at: string;
+}
+
+// --- Benefícios: Reembolsos & Parceiros ---
+export interface BenefitReimbursement {
+  id: string;
+  employee_id: string;
+  company_id?: string | null;
+  title: string;
+  category: 'combustivel_km' | 'alimentacao' | 'estacionamento_pedagio' | 'hospedagem' | 'cursos' | 'outros';
+  amount: number;
+  km_distance?: number | null;
+  origin_dest?: string | null;
+  expense_date: string;
+  receipt_url?: string | null;
+  status: 'pendente' | 'aprovado_gestor' | 'pago' | 'rejeitado';
+  approved_by?: string | null;
+  paid_at?: string | null;
+  notes?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+  company?: Company | null;
+  approver?: Employee | null;
+}
+
+export interface BenefitPartner {
+  id: string;
+  name: string;
+  category: 'saude' | 'educacao' | 'alimentacao' | 'lazer' | 'servicos';
+  discount_description: string;
+  coupon_code?: string | null;
+  website_url?: string | null;
+  logo_url?: string | null;
+  rules?: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+// --- RH: Treinamentos & LMS ---
+export interface RhTraining {
+  id: string;
+  title: string;
+  category: 'onboarding' | 'vendas' | 'lideranca' | 'seguranca' | 'sistemas' | 'institucional';
+  description: string;
+  cover_url?: string | null;
+  video_url?: string | null;
+  doc_url?: string | null;
+  duration_minutes: number;
+  target_role?: string | null;
+  created_by?: string | null;
+  created_at: string;
+  creator?: Employee | null;
+  enrollment?: RhTrainingEnrollment | null;
+}
+
+export interface RhTrainingEnrollment {
+  id: string;
+  training_id: string;
+  employee_id: string;
+  progress_percent: number;
+  completed: boolean;
+  score?: number | null;
+  completed_at?: string | null;
+  created_at: string;
+}
+
+// --- GRIS: Denúncias Anônimas & POPs ---
+export interface GrisWhistleblowerReport {
+  id: string;
+  protocol_code: string;
+  topic: 'assedio' | 'fraude' | 'discriminacao' | 'seguranca' | 'desvio_conduta' | 'outro';
+  description: string;
+  involved_parties?: string | null;
+  evidence_url?: string | null;
+  status: 'recebido' | 'em_analise' | 'investigacao' | 'concluido';
+  resolution_notes?: string | null;
+  created_at: string;
+  updated_at?: string;
+  messages?: GrisWhistleblowerMessage[];
+}
+
+export interface GrisWhistleblowerMessage {
+  id: string;
+  report_id: string;
+  sender_type: 'denunciante' | 'comite';
+  message: string;
+  created_at: string;
+}
+
+export interface GrisStandardProcedure {
+  id: string;
+  code: string;
+  title: string;
+  category: 'operacoes' | 'lojas' | 'financeiro' | 'rh' | 'ti' | 'seguranca' | 'compliance';
+  version: string;
+  document_url: string;
+  summary?: string | null;
+  is_mandatory: boolean;
+  created_by?: string | null;
+  created_at: string;
+  updated_at?: string;
+  creator?: Employee | null;
+  acknowledged?: boolean;
+}
+
+export interface GrisProcedureAcknowledgment {
+  id: string;
+  procedure_id: string;
+  employee_id: string;
+  acknowledged_at: string;
+  signature_url?: string | null;
+}
+
+// --- Comunicação: Kudos & Reconhecimento ---
+export interface CorporateKudos {
+  id: string;
+  sender_id: string;
+  receiver_id: string;
+  core_value: 'inovacao' | 'uniao' | 'foco_cliente' | 'agilidade' | 'excelencia' | 'resiliencia';
+  message: string;
+  badge_icon?: string | null;
+  created_at: string;
+  sender?: Employee | null;
+  receiver?: Employee | null;
+}
+
+// --- Diretoria: OKRs Estratégicos ---
+export interface ExecutiveOkr {
+  id: string;
+  cycle: '2026-Q1' | '2026-Q2' | '2026-Q3' | '2026-Q4' | '2026-ANUAL';
+  title: string;
+  category: 'financeiro' | 'expansao' | 'clientes' | 'pessoas' | 'operacoes';
+  owner_id?: string | null;
+  company_id?: string | null;
+  target_value: number;
+  current_value: number;
+  unit: string;
+  progress_percent: number;
+  status: 'no_prazo' | 'atencao' | 'em_risco' | 'concluido';
+  created_at: string;
+  updated_at?: string;
+  owner?: Employee | null;
+  company?: Company | null;
+}
+
 // Labels & Mappings
 export const paymentStatusLabels: Record<PaymentRequestStatus, string> = {
   rascunho: 'Rascunho',
