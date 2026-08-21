@@ -54,6 +54,7 @@ npm install
 # 2. Configurar variáveis de ambiente (.env)
 # VITE_SUPABASE_URL=...
 # VITE_SUPABASE_ANON_KEY=...
+# VITE_GOOGLE_CLIENT_ID=...apps.googleusercontent.com
 
 # 3. Iniciar servidor de desenvolvimento
 npm run dev

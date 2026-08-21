@@ -4,13 +4,41 @@ import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, Shield, FileTe
 import { OrbitaLogo } from './OrbitaLogo';
 import { PrivacyPolicyModal, TermsModal, LgpdModal } from './LegalModals';
 
-declare global {
-  interface Window {
-    google?: any;
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || import.meta.env.GOOGLE_CLIENT_ID || '';
+
+function decodeJwtPayload(token: string): { aud?: string | string[] } {
+  const payload = token.split('.')[1];
+  if (!payload) throw new Error('Token Google invalido.');
+
+  const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+  const normalized = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+  const decoded = atob(normalized);
+  const json = decodeURIComponent(
+    Array.from(decoded, (char) => `%${char.charCodeAt(0).toString(16).padStart(2, '0')}`).join('')
+  );
+
+  return JSON.parse(json);
+}
+
+function assertGoogleAudience(token: string) {
+  const payload = decodeJwtPayload(token);
+  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud].filter(Boolean);
+
+  if (!audiences.includes(googleClientId)) {
+    throw new Error(
+      'Login Google com Client ID diferente do configurado no Supabase. Confira VITE_GOOGLE_CLIENT_ID e Auth > Providers > Google.'
+    );
   }
 }
 
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || import.meta.env.GOOGLE_CLIENT_ID;
+function getErrorMessage(err: unknown, fallback: string) {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err !== null && 'message' in err) {
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string' && message.trim()) return message;
+  }
+  return fallback;
+}
 
 export function Login() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -28,41 +56,42 @@ export function Login() {
   useEffect(() => {
     if (!googleClientId) return;
 
-    const handleGoogleCredential = async (response: any) => {
+    const handleGoogleCredential = async (response: { credential?: string }) => {
       setLoading(true);
       setError(null);
       try {
+        if (!response.credential) throw new Error('Google nao retornou credencial de login.');
         /*
           O ID token vai para o Supabase, que confere a assinatura junto ao
           Google. Antes o app apenas decodificava o payload no navegador e
           confiava nele — dava para forjar um e entrar como qualquer pessoa.
         */
+        assertGoogleAudience(response.credential);
+
         const { error: oauthErr } = await supabase.auth.signInWithIdToken({
           provider: 'google',
           token: response.credential,
         });
         if (oauthErr) throw oauthErr;
         // A sessão dispara onAuthStateChange no App, que carrega o colaborador.
-      } catch (err: any) {
-        setError(err.message || 'Erro ao realizar autenticação com o Google.');
+      } catch (err: unknown) {
+        setError(getErrorMessage(err, 'Erro ao realizar autenticacao com o Google.'));
       } finally {
         setLoading(false);
       }
     };
 
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
+    const initializeGoogleButton = () => {
       if (window.google?.accounts?.id) {
         window.google.accounts.id.initialize({
           client_id: googleClientId,
           callback: handleGoogleCredential,
+          use_fedcm_for_prompt: true,
         });
 
         const btnDiv = document.getElementById('googleButtonContainer');
         if (btnDiv) {
+          btnDiv.innerHTML = '';
           window.google.accounts.id.renderButton(btnDiv, {
             theme: 'outline',
             size: 'large',
@@ -73,12 +102,21 @@ export function Login() {
         }
       }
     };
-    document.body.appendChild(script);
+
+    if (window.google?.accounts?.id) {
+      initializeGoogleButton();
+    } else {
+      const existingScript = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+      const script = existingScript ?? document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = initializeGoogleButton;
+      if (!existingScript) document.body.appendChild(script);
+    }
 
     return () => {
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
+      window.google?.accounts?.id?.cancel?.();
     };
   }, []);
 
@@ -113,8 +151,8 @@ export function Login() {
         if (signInErr) throw signInErr;
         // Sessão criada; o App reage via onAuthStateChange.
       }
-    } catch (err: any) {
-      setError(err.message || 'Erro ao realizar autenticação.');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Erro ao realizar autenticacao.'));
     } finally {
       setLoading(false);
     }
@@ -135,8 +173,8 @@ export function Login() {
       });
       if (resetErr) throw resetErr;
       setSuccessMsg('Enviamos um link de redefinição para o seu e-mail.');
-    } catch (err: any) {
-      setError(err.message || 'Não foi possível enviar o link de redefinição.');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Nao foi possivel enviar o link de redefinicao.'));
     } finally {
       setLoading(false);
     }
@@ -339,4 +377,3 @@ export function Login() {
     </div>
   );
 }
-

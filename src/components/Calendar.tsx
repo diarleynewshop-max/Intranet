@@ -34,12 +34,6 @@ interface Props {
   initialSelectedEventId?: string | null;
 }
 
-declare global {
-  interface Window {
-    google?: any;
-  }
-}
-
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
   import.meta.env.GOOGLE_CLIENT_ID ||
