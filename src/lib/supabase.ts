@@ -11,6 +11,8 @@ export type EmployeeRole = 'admin' | 'gerente' | 'supervisor' | 'operador' | 'fu
 export interface Company {
   id: string;
   name: string;
+  legal_name?: string | null;
+  cnpj?: string | null;
   code: string | null;
   address: string | null;
   created_at: string;
@@ -26,6 +28,8 @@ export interface Employee {
   position: string | null;
   company_id: string | null;
   avatar_url: string | null;
+  cpf?: string | null;
+  legal_company_name?: string | null;
   birth_date?: string | null;
   admission_date?: string | null;
   created_at: string;
@@ -684,6 +688,10 @@ export interface DpPayslip {
   file_url: string;
   file_name: string;
   net_amount?: number | null;
+  gross_amount?: number | null;
+  deductions_amount?: number | null;
+  employee_cpf?: string | null;
+  company_legal_name?: string | null;
   read_at?: string | null;
   created_by?: string | null;
   created_at: string;

@@ -8,6 +8,7 @@ import {
   Users,
   TrendingUp,
   Clock,
+  Palmtree,
   Sparkles,
   Briefcase,
   Gift,
@@ -103,7 +104,7 @@ export function Dashboard({ employees, currentEmployee, setView, onStartDirectCh
   ];
 
   const quickActions = [
-    { label: 'Bater Ponto (DP)', icon: Clock, view: 'dp' as View },
+    { label: 'Férias & Holerites (DP)', icon: Palmtree, view: 'dp' as View },
     { label: 'Vagas de Carreira (RH)', icon: Briefcase, view: 'rh' as View },
     { label: 'Meus Benefícios (VR/VT)', icon: Gift, view: 'benefits' as View },
     { label: 'Novo Orçamento', icon: Receipt, view: 'payments' as View },
@@ -128,6 +129,12 @@ export function Dashboard({ employees, currentEmployee, setView, onStartDirectCh
         return <PartyPopper className="w-3 h-3 text-pink-400" />;
       case 'regras':
         return <Shield className="w-3 h-3 text-amber-400" />;
+      case 'beneficios':
+        return <Gift className="w-3 h-3 text-emerald-400" />;
+      case 'evento':
+        return <CalendarDays className="w-3 h-3 text-blue-400" />;
+      case 'financeiro':
+        return <Receipt className="w-3 h-3 text-emerald-400" />;
       case 'campanha':
         return <Sparkles className="w-3 h-3 text-indigo-400" />;
       case 'novidades':
@@ -138,63 +145,44 @@ export function Dashboard({ employees, currentEmployee, setView, onStartDirectCh
   };
 
   return (
-    <div className="space-y-8">
-      {/* Campaign Banner */}
-      <CampaignBanner currentEmployee={currentEmployee} onActionClick={() => setView('announcements')} />
+    <div className="space-y-6">
+      {/* Campaign Banner at the top */}
+      <CampaignBanner currentEmployee={currentEmployee} />
 
-      {/* Urgent / Pinned Top Banner */}
+      {/* Urgent or Pinned Banner */}
       {urgentOrPinned && (
         <div
           onClick={() => setView('announcements')}
-          className={`p-4 rounded-2xl border transition-all cursor-pointer shadow-xl flex items-center justify-between gap-4 flex-wrap ${
+          className={`p-4 rounded-2xl border flex items-center justify-between gap-4 cursor-pointer transition-all hover:scale-[1.005] ${
             urgentOrPinned.priority === 'urgente'
-              ? 'bg-gradient-to-r from-rose-950/90 via-red-900/60 to-[#0b1428] border-rose-500/60 shadow-rose-950/30 ring-1 ring-rose-500/40 animate-pulse'
-              : 'bg-gradient-to-r from-indigo-950/90 via-blue-900/60 to-[#0b1428] border-indigo-500/60 shadow-indigo-950/30'
+              ? 'bg-red-950/40 border-red-500/40 text-red-200'
+              : 'bg-blue-950/40 border-blue-500/40 text-blue-200'
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 shrink-0">
-              {urgentOrPinned.priority === 'urgente' ? (
-                <AlertTriangle className="w-5 h-5 text-rose-400" />
-              ) : (
-                <Pin className="w-5 h-5 text-indigo-400" />
-              )}
+          <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-xl ${
+              urgentOrPinned.priority === 'urgente' ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'
+            }`}>
+              {urgentOrPinned.priority === 'urgente' ? <AlertTriangle className="w-5 h-5" /> : <Pin className="w-5 h-5" />}
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/10 border border-white/20 text-white uppercase tracking-wider">
-                  {urgentOrPinned.priority === 'urgente' ? '🚨 Comunicado Urgente' : '📌 Comunicado Fixado'}
-                </span>
-                {urgentOrPinned.category && (
-                  <span className="text-[10px] text-slate-300 font-semibold">
-                    • {categoryLabels[urgentOrPinned.category]}
-                  </span>
-                )}
-              </div>
-              <h3 className="text-sm font-bold text-white truncate">{urgentOrPinned.title}</h3>
-              <p className="text-xs text-slate-300 truncate max-w-2xl">{urgentOrPinned.content}</p>
+            <div>
+              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                urgentOrPinned.priority === 'urgente' ? 'bg-red-500/20 text-red-300' : 'bg-blue-500/20 text-blue-300'
+              }`}>
+                {urgentOrPinned.priority === 'urgente' ? 'Comunicado Urgente' : 'Destaque'}
+              </span>
+              <h4 className="font-bold text-white text-sm mt-0.5">{urgentOrPinned.title}</h4>
             </div>
           </div>
-
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setView('announcements');
-            }}
-            className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white transition-all flex items-center gap-1 shrink-0"
-          >
-            <span>Ver no Mural</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+          <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
         </div>
       )}
 
-      {/* Welcome Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-[#0b1428] via-[#101e3d] to-[#0b1428] rounded-3xl border border-[#172545] p-6 sm:p-8 shadow-2xl">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      {/* Hero Welcome Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-950 via-[#0b1428] to-indigo-950 border border-[#172545] p-6 sm:p-8">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-500/10 border border-blue-500/30 rounded-full text-blue-400 text-xs font-semibold mb-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium mb-3">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Painel Geral Órbita</span>
             </div>
@@ -202,17 +190,17 @@ export function Dashboard({ employees, currentEmployee, setView, onStartDirectCh
               Olá, {currentEmployee?.name ? currentEmployee.name.split(' ')[0] : 'Colaborador'}!
             </h1>
             <p className="text-slate-400 text-sm mt-1 max-w-xl">
-              Plataforma unificada para RH, ponto eletrônico, benefícios, comunicação e governança corporativa.
+              Plataforma unificada para RH, DP, benefícios, comunicação e governança corporativa.
             </p>
           </div>
 
           <div className="flex gap-2">
             <button
               onClick={() => setView('dp')}
-              className="px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-emerald-600/30 transition-all shrink-0 flex items-center gap-1.5"
+              className="px-4 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/30 transition-all shrink-0 flex items-center gap-1.5"
             >
-              <Clock className="w-4 h-4" />
-              Bater Ponto
+              <Palmtree className="w-4 h-4" />
+              Férias & DP
             </button>
             <button
               onClick={() => setView('announcements')}

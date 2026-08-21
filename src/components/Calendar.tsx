@@ -812,13 +812,24 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
     });
   }, [events, search]);
 
-  // Events indexed by date key (YYYY-MM-DD)
+  // Events indexed by date key (YYYY-MM-DD) - Suporta eventos de múltiplos dias (atestados, afastamentos, férias)
   const eventsByDate = useMemo(() => {
     const map: Record<string, CompanyEvent[]> = {};
     filteredEvents.forEach((e) => {
-      const key = getLocalDateKey(new Date(e.start_time));
-      if (!map[key]) map[key] = [];
-      map[key].push(e);
+      const startD = new Date(e.start_time);
+      const endD = e.end_time ? new Date(e.end_time) : startD;
+
+      const curr = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate());
+      const end = new Date(endD.getFullYear(), endD.getMonth(), endD.getDate());
+
+      while (curr <= end) {
+        const key = getLocalDateKey(curr);
+        if (!map[key]) map[key] = [];
+        if (!map[key].some((ev) => ev.id === e.id)) {
+          map[key].push(e);
+        }
+        curr.setDate(curr.getDate() + 1);
+      }
     });
     return map;
   }, [filteredEvents]);
@@ -1112,7 +1123,24 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                       const myAttendance = (attendeesMap[ev.id] || []).find(
                         (a) => a.employee_id === currentEmployee?.id
                       );
-                      const isAccepted = isCreator || myAttendance?.status === 'accepted';
+                      const isMedical = ev.title.includes('🩺') || ev.title.toLowerCase().includes('atestado') || ev.title.toLowerCase().includes('afastamento');
+                      const isVacation = ev.title.includes('🌴') || ev.title.toLowerCase().includes('férias');
+
+                      const pillStyle = isMedical
+                        ? 'bg-rose-950/70 border-rose-700/60 text-rose-200 hover:bg-rose-900/80 font-semibold shadow-xs'
+                        : isVacation
+                        ? 'bg-amber-950/70 border-amber-700/60 text-amber-200 hover:bg-amber-900/80 font-semibold shadow-xs'
+                        : isAccepted
+                        ? 'bg-blue-950/60 border-blue-800/60 text-blue-200 hover:bg-blue-900/80'
+                        : 'bg-amber-950/50 border-amber-800/50 text-amber-200 hover:bg-amber-900/70';
+
+                      const dotColor = isMedical
+                        ? 'bg-rose-400 animate-pulse'
+                        : isVacation
+                        ? 'bg-amber-400'
+                        : isAccepted
+                        ? 'bg-blue-400'
+                        : 'bg-amber-400';
 
                       return (
                         <div
@@ -1123,17 +1151,11 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                             setSelectedEvent(ev);
                             setModalMessage(null);
                           }}
-                          className={`text-[11px] font-medium px-1.5 py-0.5 rounded-md truncate transition-all flex items-center gap-1 border ${
-                            isAccepted
-                              ? 'bg-blue-950/60 border-blue-800/60 text-blue-200 hover:bg-blue-900/80'
-                              : 'bg-amber-950/50 border-amber-800/50 text-amber-200 hover:bg-amber-900/70'
-                          }`}
+                          className={`text-[11px] font-medium px-1.5 py-0.5 rounded-md truncate transition-all flex items-center gap-1 border ${pillStyle}`}
                           title={`${startTimeStr} ${ev.title}`}
                         >
                           <span
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                              isAccepted ? 'bg-blue-400' : 'bg-amber-400'
-                            }`}
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`}
                           />
                           <span className="text-[10px] opacity-80 shrink-0">{startTimeStr}</span>
                           <span className="truncate">{ev.title}</span>
