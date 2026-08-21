@@ -296,10 +296,6 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
   const [assignBenefitId, setAssignBenefitId] = useState('');
   const [savingAssign, setSavingAssign] = useState(false);
 
-  // Divisão VR / VA Slider para quem tem VR ativo
-  const [vrPercent, setVrPercent] = useState<number>(50);
-  const vaPercent = 100 - vrPercent;
-  const [savingVrSplit, setSavingVrSplit] = useState(false);
 
   const canManageBenefits = hasPermission(currentEmployee?.role, 'manage_benefits');
   const isManagerOrAdmin =
@@ -813,44 +809,6 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
     }
   };
 
-  // Salvar Divisão Flexível de VR/VA
-  const handleSaveVrSplit = async () => {
-    if (!currentEmployee) return;
-    setSavingVrSplit(true);
-    try {
-      const { error } = await supabase.from('benefit_requests').insert({
-        employee_id: currentEmployee.id,
-        benefit_type: 'alimentacao',
-        request_type: 'alteracao_divisao_vr_va',
-        details: { vr_percentage: vrPercent, va_percentage: vaPercent },
-        notes: `Solicitação de divisão de saldo: ${vrPercent}% VR e ${vaPercent}% VA`,
-        status: 'pendente',
-      });
-
-      if (error) throw error;
-
-      // Notificar DP e RH
-      const dpTeam = employees.filter(
-        (e) =>
-          e.role === 'admin' ||
-          e.department?.toLowerCase().includes('dp') ||
-          e.department?.toLowerCase().includes('rh')
-      );
-      await sendNotifications(
-        dpTeam.map((u) => u.id),
-        `Alteração de Saldo VR/VA: ${currentEmployee.name}`,
-        `${currentEmployee.name} solicitou ajuste na divisão do cartão para ${vrPercent}% VR / ${vaPercent}% VA.`,
-        'benefit'
-      );
-
-      alert('Solicitação de divisão do VR/VA enviada ao RH/DP!');
-      await loadData();
-    } catch (err: any) {
-      alert('Erro ao enviar solicitação: ' + err.message);
-    } finally {
-      setSavingVrSplit(false);
-    }
-  };
 
   // Filtragem do Catálogo
   const filteredCatalog = useMemo(() => {
@@ -1134,48 +1092,6 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                         )}
                       </div>
 
-                      {/* Bloco Especial se for VR/VA: Divisão de Saldo Flexível */}
-                      {ben.category === 'alimentacao' && (
-                        <div className="mt-4 p-4 bg-[#070d1e]/80 rounded-xl border border-amber-500/20 space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
-                              <Sliders className="w-4 h-4" />
-                              Divisão de Saldo (VR x VA)
-                            </span>
-                            <span className="text-[11px] text-slate-400">Ajuste Mensal</span>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2 text-center">
-                            <div className="p-2 bg-amber-500/10 rounded-lg border border-amber-500/20">
-                              <span className="text-[10px] text-amber-400 font-bold block">VR (Restaurantes)</span>
-                              <span className="text-lg font-extrabold text-white">{vrPercent}%</span>
-                            </div>
-                            <div className="p-2 bg-emerald-500/10 rounded-lg border border-emerald-500/20">
-                              <span className="text-[10px] text-emerald-400 font-bold block">VA (Supermercados)</span>
-                              <span className="text-lg font-extrabold text-white">{vaPercent}%</span>
-                            </div>
-                          </div>
-
-                          <input
-                            type="range"
-                            min="0"
-                            max="100"
-                            step="10"
-                            value={vrPercent}
-                            onChange={(e) => setVrPercent(Number(e.target.value))}
-                            className="w-full accent-amber-500 cursor-pointer h-2 bg-[#172545] rounded-lg"
-                          />
-
-                          <button
-                            onClick={handleSaveVrSplit}
-                            disabled={savingVrSplit}
-                            className="w-full py-2 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-2"
-                          >
-                            <Send className="w-3.5 h-3.5" />
-                            {savingVrSplit ? 'Enviando...' : 'Solicitar Ajuste na Divisão'}
-                          </button>
-                        </div>
-                      )}
                     </div>
 
                     <div className="pt-4 border-t border-[#172545] flex items-center justify-between text-xs text-slate-400">
