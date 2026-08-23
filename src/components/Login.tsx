@@ -1,6 +1,6 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, Shield, FileText, Info, Scale } from 'lucide-react';
+import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, Shield, FileText, Info, Scale, Building2, Briefcase, CalendarDays } from 'lucide-react';
 import { OrbitaLogo } from './OrbitaLogo';
 
 const PrivacyPolicyModal = lazy(() => import('./LegalModals').then((m) => ({ default: m.PrivacyPolicyModal })));
@@ -50,18 +50,49 @@ function getErrorMessage(err: unknown, fallback: string) {
   return fallback;
 }
 
-export function Login() {
+interface LoginProps {
+  initialMessage?: string | null;
+}
+
+const onlyDigits = (value: string) => value.replace(/\D/g, '');
+
+const formatCPF = (value: string) => {
+  const digits = onlyDigits(value).slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+};
+
+const formatCNPJ = (value: string) => {
+  const digits = onlyDigits(value).slice(0, 14);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 5) return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+  if (digits.length <= 8) return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5)}`;
+  if (digits.length <= 12) return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8)}`;
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+};
+
+export function Login({ initialMessage }: LoginProps) {
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [department, setDepartment] = useState('Geral');
+  const [companyName, setCompanyName] = useState('');
+  const [companyCnpj, setCompanyCnpj] = useState('');
+  const [cpf, setCpf] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [position, setPosition] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(initialMessage || null);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showLgpdModal, setShowLgpdModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+
+  useEffect(() => {
+    if (initialMessage) setSuccessMsg(initialMessage);
+  }, [initialMessage]);
 
   useEffect(() => {
     if (!googleClientId) return;
@@ -140,18 +171,34 @@ export function Login() {
 
     try {
       if (isSignUp) {
-        /*
-          O papel NÃO vem do cliente: o trigger handle_new_auth_user cria todo
-          mundo como 'funcionario'. Promoção é feita por um admin.
-        */
-        const { error: signUpErr } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: { data: { name: name.trim(), department: department.trim() } },
-        });
-        if (signUpErr) throw signUpErr;
+        const cleanCpf = onlyDigits(cpf);
+        const cleanCnpj = onlyDigits(companyCnpj);
+        if (cleanCpf.length !== 11) throw new Error('CPF invalido. Informe os 11 digitos.');
+        if (cleanCnpj.length !== 14) throw new Error('CNPJ invalido. Informe os 14 digitos.');
 
-        setSuccessMsg('Conta criada. Confirme o e-mail enviado antes do primeiro acesso.');
+        const { error: requestErr } = await supabase.from('account_requests').insert({
+          full_name: name.trim(),
+          email: cleanEmail,
+          company_name: companyName.trim(),
+          company_cnpj: cleanCnpj,
+          cpf: cleanCpf,
+          birth_date: birthDate,
+          position: position.trim(),
+        });
+        if (requestErr) {
+          if (requestErr.code === '23505') {
+            throw new Error('Ja existe uma solicitacao para este e-mail. Aguarde a aprovacao do admin.');
+          }
+          throw requestErr;
+        }
+
+        setSuccessMsg('Cadastro enviado para analise. Depois da aprovacao, entre com Google usando este mesmo e-mail.');
+        setName('');
+        setCompanyName('');
+        setCompanyCnpj('');
+        setCpf('');
+        setBirthDate('');
+        setPosition('');
         setIsSignUp(false);
       } else {
         const { error: signInErr } = await supabase.auth.signInWithPassword({
@@ -212,7 +259,7 @@ export function Login() {
           <div className="flex rounded-xl bg-[#070d1e] p-1 mb-6 border border-[#172545]">
             <button
               type="button"
-              onClick={() => { setIsSignUp(false); setError(null); }}
+              onClick={() => { setIsSignUp(false); setError(null); setSuccessMsg(null); }}
               className={`flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 !isSignUp ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
               }`}
@@ -221,7 +268,7 @@ export function Login() {
             </button>
             <button
               type="button"
-              onClick={() => { setIsSignUp(true); setError(null); }}
+              onClick={() => { setIsSignUp(true); setError(null); setSuccessMsg(null); }}
               className={`flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 isSignUp ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
               }`}
@@ -231,7 +278,7 @@ export function Login() {
           </div>
 
           {/* Google Identity Sign-In Button Container */}
-          {googleClientId && (
+          {!isSignUp && googleClientId && (
             <div className="mb-5">
               <div id="googleButtonContainer" className="w-full flex justify-center min-h-[44px]"></div>
               <div className="relative flex items-center justify-center my-4">
@@ -275,6 +322,84 @@ export function Login() {
               </div>
             )}
 
+            {isSignUp && (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Empresa onde trabalha</label>
+                  <div className="relative">
+                    <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Nome da empresa"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">CNPJ da empresa</label>
+                    <input
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      maxLength={18}
+                      placeholder="00.000.000/0000-00"
+                      value={companyCnpj}
+                      onChange={(e) => setCompanyCnpj(formatCNPJ(e.target.value))}
+                      className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">CPF</label>
+                    <input
+                      type="text"
+                      required
+                      inputMode="numeric"
+                      maxLength={14}
+                      placeholder="000.000.000-00"
+                      value={cpf}
+                      onChange={(e) => setCpf(formatCPF(e.target.value))}
+                      className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">Data de nascimento</label>
+                    <div className="relative">
+                      <CalendarDays className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <input
+                        type="date"
+                        required
+                        value={birthDate}
+                        onChange={(e) => setBirthDate(e.target.value)}
+                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">Cargo</label>
+                    <div className="relative">
+                      <Briefcase className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="Ex: Vendedor"
+                        value={position}
+                        onChange={(e) => setPosition(e.target.value)}
+                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">E-mail Corporativo</label>
               <div className="relative">
@@ -290,6 +415,7 @@ export function Login() {
               </div>
             </div>
 
+            {!isSignUp && (
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">Senha de Acesso</label>
               <div className="relative">
@@ -304,20 +430,6 @@ export function Login() {
                 />
               </div>
             </div>
-
-            {isSignUp && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Departamento</label>
-                <input
-                  type="text"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
-                />
-                <p className="text-[11px] text-slate-500 mt-1">
-                  O nível de acesso é definido pelo administrador após o cadastro.
-                </p>
-              </div>
             )}
 
             <button
@@ -325,7 +437,7 @@ export function Login() {
               disabled={loading}
               className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2 mt-2 disabled:opacity-50"
             >
-              {loading ? 'Aguarde...' : isSignUp ? 'Criar Minha Conta' : 'Entrar na Órbita'}
+              {loading ? 'Aguarde...' : isSignUp ? 'Enviar Cadastro' : 'Entrar na Órbita'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

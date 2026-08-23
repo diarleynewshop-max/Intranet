@@ -15,6 +15,8 @@ import {
   Camera,
   Image as ImageIcon,
   Cake,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 import {
   supabase,
@@ -26,6 +28,7 @@ import {
   roleOrder,
   roleHierarchy,
   type EmployeeConfidential,
+  type AccountRequest,
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
 
@@ -52,6 +55,17 @@ const formatCPF = (val: string) => {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
 };
 
+const onlyDigits = (value: string) => value.replace(/\D/g, '');
+
+const formatCNPJ = (val: string) => {
+  const digits = onlyDigits(val).slice(0, 14);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 5) return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+  if (digits.length <= 8) return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5)}`;
+  if (digits.length <= 12) return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8)}`;
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+};
+
 export function Employees({ employees, onRefresh, currentEmployee }: Props) {
   /*
     CPF so aparece para DP/RH (mesmo nivel de manage_dp). Esta tela e o
@@ -60,8 +74,12 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
   */
   const canSeeCpf = hasPermission(currentEmployee?.role, 'manage_dp');
   const canManageEmployees = hasPermission(currentEmployee?.role, 'manage_employees');
+  const canApproveAccounts = currentEmployee?.role === 'admin';
   const [cpfMap, setCpfMap] = useState<Record<string, string>>({});
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [accountRequests, setAccountRequests] = useState<AccountRequest[]>([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
 
   const loadCpfs = useCallback(async () => {
     if (!canSeeCpf) { setCpfMap({}); return; }
@@ -82,6 +100,25 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
   useEffect(() => {
     loadCpfs();
   }, [loadCpfs]);
+
+  const loadAccountRequests = useCallback(async () => {
+    if (!canApproveAccounts) {
+      setAccountRequests([]);
+      return;
+    }
+    setLoadingRequests(true);
+    const { data, error } = await supabase
+      .from('account_requests')
+      .select('*')
+      .eq('status', 'pendente')
+      .order('requested_at', { ascending: true });
+    if (!error && data) setAccountRequests(data as AccountRequest[]);
+    setLoadingRequests(false);
+  }, [canApproveAccounts]);
+
+  useEffect(() => {
+    loadAccountRequests();
+  }, [loadAccountRequests]);
   const [showModal, setShowModal] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
 
@@ -198,6 +235,7 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
         avatar_url: finalAvatarUrl,
         birth_date: form.birthDate || null,
         admission_date: form.admissionDate || null,
+        account_status: 'aprovado',
       };
 
       let savedId = editingEmployee?.id || null;
@@ -241,6 +279,104 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
     if (!confirm('Tem certeza que deseja excluir este colaborador?')) return;
     await supabase.from('employees').delete().eq('id', id);
     onRefresh();
+  };
+
+  const handleApproveRequest = async (request: AccountRequest) => {
+    if (!currentEmployee || !canApproveAccounts) return;
+    setProcessingRequestId(request.id);
+
+    try {
+      const company = companies.find((c) => onlyDigits(c.cnpj || '') === onlyDigits(request.company_cnpj));
+      const cleanEmail = request.email.trim().toLowerCase();
+      const existing = employees.find((emp) => emp.email.trim().toLowerCase() === cleanEmail);
+      const employeePayload = {
+        name: request.full_name.trim(),
+        email: cleanEmail,
+        role: 'funcionario' as EmployeeRole,
+        department: 'Geral',
+        position: request.position.trim() || null,
+        company_id: company?.id || null,
+        legal_company_name: company?.legal_name || company?.name || request.company_name.trim(),
+        signup_company_name: request.company_name.trim(),
+        signup_company_cnpj: onlyDigits(request.company_cnpj),
+        birth_date: request.birth_date,
+        account_status: 'aprovado',
+        approved_by: currentEmployee.id,
+        approved_at: new Date().toISOString(),
+      };
+
+      let employeeId = existing?.id || null;
+      if (existing) {
+        const { error } = await supabase.from('employees').update(employeePayload).eq('id', existing.id);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('employees')
+          .insert(employeePayload)
+          .select('id')
+          .single();
+        if (error) throw error;
+        employeeId = data?.id || null;
+      }
+
+      if (!employeeId) throw new Error('Nao foi possivel criar o colaborador aprovado.');
+
+      const { error: cpfErr } = await supabase.from('employee_confidential').upsert(
+        {
+          employee_id: employeeId,
+          cpf: formatCPF(request.cpf),
+          updated_at: new Date().toISOString(),
+          updated_by: currentEmployee.id,
+        },
+        { onConflict: 'employee_id' }
+      );
+      if (cpfErr) throw cpfErr;
+
+      const { error: requestErr } = await supabase
+        .from('account_requests')
+        .update({
+          status: 'aprovado',
+          reviewed_by: currentEmployee.id,
+          reviewed_at: new Date().toISOString(),
+          created_employee_id: employeeId,
+        })
+        .eq('id', request.id);
+      if (requestErr) throw requestErr;
+
+      await loadCpfs();
+      await loadAccountRequests();
+      onRefresh();
+      alert('Cadastro aprovado. A pessoa ja pode entrar com Google usando este e-mail.');
+    } catch (err: any) {
+      console.error('Erro ao aprovar cadastro:', err);
+      alert('Erro ao aprovar cadastro: ' + err.message);
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const handleRejectRequest = async (request: AccountRequest) => {
+    if (!currentEmployee || !canApproveAccounts) return;
+    if (!confirm(`Rejeitar cadastro de ${request.full_name}?`)) return;
+    setProcessingRequestId(request.id);
+
+    try {
+      const { error } = await supabase
+        .from('account_requests')
+        .update({
+          status: 'rejeitado',
+          reviewed_by: currentEmployee.id,
+          reviewed_at: new Date().toISOString(),
+        })
+        .eq('id', request.id);
+      if (error) throw error;
+      await loadAccountRequests();
+    } catch (err: any) {
+      console.error('Erro ao rejeitar cadastro:', err);
+      alert('Erro ao rejeitar cadastro: ' + err.message);
+    } finally {
+      setProcessingRequestId(null);
+    }
   };
 
   const toggleCompany = (companyId: string) => {
@@ -364,6 +500,81 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
           </button>
         )}
       </div>
+
+      {canApproveAccounts && (
+        <div className="bg-[#0b1428] rounded-2xl border border-amber-500/30 shadow-xl overflow-hidden">
+          <div className="p-4 border-b border-[#172545] flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-white">Cadastros pendentes</h2>
+              <p className="text-xs text-slate-400">
+                Aprove manualmente antes de liberar acesso ao app.
+              </p>
+            </div>
+            <span className="text-xs text-amber-300 bg-amber-950/40 border border-amber-800/40 px-2.5 py-1 rounded-lg">
+              {loadingRequests ? 'Carregando...' : `${accountRequests.length} pendente${accountRequests.length !== 1 ? 's' : ''}`}
+            </span>
+          </div>
+
+          {accountRequests.length === 0 ? (
+            <p className="text-xs text-slate-500 p-4">Nenhum cadastro aguardando aprovacao.</p>
+          ) : (
+            <div className="divide-y divide-[#172545]">
+              {accountRequests.map((request) => {
+                const busy = processingRequestId === request.id;
+                return (
+                  <div key={request.id} className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-semibold text-white">{request.full_name}</h3>
+                        <span className="text-[11px] text-slate-400">{request.email}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        <span className="text-[11px] text-indigo-300 bg-indigo-950/40 px-2 py-0.5 rounded-md border border-indigo-800/40">
+                          {request.company_name}
+                        </span>
+                        <span className="text-[11px] text-slate-300 bg-[#070d1e] px-2 py-0.5 rounded-md border border-[#172545]">
+                          CNPJ: {formatCNPJ(request.company_cnpj)}
+                        </span>
+                        {canSeeCpf && (
+                          <span className="text-[11px] text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-800/40 font-mono">
+                            CPF: {formatCPF(request.cpf)}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-blue-300 bg-blue-950/40 px-2 py-0.5 rounded-md border border-blue-800/40">
+                          {request.position}
+                        </span>
+                        <span className="text-[11px] text-pink-300 bg-pink-950/40 px-2 py-0.5 rounded-md border border-pink-800/40">
+                          Nasc.: {new Date(request.birth_date + 'T00:00:00').toLocaleDateString('pt-BR')}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleRejectRequest(request)}
+                        disabled={busy}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        Rejeitar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApproveRequest(request)}
+                        disabled={busy}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        Aprovar
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="space-y-4">
         {companies.map((c) => {

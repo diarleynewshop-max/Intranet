@@ -27,6 +27,7 @@ export interface Employee {
   name: string;
   email: string;
   role: EmployeeRole;
+  account_status?: 'pendente' | 'aprovado' | 'rejeitado';
   department: string;
   position: string | null;
   company_id: string | null;
@@ -37,10 +38,31 @@ export interface Employee {
     em employee_confidential, visivel so para o dono e para o DP/RH.
   */
   legal_company_name?: string | null;
+  signup_company_name?: string | null;
+  signup_company_cnpj?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
   birth_date?: string | null;
   admission_date?: string | null;
   created_at: string;
   company?: Company | null;
+}
+
+export interface AccountRequest {
+  id: string;
+  full_name: string;
+  email: string;
+  company_name: string;
+  company_cnpj: string;
+  cpf: string;
+  birth_date: string;
+  position: string;
+  status: 'pendente' | 'aprovado' | 'rejeitado';
+  requested_at: string;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  review_notes?: string | null;
+  created_employee_id?: string | null;
 }
 
 // Dado pessoal sensivel, em tabela separada com RLS propria (dono + DP/RH).

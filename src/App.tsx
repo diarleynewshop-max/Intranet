@@ -67,6 +67,7 @@ function App() {
   const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   // PWA Install Prompt State
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
@@ -275,6 +276,7 @@ function App() {
 
       if (!emp) {
         await supabase.auth.signOut();
+        setAuthNotice('Seu e-mail ainda nao esta aprovado na intranet. Envie o cadastro e aguarde o admin.');
         setCurrentEmployee(null);
         setIsAuthenticated(false);
         setLoading(false);
@@ -282,6 +284,20 @@ function App() {
       }
 
       const active_emp = emp as Employee;
+      if (active_emp.account_status && active_emp.account_status !== 'aprovado') {
+        await supabase.auth.signOut();
+        setAuthNotice(
+          active_emp.account_status === 'rejeitado'
+            ? 'Seu cadastro foi rejeitado pelo admin.'
+            : 'Seu cadastro esta pendente de aprovacao do admin.'
+        );
+        setCurrentEmployee(null);
+        setIsAuthenticated(false);
+        setLoading(false);
+        return;
+      }
+
+      setAuthNotice(null);
       setCurrentEmployee(active_emp);
       setEditName(active_emp.name);
       setEditDept(active_emp.department);
@@ -496,7 +512,7 @@ function App() {
   }
 
   if (!isAuthenticated || !currentEmployee) {
-    return <Login />;
+    return <Login initialMessage={authNotice} />;
   }
 
   return (
