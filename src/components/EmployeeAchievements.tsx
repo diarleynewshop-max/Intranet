@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Award, CheckCircle2, Clock, Sparkles, BookOpen, ShieldCheck, Printer, Calendar } from 'lucide-react';
 import { supabase, type Employee, type RhTraining, type RhTrainingEnrollment } from '@/lib/supabase';
 import { CertificateModal } from './CertificateModal';
+import { DEFAULT_CORPORATE_TRAININGS } from './TrainingsLMS';
 
 interface EmployeeAchievementsProps {
   currentEmployee: Employee;
@@ -13,29 +14,82 @@ export function EmployeeAchievements({ currentEmployee, onNavigateToTrainings }:
   const [loading, setLoading] = useState(true);
   const [selectedTrainingForCert, setSelectedTrainingForCert] = useState<RhTraining | null>(null);
 
-  useEffect(() => {
-    const fetchAchievements = async () => {
-      setLoading(true);
+  const fetchAchievements = useCallback(async () => {
+    setLoading(true);
+    try {
+      // 1. Ler do localStorage primeiro (resiliência offline/imediata)
+      let localCompleted: RhTrainingEnrollment[] = [];
       try {
-        const { data, error } = await supabase
-          .from('rh_training_enrollments')
-          .select('*, training:rh_trainings(*)')
-          .eq('employee_id', currentEmployee.id)
-          .eq('completed', true)
-          .order('completed_at', { ascending: false });
-
-        if (!error && data) {
-          setCompletedEnrollments(data as any);
+        const raw = localStorage.getItem(`orbita_lms_enrollments_${currentEmployee.id}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            localCompleted = parsed.filter((e: any) => e.completed || e.progress_percent === 100);
+          }
         }
-      } catch (err) {
-        console.warn('Erro ao carregar conquistas do colaborador:', err);
-      } finally {
-        setLoading(false);
+      } catch (e) {
+        console.warn('Erro ao ler conquistas locais:', e);
+      }
+
+      // 2. Buscar do Supabase
+      const { data: remoteData, error } = await supabase
+        .from('rh_training_enrollments')
+        .select('*, training:rh_trainings(*)')
+        .eq('employee_id', currentEmployee.id)
+        .eq('completed', true)
+        .order('completed_at', { ascending: false });
+
+      const mergedMap = new Map<string, RhTrainingEnrollment & { training?: RhTraining }>();
+
+      // Adicionar locais primeiro
+      localCompleted.forEach((item: any) => {
+        // Encontrar metadata do curso padrão se não vier
+        const matchedDefault = DEFAULT_CORPORATE_TRAININGS.find((t) => t.id === item.training_id || t.title.toLowerCase().includes('liderança'));
+        const fullTraining = item.training || matchedDefault;
+        mergedMap.set(item.training_id, {
+          ...item,
+          training: fullTraining,
+        });
+      });
+
+      // Mesclar com dados remotos
+      if (!error && remoteData) {
+        remoteData.forEach((item: any) => {
+          const current = mergedMap.get(item.training_id);
+          const matchedDefault = DEFAULT_CORPORATE_TRAININGS.find((t) => t.id === item.training_id);
+          mergedMap.set(item.training_id, {
+            ...item,
+            training: item.training || current?.training || matchedDefault,
+          });
+        });
+      }
+
+      const finalAchievements = Array.from(mergedMap.values()).filter((e) => e.completed || e.progress_percent === 100);
+      setCompletedEnrollments(finalAchievements);
+    } catch (err) {
+      console.warn('Erro ao carregar conquistas do colaborador:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [currentEmployee.id]);
+
+  useEffect(() => {
+    fetchAchievements();
+
+    const handleAchievementEvent = (e: any) => {
+      if (!e.detail || e.detail.employeeId === currentEmployee.id) {
+        fetchAchievements();
       }
     };
 
-    fetchAchievements();
-  }, [currentEmployee.id]);
+    window.addEventListener('orbita_achievement_updated', handleAchievementEvent);
+    window.addEventListener('storage', fetchAchievements);
+
+    return () => {
+      window.removeEventListener('orbita_achievement_updated', handleAchievementEvent);
+      window.removeEventListener('storage', fetchAchievements);
+    };
+  }, [fetchAchievements, currentEmployee.id]);
 
   const totalHours = Math.round(
     completedEnrollments.reduce((acc, curr) => acc + (curr.training?.duration_minutes || 30), 0) / 60

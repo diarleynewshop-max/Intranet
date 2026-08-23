@@ -67,10 +67,10 @@ const categoryColors: Record<TrainingCategory, string> = {
   institucional: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30',
 };
 
-// Cursos de referência corporativa de alto impacto
-const DEFAULT_CORPORATE_TRAININGS: RhTraining[] = [
+// Cursos de referência corporativa de alto impacto com UUIDs válidos
+export const DEFAULT_CORPORATE_TRAININGS: RhTraining[] = [
   {
-    id: 't-caixa-101',
+    id: 'a0000000-0000-0000-0000-000000000101',
     title: 'Manual do Operador de Caixa: Atendimento, Sangria e Fechamento',
     category: 'operacional',
     description:
@@ -141,7 +141,7 @@ Antes de liberar o primeiro cliente na fila, siga o checklist obrigatório:
     created_at: new Date().toISOString(),
   },
   {
-    id: 't-secao-102',
+    id: 'a0000000-0000-0000-0000-000000000102',
     title: 'Livro de Regras: Organização, Reposição e Precificação de Seção',
     category: 'operacional',
     description:
@@ -191,7 +191,7 @@ Ao abastecer as prateleiras e gôndolas da loja:
     created_at: new Date().toISOString(),
   },
   {
-    id: 't-lideranca-103',
+    id: 'a0000000-0000-0000-0000-000000000103',
     title: 'Gestão de Metas, Escalas e Liderança de Equipes de Loja',
     category: 'lideranca',
     description:
@@ -290,27 +290,71 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
   // Only Admin can create, edit or delete courses
   const canManageCourses = isAdmin(currentEmployee?.role);
 
+  // Save to LocalStorage and broadcast custom event
+  const syncLocalEnrollments = (updated: RhTrainingEnrollment[]) => {
+    if (!currentEmployee) return;
+    try {
+      localStorage.setItem(`orbita_lms_enrollments_${currentEmployee.id}`, JSON.stringify(updated));
+      window.dispatchEvent(new CustomEvent('orbita_achievement_updated', { detail: { employeeId: currentEmployee.id } }));
+    } catch (e) {
+      console.warn('Storage sync:', e);
+    }
+  };
+
   // Load Data
   const loadData = useCallback(async () => {
     if (!currentEmployee) return;
     setLoading(true);
     try {
+      // 1. Carregar do localStorage primeiro para resposta instantânea
+      let localList: RhTrainingEnrollment[] = [];
+      try {
+        const raw = localStorage.getItem(`orbita_lms_enrollments_${currentEmployee.id}`);
+        if (raw) localList = JSON.parse(raw);
+      } catch (e) {
+        console.warn('Local read:', e);
+      }
+
+      // 2. Buscar cursos do Supabase
       const [{ data: trainData }, { data: enrollData }] = await Promise.all([
         supabase.from('rh_trainings').select('*, creator:employees(*)').order('created_at', { ascending: false }),
         supabase.from('rh_training_enrollments').select('*').eq('employee_id', currentEmployee.id),
       ]);
 
       if (trainData && trainData.length > 0) {
-        setTrainings(trainData as RhTraining[]);
+        // Mesclar com cursos padrão caso algum não esteja no banco
+        const existingIds = new Set(trainData.map((t) => t.id));
+        const missingDefaults = DEFAULT_CORPORATE_TRAININGS.filter((d) => !existingIds.has(d.id));
+        setTrainings([...(trainData as RhTraining[]), ...missingDefaults]);
+
+        // Auto-seed no banco em background se faltar os padrão
+        if (missingDefaults.length > 0) {
+          supabase.from('rh_trainings').upsert(DEFAULT_CORPORATE_TRAININGS).catch(() => {});
+        }
       } else {
         setTrainings(DEFAULT_CORPORATE_TRAININGS);
+        supabase.from('rh_trainings').upsert(DEFAULT_CORPORATE_TRAININGS).catch(() => {});
       }
 
+      // 3. Mesclar inscrições do Supabase com localStorage
+      const mergedMap = new Map<string, RhTrainingEnrollment>();
+      localList.forEach((e) => mergedMap.set(e.training_id, e));
       if (enrollData) {
-        setEnrollments(enrollData as RhTrainingEnrollment[]);
+        enrollData.forEach((e: any) => {
+          const current = mergedMap.get(e.training_id);
+          if (!current || e.progress_percent >= current.progress_percent) {
+            mergedMap.set(e.training_id, e);
+          }
+        });
       }
+
+      const mergedList = Array.from(mergedMap.values());
+      setEnrollments(mergedList);
+      syncLocalEnrollments(mergedList);
     } catch (err) {
       console.error('Erro ao carregar treinamentos:', err);
+      // Fallback em caso de erro de rede
+      setTrainings(DEFAULT_CORPORATE_TRAININGS);
     } finally {
       setLoading(false);
     }
@@ -349,9 +393,26 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
     const totalLessons = activeCourse.lessons && activeCourse.lessons.length > 0 ? activeCourse.lessons.length : 1;
     const progress = Math.min(100, Math.round((newSet.size / totalLessons) * 100));
 
+    const updatedItem: RhTrainingEnrollment = {
+      id: enrollments.find((e) => e.training_id === activeCourse.id)?.id || 'enr-' + Date.now(),
+      training_id: activeCourse.id,
+      employee_id: currentEmployee.id,
+      progress_percent: progress,
+      completed: progress === 100,
+      completed_lessons: Array.from(newSet),
+      created_at: new Date().toISOString(),
+    };
+
+    const newEnrollments = enrollments.some((e) => e.training_id === activeCourse.id)
+      ? enrollments.map((e) => (e.training_id === activeCourse.id ? { ...e, ...updatedItem } : e))
+      : [updatedItem, ...enrollments];
+
+    setEnrollments(newEnrollments);
+    syncLocalEnrollments(newEnrollments);
+
     try {
       const existing = enrollments.find((e) => e.training_id === activeCourse.id);
-      if (existing) {
+      if (existing && !existing.id.startsWith('temp-') && !existing.id.startsWith('enr-')) {
         await supabase
           .from('rh_training_enrollments')
           .update({
@@ -360,7 +421,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
           })
           .eq('id', existing.id);
       } else {
-        await supabase.from('rh_training_enrollments').insert({
+        await supabase.from('rh_training_enrollments').upsert({
           training_id: activeCourse.id,
           employee_id: currentEmployee.id,
           progress_percent: progress,
@@ -368,31 +429,8 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
           completed_lessons: Array.from(newSet),
         });
       }
-
-      setEnrollments((prev) => {
-        const found = prev.find((e) => e.training_id === activeCourse.id);
-        if (found) {
-          return prev.map((e) =>
-            e.training_id === activeCourse.id
-              ? { ...e, progress_percent: progress, completed_lessons: Array.from(newSet) }
-              : e
-          );
-        }
-        return [
-          ...prev,
-          {
-            id: 'temp-' + Date.now(),
-            training_id: activeCourse.id,
-            employee_id: currentEmployee.id,
-            progress_percent: progress,
-            completed: false,
-            completed_lessons: Array.from(newSet),
-            created_at: new Date().toISOString(),
-          },
-        ];
-      });
     } catch (err) {
-      console.warn('Erro ao atualizar progresso da aula:', err);
+      console.warn('Erro ao atualizar progresso no Supabase:', err);
     }
   };
 
@@ -401,21 +439,29 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
     if (!currentEmployee) return;
     const certCode = `ORB-LMS-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
+    const updatedItem: RhTrainingEnrollment = {
+      id: enrollments.find((e) => e.training_id === training.id)?.id || 'enr-' + Date.now(),
+      training_id: training.id,
+      employee_id: currentEmployee.id,
+      progress_percent: 100,
+      completed: true,
+      score: finalScore || 100,
+      certificate_code: certCode,
+      completed_at: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+      training: training,
+    };
+
+    const newEnrollments = enrollments.some((e) => e.training_id === training.id)
+      ? enrollments.map((e) => (e.training_id === training.id ? { ...e, ...updatedItem } : e))
+      : [updatedItem, ...enrollments];
+
+    setEnrollments(newEnrollments);
+    syncLocalEnrollments(newEnrollments);
+
     try {
-      const existing = enrollments.find((e) => e.training_id === training.id);
-      if (existing) {
-        await supabase
-          .from('rh_training_enrollments')
-          .update({
-            progress_percent: 100,
-            completed: true,
-            score: finalScore || 100,
-            certificate_code: certCode,
-            completed_at: new Date().toISOString(),
-          })
-          .eq('id', existing.id);
-      } else {
-        await supabase.from('rh_training_enrollments').insert({
+      await supabase.from('rh_training_enrollments').upsert(
+        {
           training_id: training.id,
           employee_id: currentEmployee.id,
           progress_percent: 100,
@@ -423,8 +469,9 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
           score: finalScore || 100,
           certificate_code: certCode,
           completed_at: new Date().toISOString(),
-        });
-      }
+        },
+        { onConflict: 'training_id,employee_id' }
+      );
 
       // Notificar no App
       await supabase.from('notifications').insert({
@@ -432,40 +479,15 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
         type: 'hr',
         title: `🏆 Certificado Conquistado: ${training.title}`,
         subtitle: `Parabéns! Você concluiu o curso com sucesso. Seu certificado e troféu já estão disponíveis no seu perfil.`,
-        target_view: 'rh',
+        target_view: 'trainings',
         read: false,
       });
-
-      setEnrollments((prev) => {
-        const found = prev.find((e) => e.training_id === training.id);
-        if (found) {
-          return prev.map((e) =>
-            e.training_id === training.id
-              ? { ...e, progress_percent: 100, completed: true, score: finalScore || 100, certificate_code: certCode }
-              : e
-          );
-        }
-        return [
-          ...prev,
-          {
-            id: 'temp-' + Date.now(),
-            training_id: training.id,
-            employee_id: currentEmployee.id,
-            progress_percent: 100,
-            completed: true,
-            score: finalScore || 100,
-            certificate_code: certCode,
-            completed_at: new Date().toISOString(),
-            created_at: new Date().toISOString(),
-          },
-        ];
-      });
-
-      // Abrir visualizador do certificado com comemoração
-      setCertModalTraining(training);
     } catch (err: any) {
-      alert('Erro ao registrar conclusão: ' + err.message);
+      console.warn('Registro no Supabase com aviso:', err.message);
     }
+
+    // Abrir visualizador do certificado com comemoração
+    setCertModalTraining(training);
   };
 
   // Submit Quiz Answers
