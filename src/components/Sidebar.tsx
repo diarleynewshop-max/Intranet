@@ -22,9 +22,11 @@ import {
   Search,
   ChevronRight,
   Layers,
+  DownloadCloud,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
+import { hasPermission, isStandardEmployee } from '@/lib/permissions';
 import { OrbitaLogo } from './OrbitaLogo';
 
 interface SidebarProps {
@@ -35,6 +37,8 @@ interface SidebarProps {
   unreadCountsByView?: Record<string, number>;
   onOpenNotifications?: () => void;
   onLogout?: () => void;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
 }
 
 interface NavItem {
@@ -44,6 +48,7 @@ interface NavItem {
   icon: typeof LayoutDashboard;
   badge?: string;
   desc?: string;
+  requiredAction?: Parameters<typeof hasPermission>[1];
 }
 
 interface NavGroup {
@@ -51,55 +56,6 @@ interface NavGroup {
   title: string;
   items: NavItem[];
 }
-
-export const navGroups: NavGroup[] = [
-  {
-    id: 'overview',
-    title: 'Visão Geral & Mural',
-    items: [
-      { id: 'dashboard', label: 'Início & Painel', shortLabel: 'Início', icon: LayoutDashboard, desc: 'Visão geral da empresa' },
-      { id: 'announcements', label: 'Comunicados & Mural', shortLabel: 'Mural', icon: Megaphone, desc: 'Notícias, avisos e campanhas' },
-      { id: 'calendar', label: 'Agenda Corporativa', shortLabel: 'Agenda', icon: CalendarDays, desc: 'Eventos e convites Google' },
-      { id: 'chat', label: 'Chat Interno', shortLabel: 'Chat', icon: MessageSquare, desc: 'Mensagens diretas e canais' },
-    ],
-  },
-  {
-    id: 'people',
-    title: 'Gestão de Pessoas',
-    items: [
-      { id: 'rh', label: 'Recursos Humanos (RH)', shortLabel: 'RH', icon: Briefcase, desc: 'Vagas, recrutamento e treinamentos' },
-      { id: 'dp', label: 'Departamento Pessoal (DP)', shortLabel: 'DP', icon: Clock, desc: 'Férias, holerites, ponto e atestados' },
-      { id: 'benefits', label: 'Benefícios & Reembolsos', shortLabel: 'Benefícios', icon: Gift, desc: 'Gestão e solicitação de reembolsos' },
-    ],
-  },
-  {
-    id: 'governance',
-    title: 'Finanças & Governança',
-    items: [
-      { id: 'payments', label: 'Pagamentos & Custos', shortLabel: 'Pagamentos', icon: Receipt, desc: 'Orçamentos e autorizações' },
-      { id: 'executive', label: 'Diretoria & Governança', shortLabel: 'Diretoria', icon: Landmark, desc: 'OKRs, atas e indicadores executivos' },
-      { id: 'gris', label: 'Gestão de Riscos (GRIS)', shortLabel: 'Riscos', icon: ShieldAlert, desc: 'Compliance e auditorias' },
-    ],
-  },
-  {
-    id: 'operations',
-    title: 'Operações & Tecnologia',
-    items: [
-      { id: 'it', label: 'TI & Suporte Técnico', shortLabel: 'TI', icon: Headphones, desc: 'Chamados e inventário de TI' },
-      { id: 'forms', label: 'Formulários & Arquivos', shortLabel: 'Formulários', icon: FileText, desc: 'Repositório e assinaturas' },
-      { id: 'employees', label: 'Funcionários', shortLabel: 'Equipe', icon: Users, desc: 'Diretório e organograma' },
-      { id: 'companies', label: 'Empresas & Lojas', shortLabel: 'Empresas', icon: Store, desc: 'Unidades e filiais' },
-    ],
-  },
-];
-
-// Quick bottom navigation items on mobile
-const primaryMobileTabs: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
-  { id: 'announcements', label: 'Mural', icon: Megaphone },
-  { id: 'calendar', label: 'Agenda', icon: CalendarDays },
-  { id: 'chat', label: 'Chat', icon: MessageSquare },
-];
 
 export function Sidebar({
   view,
@@ -109,9 +65,129 @@ export function Sidebar({
   unreadCountsByView = {},
   onOpenNotifications,
   onLogout,
+  canInstallPwa = false,
+  onInstallPwa,
 }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moduleSearch, setModuleSearch] = useState('');
+
+  const isStandard = isStandardEmployee(currentEmployee?.role);
+
+  // Dynamic Navigation Groups according to User Role & RBAC
+  const navGroups: NavGroup[] = useMemo(() => {
+    const groups: NavGroup[] = [
+      {
+        id: 'overview',
+        title: 'Visão Geral & Mural',
+        items: [
+          { id: 'dashboard', label: 'Início & Painel', shortLabel: 'Início', icon: LayoutDashboard, desc: 'Visão geral da empresa' },
+          { id: 'announcements', label: 'Comunicados & Mural', shortLabel: 'Mural', icon: Megaphone, desc: 'Notícias, avisos e campanhas' },
+          { id: 'calendar', label: 'Agenda Corporativa', shortLabel: 'Agenda', icon: CalendarDays, desc: 'Eventos e convites Google' },
+          { id: 'chat', label: 'Chat Interno', shortLabel: 'Chat', icon: MessageSquare, desc: 'Mensagens diretas e canais' },
+        ],
+      },
+      {
+        id: 'people',
+        title: isStandard ? 'Meu Autoatendimento' : 'Gestão de Pessoas',
+        items: [
+          {
+            id: 'dp',
+            label: isStandard ? 'Meu Ponto & Holerites' : 'Departamento Pessoal (DP)',
+            shortLabel: 'DP',
+            icon: Clock,
+            desc: isStandard ? 'Bater ponto, espelho e holerites' : 'Férias, holerites, ponto e atestados',
+          },
+          {
+            id: 'benefits',
+            label: isStandard ? 'Meus Benefícios & Reembolsos' : 'Benefícios & Empresas',
+            shortLabel: 'Benefícios',
+            icon: Gift,
+            desc: isStandard ? 'Planos de saúde, VR/VA e reembolsos' : 'Gestão de benefícios e reembolsos',
+          },
+          {
+            id: 'rh',
+            label: isStandard ? 'Vagas & Oportunidades' : 'Recursos Humanos (RH)',
+            shortLabel: 'RH',
+            icon: Briefcase,
+            desc: isStandard ? 'Oportunidades internas e cursos' : 'Vagas, recrutamento e treinamentos',
+          },
+        ],
+      },
+    ];
+
+    // Seções de Governança e Finanças
+    const governanceItems: NavItem[] = [
+      {
+        id: 'payments',
+        label: isStandard ? 'Minhas Solicitações' : 'Pagamentos & Custos',
+        shortLabel: 'Pagamentos',
+        icon: Receipt,
+        desc: isStandard ? 'Solicitar e acompanhar reembolsos' : 'Orçamentos e autorizações financeiras',
+      },
+    ];
+
+    if (hasPermission(currentEmployee?.role, 'view_executive')) {
+      governanceItems.push({
+        id: 'executive',
+        label: 'Diretoria & Governança',
+        shortLabel: 'Diretoria',
+        icon: Landmark,
+        desc: 'OKRs, atas e indicadores executivos',
+        requiredAction: 'view_executive',
+      });
+    }
+
+    if (hasPermission(currentEmployee?.role, 'manage_risks')) {
+      governanceItems.push({
+        id: 'gris',
+        label: 'Gestão de Riscos (GRIS)',
+        shortLabel: 'Riscos',
+        icon: ShieldAlert,
+        desc: 'Compliance e auditorias de loja',
+        requiredAction: 'manage_risks',
+      });
+    }
+
+    groups.push({
+      id: 'governance',
+      title: isStandard ? 'Solicitações Financeiras' : 'Finanças & Governança',
+      items: governanceItems,
+    });
+
+    // Operações e Tecnologia
+    const operationsItems: NavItem[] = [
+      { id: 'it', label: 'TI & Suporte Técnico', shortLabel: 'TI', icon: Headphones, desc: 'Chamados e inventário de TI' },
+      { id: 'forms', label: 'Formulários & Arquivos', shortLabel: 'Formulários', icon: FileText, desc: 'Repositório e assinaturas' },
+      { id: 'employees', label: 'Funcionários', shortLabel: 'Equipe', icon: Users, desc: 'Diretório e organograma' },
+    ];
+
+    if (hasPermission(currentEmployee?.role, 'manage_companies') || !isStandard) {
+      operationsItems.push({
+        id: 'companies',
+        label: 'Empresas & Lojas',
+        shortLabel: 'Empresas',
+        icon: Store,
+        desc: 'Unidades e filiais',
+        requiredAction: 'manage_companies',
+      });
+    }
+
+    groups.push({
+      id: 'operations',
+      title: 'Operações & Tecnologia',
+      items: operationsItems,
+    });
+
+    return groups;
+  }, [currentEmployee?.role, isStandard]);
+
+  // Quick bottom navigation items on mobile
+  const primaryMobileTabs: { id: View; label: string; icon: typeof LayoutDashboard }[] = useMemo(() => [
+    { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
+    { id: 'dp', label: isStandard ? 'Ponto' : 'DP', icon: Clock },
+    { id: 'announcements', label: 'Mural', icon: Megaphone },
+    { id: 'chat', label: 'Chat', icon: MessageSquare },
+  ], [isStandard]);
 
   const handleNav = (v: View) => {
     setView(v);
@@ -128,7 +204,7 @@ export function Sidebar({
       });
     });
     return list;
-  }, []);
+  }, [navGroups]);
 
   const filteredModules = useMemo(() => {
     if (!moduleSearch.trim()) return allModulesList;
@@ -150,7 +226,7 @@ export function Sidebar({
     return Object.entries(unreadCountsByView)
       .filter(([viewKey, count]) => !primarySet.has(viewKey as View) && count > 0)
       .reduce((acc, [, count]) => acc + count, 0);
-  }, [unreadCountsByView]);
+  }, [primaryMobileTabs, unreadCountsByView]);
 
   return (
     <>
@@ -494,6 +570,20 @@ export function Sidebar({
               );
             })
           )}
+
+          {/* PWA Install Button Option */}
+          {onInstallPwa && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={onInstallPwa}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-blue-600/20 to-indigo-600/20 hover:from-blue-600/30 hover:to-indigo-600/30 border border-blue-500/30 text-blue-300 transition-all shadow-sm"
+              >
+                <DownloadCloud className="w-4 h-4 text-blue-400 shrink-0" />
+                <span>Instalar App Órbita</span>
+              </button>
+            </div>
+          )}
         </nav>
 
         {/* Current user card footer */}
@@ -561,4 +651,3 @@ export function Sidebar({
     </>
   );
 }
-

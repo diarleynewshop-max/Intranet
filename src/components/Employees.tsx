@@ -59,6 +59,7 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
     CPF de todo mundo no cartao.
   */
   const canSeeCpf = hasPermission(currentEmployee?.role, 'manage_dp');
+  const canManageEmployees = hasPermission(currentEmployee?.role, 'manage_employees');
   const [cpfMap, setCpfMap] = useState<Record<string, string>>({});
   const [companies, setCompanies] = useState<Company[]>([]);
 
@@ -308,10 +309,14 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
             {emp.position && <p className="text-xs text-blue-300 font-medium mt-0.5">{emp.position}</p>}
           </div>
         </div>
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          <button onClick={() => openEditModal(emp)} className="p-1.5 text-slate-400 hover:text-blue-400"><Pencil className="w-4 h-4" /></button>
-          <button onClick={() => handleDelete(emp.id)} className="p-1.5 text-slate-400 hover:text-red-400"><Trash2 className="w-4 h-4" /></button>
-        </div>
+        {(canManageEmployees || emp.id === currentEmployee?.id) && (
+          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <button onClick={() => openEditModal(emp)} className="p-1.5 text-slate-400 hover:text-blue-400" title="Editar"><Pencil className="w-4 h-4" /></button>
+            {canManageEmployees && (
+              <button onClick={() => handleDelete(emp.id)} className="p-1.5 text-slate-400 hover:text-red-400" title="Excluir"><Trash2 className="w-4 h-4" /></button>
+            )}
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap gap-1.5 mt-3">
         {emp.department && (
@@ -349,13 +354,15 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
           <h1 className="text-2xl font-bold text-white">Equipe</h1>
           <p className="text-slate-400 text-sm">Gerenciamento de colaboradores e hierarquia.</p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-medium text-sm transition-all shadow-lg shadow-blue-600/20"
-        >
-          <Plus className="w-4 h-4" />
-          Novo Colaborador
-        </button>
+        {canManageEmployees && (
+          <button
+            onClick={openCreateModal}
+            className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-medium text-sm transition-all shadow-lg shadow-blue-600/20"
+          >
+            <Plus className="w-4 h-4" />
+            Novo Colaborador
+          </button>
+        )}
       </div>
 
       <div className="space-y-4">

@@ -1,17 +1,56 @@
 {
-  "name": "Órbita — Comunicação Facilitada",
+  "name": "Órbita — Intranet Corporativa",
   "short_name": "Órbita",
-  "description": "Plataforma de comunicação facilitada, agenda corporativa, comunicados e gestão.",
+  "description": "Plataforma integrada de comunicação corporativa, agenda, DP, ponto eletrônico, financeiro e gestão de pessoas.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#030712",
   "theme_color": "#030712",
+  "lang": "pt-BR",
+  "categories": ["business", "productivity", "utilities"],
   "icons": [
     {
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Bater Ponto",
+      "short_name": "Ponto",
+      "description": "Acesso rápido ao espelho e registro de ponto diário",
+      "url": "/?view=dp",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Mural & Comunicados",
+      "short_name": "Mural",
+      "description": "Ver os comunicados recentes da empresa",
+      "url": "/?view=announcements",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any" }]
+    },
+    {
+      "name": "Chat Corporativo",
+      "short_name": "Chat",
+      "description": "Conversas e canais internos",
+      "url": "/?view=chat",
+      "icons": [{ "src": "/favicon.svg", "sizes": "any" }]
     }
   ]
 }

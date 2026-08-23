@@ -1,26 +1,32 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, type Employee } from '@/lib/supabase';
 import { Sidebar } from '@/components/Sidebar';
-import { Dashboard } from '@/components/Dashboard';
-import { Payments } from '@/components/Payments';
-import { Announcements } from '@/components/Announcements';
-import { Calendar } from '@/components/Calendar';
-import { Forms } from '@/components/Forms';
-import { Chat } from '@/components/Chat';
-import { Employees } from '@/components/Employees';
-import { Companies } from '@/components/Companies';
-import { HumanResources } from '@/components/HumanResources';
-import { DepartmentPersonnel } from '@/components/DepartmentPersonnel';
-import { Benefits } from '@/components/Benefits';
-import { ExecutiveBoard } from '@/components/ExecutiveBoard';
-import { RiskManagement } from '@/components/RiskManagement';
-import { ITSupport } from '@/components/ITSupport';
 import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
-import { NotificationsModal, type NotificationItem } from '@/components/NotificationsModal';
-import { PrivacyPolicyModal, LgpdModal, TermsModal } from '@/components/LegalModals';
+import { ModuleLoadingSkeleton } from '@/components/ModuleLoadingSkeleton';
+import type { NotificationItem } from '@/components/NotificationsModal';
 import { Upload, Check, Shield, Scale, FileText } from 'lucide-react';
+
+// Lazy Loaded Modules (Code-Splitting para alta performance)
+const Dashboard = lazy(() => import('@/components/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Payments = lazy(() => import('@/components/Payments').then((m) => ({ default: m.Payments })));
+const Announcements = lazy(() => import('@/components/Announcements').then((m) => ({ default: m.Announcements })));
+const Calendar = lazy(() => import('@/components/Calendar').then((m) => ({ default: m.Calendar })));
+const Forms = lazy(() => import('@/components/Forms').then((m) => ({ default: m.Forms })));
+const Chat = lazy(() => import('@/components/Chat').then((m) => ({ default: m.Chat })));
+const Employees = lazy(() => import('@/components/Employees').then((m) => ({ default: m.Employees })));
+const Companies = lazy(() => import('@/components/Companies').then((m) => ({ default: m.Companies })));
+const HumanResources = lazy(() => import('@/components/HumanResources').then((m) => ({ default: m.HumanResources })));
+const DepartmentPersonnel = lazy(() => import('@/components/DepartmentPersonnel').then((m) => ({ default: m.DepartmentPersonnel })));
+const Benefits = lazy(() => import('@/components/Benefits').then((m) => ({ default: m.Benefits })));
+const ExecutiveBoard = lazy(() => import('@/components/ExecutiveBoard').then((m) => ({ default: m.ExecutiveBoard })));
+const RiskManagement = lazy(() => import('@/components/RiskManagement').then((m) => ({ default: m.RiskManagement })));
+const ITSupport = lazy(() => import('@/components/ITSupport').then((m) => ({ default: m.ITSupport })));
+const NotificationsModal = lazy(() => import('@/components/NotificationsModal').then((m) => ({ default: m.NotificationsModal })));
+const PrivacyPolicyModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.PrivacyPolicyModal })));
+const LgpdModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.LgpdModal })));
+const TermsModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.TermsModal })));
 
 export type View =
   | 'dashboard'
@@ -38,7 +44,6 @@ export type View =
   | 'employees'
   | 'companies'
   | 'profile';
-
 
 function formatRelativeTime(dateStr: string): string {
   const diffMs = Date.now() - new Date(dateStr).getTime();
@@ -60,6 +65,9 @@ function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
 
+  // PWA Install Prompt State
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+
   // Selected event for Calendar deep link
   const [selectedCalendarEventId, setSelectedCalendarEventId] = useState<string | null>(null);
 
@@ -76,6 +84,33 @@ function App() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string>('');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // PWA Install Handler
+  useEffect(() => {
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setDeferredInstallPrompt(null);
+      }
+    } else {
+      alert(
+        'Como instalar o Órbita:\n\n' +
+        '• No Chrome/Edge (Desktop): Clique no ícone de instalar na barra de endereços (ao lado da estrela).\n' +
+        '• No Android (Chrome): Toque nos 3 pontos e selecione "Instalar aplicativo" ou "Adicionar à tela inicial".\n' +
+        '• No iPhone/iPad (Safari): Toque no botão Compartilhar (quadrado com seta) e selecione "Adicionar à Tela de Início".'
+      );
+    }
+  };
 
   // Profile Avatar Handler
   const handleProfileFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -236,8 +271,6 @@ function App() {
       if (!active) return;
 
       if (!emp) {
-        // Sessão válida sem cadastro correspondente: melhor deslogar do que
-        // seguir com a tela meio carregada.
         await supabase.auth.signOut();
         setCurrentEmployee(null);
         setIsAuthenticated(false);
@@ -286,9 +319,7 @@ function App() {
     if (data) setEmployees(data as Employee[]);
   };
 
-
   const handleLogout = async () => {
-    // Invalida o refresh token no servidor, não só o estado local.
     await supabase.auth.signOut();
     setCurrentEmployee(null);
     setIsAuthenticated(false);
@@ -479,124 +510,116 @@ function App() {
         unreadCountsByView={unreadCountsByView}
         onOpenNotifications={() => setShowNotifications(true)}
         onLogout={handleLogout}
+        canInstallPwa={Boolean(deferredInstallPrompt)}
+        onInstallPwa={handleInstallPwa}
       />
 
       <main className="flex-1 lg:ml-72 min-h-screen pt-16 lg:pt-0 pb-24 lg:pb-8 overflow-x-hidden">
         <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-          {view === 'dashboard' && (
-            <Dashboard
-              employees={employees}
-              currentEmployee={currentEmployee}
-              unreadCountsByView={unreadCountsByView}
-              setView={setView}
-              onStartDirectChat={(targetEmp) => {
-                setChatTargetEmployee(targetEmp);
-                setView('chat');
-              }}
-            />
-          )}
+          <Suspense fallback={<ModuleLoadingSkeleton />}>
+            {view === 'dashboard' && (
+              <Dashboard
+                employees={employees}
+                currentEmployee={currentEmployee}
+                unreadCountsByView={unreadCountsByView}
+                setView={setView}
+                onStartDirectChat={(targetEmp) => {
+                  setChatTargetEmployee(targetEmp);
+                  setView('chat');
+                }}
+              />
+            )}
 
-          {view === 'payments' && (
-            <Payments
-              currentEmployee={currentEmployee}
-              employees={employees}
-              initialSelectedId={selectedPaymentId}
-            />
-          )}
+            {view === 'payments' && (
+              <Payments
+                currentEmployee={currentEmployee}
+                employees={employees}
+                initialSelectedId={selectedPaymentId}
+              />
+            )}
 
-          {view === 'announcements' && <Announcements currentEmployee={currentEmployee} />}
+            {view === 'announcements' && <Announcements currentEmployee={currentEmployee} />}
 
-          {view === 'calendar' && (
-            <Calendar
-              currentEmployee={currentEmployee}
-              employees={employees}
-              initialSelectedEventId={selectedCalendarEventId}
-            />
-          )}
+            {view === 'calendar' && (
+              <Calendar
+                currentEmployee={currentEmployee}
+                employees={employees}
+                initialSelectedEventId={selectedCalendarEventId}
+              />
+            )}
 
-          {view === 'rh' && (
-            <HumanResources currentEmployee={currentEmployee} employees={employees} />
-          )}
+            {view === 'rh' && (
+              <HumanResources currentEmployee={currentEmployee} employees={employees} />
+            )}
 
-          {view === 'dp' && (
-            <DepartmentPersonnel currentEmployee={currentEmployee} employees={employees} />
-          )}
+            {view === 'dp' && (
+              <DepartmentPersonnel currentEmployee={currentEmployee} employees={employees} />
+            )}
 
-          {view === 'benefits' && (
-            <Benefits currentEmployee={currentEmployee} employees={employees} />
-          )}
+            {view === 'benefits' && (
+              <Benefits currentEmployee={currentEmployee} employees={employees} />
+            )}
 
-          {view === 'executive' && (
-            <ExecutiveBoard currentEmployee={currentEmployee} employees={employees} />
-          )}
+            {view === 'executive' && (
+              <ExecutiveBoard currentEmployee={currentEmployee} employees={employees} />
+            )}
 
-          {view === 'gris' && (
-            <RiskManagement currentEmployee={currentEmployee} employees={employees} />
-          )}
+            {view === 'gris' && (
+              <RiskManagement currentEmployee={currentEmployee} employees={employees} />
+            )}
 
-          {view === 'it' && (
-            <ITSupport currentEmployee={currentEmployee} employees={employees} />
-          )}
+            {view === 'it' && (
+              <ITSupport currentEmployee={currentEmployee} employees={employees} />
+            )}
 
-          {view === 'forms' && <Forms currentEmployee={currentEmployee} />}
-          {view === 'chat' && (
-            <Chat
-              currentEmployee={currentEmployee}
-              employees={employees}
-              initialTargetEmployee={chatTargetEmployee}
-              onResetInitialTarget={() => setChatTargetEmployee(null)}
-            />
-          )}
-          {view === 'employees' && <Employees employees={employees} onRefresh={refreshEmployees} currentEmployee={currentEmployee} />}
-          {view === 'companies' && <Companies employees={employees} onRefresh={refreshEmployees} />}
+            {view === 'forms' && <Forms currentEmployee={currentEmployee} />}
+            {view === 'chat' && (
+              <Chat
+                currentEmployee={currentEmployee}
+                employees={employees}
+                initialTargetEmployee={chatTargetEmployee}
+                onResetInitialTarget={() => setChatTargetEmployee(null)}
+              />
+            )}
+            {view === 'employees' && (
+              <Employees
+                employees={employees}
+                onRefresh={refreshEmployees}
+                currentEmployee={currentEmployee}
+              />
+            )}
+            {view === 'companies' && (
+              <Companies employees={employees} onRefresh={refreshEmployees} />
+            )}
 
-          {view === 'profile' && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-2xl font-bold text-white tracking-tight">Meu Perfil</h1>
-                <p className="text-slate-400 mt-1 text-sm">
-                  Gerencie suas informações pessoais e assinatura digital no sistema Órbita.
-                </p>
-              </div>
+            {view === 'profile' && (
+              <div className="space-y-6">
+                <div>
+                  <h1 className="text-2xl font-bold text-white tracking-tight">Meu Perfil</h1>
+                  <p className="text-slate-400 mt-1 text-sm">
+                    Gerencie suas informações pessoais e assinatura digital no sistema Órbita.
+                  </p>
+                </div>
 
-              {currentEmployee && (
-                <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 shadow-xl">
-                  <form onSubmit={handleSaveProfile} className="space-y-6">
-                    <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
-                      <div className="flex items-center gap-6 flex-wrap">
-                        <div className="relative">
-                          {avatarPreview || currentEmployee.avatar_url ? (
-                            <img
-                              src={avatarPreview || currentEmployee.avatar_url!}
-                              alt={currentEmployee.name}
-                              className="w-24 h-24 rounded-full object-cover border-2 border-blue-500 shadow-xl"
-                            />
-                          ) : (
-                            <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-3xl shrink-0 border border-blue-400/30 shadow-xl">
-                              {currentEmployee.name.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                          <label className="absolute bottom-0 right-0 p-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-full cursor-pointer shadow-lg transition-all hover:scale-105">
-                            <Upload className="w-4 h-4" />
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={handleProfileFileChange}
-                            />
-                          </label>
-                        </div>
-
-                        <div className="flex-1 min-w-[200px] space-y-2">
-                          <div>
-                            <h2 className="font-bold text-white text-xl">{currentEmployee.name}</h2>
-                            <p className="text-sm text-slate-400">{currentEmployee.email}</p>
-                          </div>
-
-                          <div className="flex items-center gap-3 pt-1">
-                            <label className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-200 cursor-pointer transition-all">
-                              <Upload className="w-3.5 h-3.5 text-blue-400" />
-                              <span>{avatarFile ? avatarFile.name : 'Escolher nova foto'}</span>
+                {currentEmployee && (
+                  <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 shadow-xl">
+                    <form onSubmit={handleSaveProfile} className="space-y-6">
+                      <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
+                        <div className="flex items-center gap-6 flex-wrap">
+                          <div className="relative">
+                            {avatarPreview || currentEmployee.avatar_url ? (
+                              <img
+                                src={avatarPreview || currentEmployee.avatar_url!}
+                                alt={currentEmployee.name}
+                                className="w-24 h-24 rounded-full object-cover border-2 border-blue-500 shadow-xl"
+                              />
+                            ) : (
+                              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold text-3xl shrink-0 border border-blue-400/30 shadow-xl">
+                                {currentEmployee.name.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <label className="absolute bottom-0 right-0 p-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-full cursor-pointer shadow-lg transition-all hover:scale-105">
+                              <Upload className="w-4 h-4" />
                               <input
                                 type="file"
                                 accept="image/*"
@@ -604,122 +627,142 @@ function App() {
                                 onChange={handleProfileFileChange}
                               />
                             </label>
+                          </div>
 
-                            {(avatarPreview || currentEmployee.avatar_url) && (
+                          <div className="flex-1 min-w-[200px] space-y-2">
+                            <div>
+                              <h2 className="font-bold text-white text-xl">{currentEmployee.name}</h2>
+                              <p className="text-sm text-slate-400">{currentEmployee.email}</p>
+                            </div>
+
+                            <div className="flex items-center gap-3 pt-1">
+                              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-200 cursor-pointer transition-all">
+                                <Upload className="w-3.5 h-3.5 text-blue-400" />
+                                <span>{avatarFile ? avatarFile.name : 'Escolher nova foto'}</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={handleProfileFileChange}
+                                />
+                              </label>
+
+                              {(avatarPreview || currentEmployee.avatar_url) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAvatarFile(null);
+                                    setAvatarPreview('');
+                                    if (currentEmployee) {
+                                      currentEmployee.avatar_url = null;
+                                    }
+                                  }}
+                                  className="text-xs text-red-400 hover:text-red-300 font-semibold px-2 py-1"
+                                >
+                                  Remover Foto
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Preset Avatars */}
+                        <div className="pt-3 border-t border-[#172545]">
+                          <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider block mb-2">
+                            Ou selecione um avatar pré-definido:
+                          </span>
+                          <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                            {[
+                              'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+                              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+                              'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
+                              'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+                              'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
+                              'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
+                            ].map((url, idx) => (
                               <button
+                                key={idx}
                                 type="button"
                                 onClick={() => {
                                   setAvatarFile(null);
-                                  setAvatarPreview('');
-                                  if (currentEmployee) {
-                                    currentEmployee.avatar_url = null;
-                                  }
+                                  setAvatarPreview(url);
                                 }}
-                                className="text-xs text-red-400 hover:text-red-300 font-semibold px-2 py-1"
+                                className={`w-10 h-10 rounded-full overflow-hidden border-2 transition-all shrink-0 cursor-pointer ${
+                                  (avatarPreview || currentEmployee.avatar_url) === url
+                                    ? 'border-blue-500 scale-110 shadow-lg shadow-blue-600/30'
+                                    : 'border-transparent opacity-70 hover:opacity-100'
+                                }`}
                               >
-                                Remover Foto
+                                <img src={url} alt={`Preset ${idx}`} className="w-full h-full object-cover" />
                               </button>
-                            )}
+                            ))}
                           </div>
                         </div>
                       </div>
 
-                      {/* Preset Avatars */}
-                      <div className="pt-3 border-t border-[#172545]">
-                        <span className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider block mb-2">
-                          Ou selecione um avatar pré-definido:
-                        </span>
-                        <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-                          {[
-                            'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-                            'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80',
-                            'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-                            'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
-                            'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80',
-                          ].map((url, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => {
-                                setAvatarFile(null);
-                                setAvatarPreview(url);
-                              }}
-                              className={`w-10 h-10 rounded-full overflow-hidden border-2 transition-all shrink-0 cursor-pointer ${
-                                (avatarPreview || currentEmployee.avatar_url) === url
-                                  ? 'border-blue-500 scale-110 shadow-lg shadow-blue-600/30'
-                                  : 'border-transparent opacity-70 hover:opacity-100'
-                              }`}
-                            >
-                              <img src={url} alt={`Preset ${idx}`} className="w-full h-full object-cover" />
-                            </button>
-                          ))}
+                      <div className="grid sm:grid-cols-3 gap-4 pt-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-300 mb-1">
+                            Nome Completo
+                          </label>
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            required
+                            className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-300 mb-1">
+                            Departamento
+                          </label>
+                          <input
+                            type="text"
+                            value={editDept}
+                            onChange={(e) => setEditDept(e.target.value)}
+                            required
+                            className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-300 mb-1">
+                            Cargo
+                          </label>
+                          <input
+                            type="text"
+                            value={editPosition}
+                            onChange={(e) => setEditPosition(e.target.value)}
+                            placeholder="Ex: Supervisor de Vendas"
+                            className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                          />
                         </div>
                       </div>
-                    </div>
 
-                    <div className="grid sm:grid-cols-3 gap-4 pt-2">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">
-                          Nome Completo
-                        </label>
-                        <input
-                          type="text"
-                          value={editName}
-                          onChange={(e) => setEditName(e.target.value)}
-                          required
-                          className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
-                        />
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={savingProfile}
+                          className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 disabled:opacity-50"
+                        >
+                          {savingProfile ? (
+                            'Salvando...'
+                          ) : (
+                            <>
+                              <Check className="w-4 h-4" />
+                              Salvar Alterações do Perfil
+                            </>
+                          )}
+                        </button>
                       </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">
-                          Departamento
-                        </label>
-                        <input
-                          type="text"
-                          value={editDept}
-                          onChange={(e) => setEditDept(e.target.value)}
-                          required
-                          className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">
-                          Cargo
-                        </label>
-                        <input
-                          type="text"
-                          value={editPosition}
-                          onChange={(e) => setEditPosition(e.target.value)}
-                          placeholder="Ex: Supervisor de Vendas"
-                          className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
-                        />
-                      </div>
-                    </div>
+                    </form>
+                  </div>
+                )}
 
-                    <div className="flex justify-end">
-                      <button
-                        type="submit"
-                        disabled={savingProfile}
-                        className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 disabled:opacity-50"
-                      >
-                        {savingProfile ? (
-                          'Salvando...'
-                        ) : (
-                          <>
-                            <Check className="w-4 h-4" />
-                            Salvar Alterações do Perfil
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              )}
-
-              <SignatureManager currentEmployee={currentEmployee} />
-            </div>
-          )}
+                <SignatureManager currentEmployee={currentEmployee} />
+              </div>
+            )}
+          </Suspense>
 
           {/* Compliance & Privacy Footer */}
           <footer className="mt-16 pt-6 border-t border-[#172545]/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
@@ -755,20 +798,22 @@ function App() {
         </div>
       </main>
 
-      <NotificationsModal
-        isOpen={showNotifications}
-        onClose={() => setShowNotifications(false)}
-        notifications={notifications}
-        onMarkAsRead={handleMarkAsRead}
-        onMarkAllAsRead={handleMarkAllAsRead}
-        onSelectNotification={handleSelectNotification}
-        onRsvp={handleRsvpFromNotification}
-      />
+      <Suspense fallback={null}>
+        <NotificationsModal
+          isOpen={showNotifications}
+          onClose={() => setShowNotifications(false)}
+          notifications={notifications}
+          onMarkAsRead={handleMarkAsRead}
+          onMarkAllAsRead={handleMarkAllAsRead}
+          onSelectNotification={handleSelectNotification}
+          onRsvp={handleRsvpFromNotification}
+        />
 
-      {/* Modais Legais e LGPD */}
-      <PrivacyPolicyModal isOpen={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} />
-      <LgpdModal isOpen={showLgpdModal} onClose={() => setShowLgpdModal(false)} />
-      <TermsModal isOpen={showTermsModal} onClose={() => setShowTermsModal(false)} />
+        {/* Modais Legais e LGPD */}
+        <PrivacyPolicyModal isOpen={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} />
+        <LgpdModal isOpen={showLgpdModal} onClose={() => setShowLgpdModal(false)} />
+        <TermsModal isOpen={showTermsModal} onClose={() => setShowTermsModal(false)} />
+      </Suspense>
     </div>
   );
 }

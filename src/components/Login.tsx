@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, Shield, FileText, Info, Scale } from 'lucide-react';
 import { OrbitaLogo } from './OrbitaLogo';
-import { PrivacyPolicyModal, TermsModal, LgpdModal } from './LegalModals';
+
+const PrivacyPolicyModal = lazy(() => import('./LegalModals').then((m) => ({ default: m.PrivacyPolicyModal })));
+const TermsModal = lazy(() => import('./LegalModals').then((m) => ({ default: m.TermsModal })));
+const LgpdModal = lazy(() => import('./LegalModals').then((m) => ({ default: m.LgpdModal })));
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || import.meta.env.GOOGLE_CLIENT_ID || '';
 
@@ -378,9 +381,11 @@ export function Login() {
       </div>
 
       {/* Modais Legais e LGPD */}
-      <PrivacyPolicyModal isOpen={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} />
-      <LgpdModal isOpen={showLgpdModal} onClose={() => setShowLgpdModal(false)} />
-      <TermsModal isOpen={showTermsModal} onClose={() => setShowTermsModal(false)} />
+      <Suspense fallback={null}>
+        <PrivacyPolicyModal isOpen={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} />
+        <LgpdModal isOpen={showLgpdModal} onClose={() => setShowLgpdModal(false)} />
+        <TermsModal isOpen={showTermsModal} onClose={() => setShowTermsModal(false)} />
+      </Suspense>
     </div>
   );
 }

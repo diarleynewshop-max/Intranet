@@ -38,7 +38,9 @@ export type ResourceAction =
   | 'manage_audits'
   | 'manage_whistleblower'
   | 'manage_procedures'
-  | 'manage_trainings';
+  | 'manage_trainings'
+  | 'view_financial_costs'
+  | 'view_confidential_cpf';
 
 export function hasPermission(role: EmployeeRole | undefined | null, action: ResourceAction): boolean {
   if (!role) return false;
@@ -92,8 +94,20 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'manage_whistleblower':
       return role === 'admin'; // Apenas comitê de ética / admin
+    case 'view_financial_costs':
+      return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
+    case 'view_confidential_cpf':
+      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     default:
       return true;
   }
 }
 
+// Helpers diretos para checagem rápida de papéis
+export const isAdmin = (role?: EmployeeRole | null): boolean => role === 'admin';
+export const isManagerOrHigher = (role?: EmployeeRole | null): boolean =>
+  Boolean(role && roleHierarchyScore[role] >= roleHierarchyScore.gerente);
+export const isSupervisorOrHigher = (role?: EmployeeRole | null): boolean =>
+  Boolean(role && roleHierarchyScore[role] >= roleHierarchyScore.supervisor);
+export const isStandardEmployee = (role?: EmployeeRole | null): boolean =>
+  !role || roleHierarchyScore[role] < roleHierarchyScore.supervisor;
