@@ -17,6 +17,7 @@ import {
   Cake,
   CheckCircle2,
   XCircle,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   supabase,
@@ -29,13 +30,15 @@ import {
   roleHierarchy,
   type EmployeeConfidential,
   type AccountRequest,
+  type RoleAccessSetting,
 } from '@/lib/supabase';
-import { hasPermission } from '@/lib/permissions';
+import { canAccessView, hasPermission, roleAccessViewOptions, roleActionOptions, type ResourceAction, type ViewAccessKey } from '@/lib/permissions';
 
 interface Props {
   employees: Employee[];
   onRefresh: () => void;
   currentEmployee: Employee | null;
+  onRoleAccessChanged?: () => void | Promise<void>;
 }
 
 const PRESET_AVATARS = [
@@ -66,7 +69,7 @@ const formatCNPJ = (val: string) => {
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
 };
 
-export function Employees({ employees, onRefresh, currentEmployee }: Props) {
+export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessChanged }: Props) {
   /*
     CPF so aparece para DP/RH (mesmo nivel de manage_dp). Esta tela e o
     diretorio geral, aberto a qualquer colaborador — antes ela estampava o
@@ -81,6 +84,8 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
   const [accountRequests, setAccountRequests] = useState<AccountRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+  const [roleAccessSettings, setRoleAccessSettingsState] = useState<RoleAccessSetting[]>([]);
+  const [updatingAccessKey, setUpdatingAccessKey] = useState<string | null>(null);
 
   const loadCpfs = useCallback(async () => {
     if (!canSeeCpf) { setCpfMap({}); return; }
@@ -120,6 +125,82 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
   useEffect(() => {
     loadAccountRequests();
   }, [loadAccountRequests]);
+
+  const loadRoleAccess = useCallback(async () => {
+    if (!canApproveAccounts) {
+      setRoleAccessSettingsState([]);
+      return;
+    }
+    const { data } = await supabase
+      .from('role_access_settings')
+      .select('*')
+      .order('role')
+      .order('kind')
+      .order('key');
+    if (data) setRoleAccessSettingsState(data as RoleAccessSetting[]);
+  }, [canApproveAccounts]);
+
+  useEffect(() => {
+    loadRoleAccess();
+  }, [loadRoleAccess]);
+
+  const getAccessEnabled = (
+    role: EmployeeRole,
+    kind: 'view' | 'action',
+    key: ViewAccessKey | ResourceAction
+  ) => {
+    if (role === 'admin') return true;
+    const setting = roleAccessSettings.find((item) => item.role === role && item.kind === kind && item.key === key);
+    if (setting) return setting.enabled;
+    return kind === 'view' ? canAccessView(role, key as ViewAccessKey) : hasPermission(role, key as ResourceAction);
+  };
+
+  const toggleRoleAccess = async (
+    role: EmployeeRole,
+    kind: 'view' | 'action',
+    key: ViewAccessKey | ResourceAction,
+    enabled: boolean
+  ) => {
+    if (!currentEmployee || !canApproveAccounts || role === 'admin') return;
+    const stateKey = `${role}:${kind}:${key}`;
+    setUpdatingAccessKey(stateKey);
+
+    try {
+      const payload = {
+        role,
+        kind,
+        key,
+        enabled,
+        updated_by: currentEmployee.id,
+        updated_at: new Date().toISOString(),
+      };
+
+      const { error } = await supabase
+        .from('role_access_settings')
+        .upsert(payload, { onConflict: 'role,kind,key' });
+      if (error) throw error;
+
+      setRoleAccessSettingsState((prev) => {
+        const exists = prev.some((item) => item.role === role && item.kind === kind && item.key === key);
+        if (exists) {
+          return prev.map((item) =>
+            item.role === role && item.kind === kind && item.key === key
+              ? { ...item, enabled, updated_at: payload.updated_at, updated_by: currentEmployee.id }
+              : item
+          );
+        }
+        return [...prev, payload as RoleAccessSetting];
+      });
+
+      await onRoleAccessChanged?.();
+    } catch (err: any) {
+      console.error('Erro ao atualizar acesso do perfil:', err);
+      alert('Erro ao atualizar permissao: ' + err.message);
+    } finally {
+      setUpdatingAccessKey(null);
+    }
+  };
+
   const [showModal, setShowModal] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
 
@@ -574,6 +655,109 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {canApproveAccounts && (
+        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] shadow-xl overflow-hidden">
+          <div className="p-4 border-b border-[#172545] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300">
+                <SlidersHorizontal className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-white">Controle de Acesso por Perfil</h2>
+                <p className="text-xs text-slate-400">
+                  Ative telas do menu e acoes permitidas para cada nivel.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="divide-y divide-[#172545]">
+            {roleOrder.map((role) => {
+              const locked = role === 'admin';
+              return (
+                <div key={role} className="p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${roleColors[role]}`}>
+                        {roleIcon(role)}
+                        {roleLabels[role]}
+                      </span>
+                      {locked && <span className="text-[11px] text-slate-500">Acesso total fixo</span>}
+                    </div>
+                  </div>
+
+                  <div className="grid xl:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Telas exibidas</h3>
+                      <div className="grid sm:grid-cols-2 gap-2">
+                        {roleAccessViewOptions.map((item) => {
+                          const stateKey = `${role}:view:${item.key}`;
+                          const enabled = getAccessEnabled(role, 'view', item.key);
+                          return (
+                            <label
+                              key={item.key}
+                              className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${
+                                enabled
+                                  ? 'bg-emerald-950/20 border-emerald-800/40 text-slate-100'
+                                  : 'bg-[#070d1e] border-[#172545] text-slate-500'
+                              }`}
+                            >
+                              <span className="min-w-0">
+                                <span className="block font-semibold truncate">{item.label}</span>
+                                <span className="block text-[10px] text-slate-500">{item.group}</span>
+                              </span>
+                              <input
+                                type="checkbox"
+                                checked={enabled}
+                                disabled={locked || updatingAccessKey === stateKey}
+                                onChange={(e) => toggleRoleAccess(role, 'view', item.key, e.target.checked)}
+                                className="w-4 h-4 accent-emerald-500 disabled:opacity-50"
+                              />
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Acoes permitidas</h3>
+                      <div className="grid sm:grid-cols-2 gap-2 max-h-[360px] overflow-y-auto pr-1 custom-scrollbar">
+                        {roleActionOptions.map((item) => {
+                          const stateKey = `${role}:action:${item.key}`;
+                          const enabled = getAccessEnabled(role, 'action', item.key);
+                          return (
+                            <label
+                              key={item.key}
+                              className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs ${
+                                enabled
+                                  ? 'bg-blue-950/20 border-blue-800/40 text-slate-100'
+                                  : 'bg-[#070d1e] border-[#172545] text-slate-500'
+                              }`}
+                            >
+                              <span className="min-w-0">
+                                <span className="block font-semibold truncate">{item.label}</span>
+                                <span className="block text-[10px] text-slate-500">{item.group}</span>
+                              </span>
+                              <input
+                                type="checkbox"
+                                checked={enabled}
+                                disabled={locked || updatingAccessKey === stateKey}
+                                onChange={(e) => toggleRoleAccess(role, 'action', item.key, e.target.checked)}
+                                className="w-4 h-4 accent-blue-500 disabled:opacity-50"
+                              />
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

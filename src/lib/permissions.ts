@@ -1,4 +1,4 @@
-import type { EmployeeRole } from './supabase';
+import type { EmployeeRole, RoleAccessSetting } from './supabase';
 
 export const roleHierarchyScore: Record<EmployeeRole, number> = {
   admin: 5,
@@ -42,8 +42,122 @@ export type ResourceAction =
   | 'view_financial_costs'
   | 'view_confidential_cpf';
 
+export type ViewAccessKey =
+  | 'dashboard'
+  | 'payments'
+  | 'announcements'
+  | 'calendar'
+  | 'trainings'
+  | 'rh'
+  | 'dp'
+  | 'benefits'
+  | 'executive'
+  | 'gris'
+  | 'it'
+  | 'forms'
+  | 'chat'
+  | 'employees'
+  | 'companies'
+  | 'profile';
+
+export const roleAccessViewOptions: Array<{ key: ViewAccessKey; label: string; group: string }> = [
+  { key: 'dashboard', label: 'Inicio & Painel', group: 'Geral' },
+  { key: 'announcements', label: 'Comunicados & Mural', group: 'Geral' },
+  { key: 'calendar', label: 'Agenda Corporativa', group: 'Geral' },
+  { key: 'chat', label: 'Chat Interno', group: 'Geral' },
+  { key: 'dp', label: 'Meu Ponto & DP', group: 'Autoatendimento' },
+  { key: 'benefits', label: 'Beneficios & Reembolsos', group: 'Autoatendimento' },
+  { key: 'trainings', label: 'Cursos & Certificados', group: 'Autoatendimento' },
+  { key: 'rh', label: 'RH / Vagas', group: 'Autoatendimento' },
+  { key: 'payments', label: 'Minhas Solicitacoes / Pagamentos', group: 'Financeiro' },
+  { key: 'executive', label: 'Diretoria', group: 'Gestao' },
+  { key: 'gris', label: 'Gestao de Riscos', group: 'Gestao' },
+  { key: 'it', label: 'TI & Suporte', group: 'Operacao' },
+  { key: 'forms', label: 'Formularios & Arquivos', group: 'Operacao' },
+  { key: 'employees', label: 'Funcionarios', group: 'Operacao' },
+  { key: 'companies', label: 'Empresas & Lojas', group: 'Operacao' },
+  { key: 'profile', label: 'Meu Perfil', group: 'Conta' },
+];
+
+export const roleActionOptions: Array<{ key: ResourceAction; label: string; group: string }> = [
+  { key: 'manage_companies', label: 'Gerenciar empresas', group: 'Administracao' },
+  { key: 'manage_employees', label: 'Gerenciar colaboradores', group: 'Administracao' },
+  { key: 'view_confidential_cpf', label: 'Ver CPF confidencial', group: 'Administracao' },
+  { key: 'create_announcements', label: 'Criar comunicados', group: 'Comunicados' },
+  { key: 'delete_announcements', label: 'Excluir comunicados', group: 'Comunicados' },
+  { key: 'upload_forms', label: 'Enviar arquivos', group: 'Arquivos' },
+  { key: 'delete_forms', label: 'Excluir arquivos', group: 'Arquivos' },
+  { key: 'create_payments', label: 'Criar solicitacao financeira', group: 'Financeiro' },
+  { key: 'approve_payments', label: 'Aprovar solicitacao financeira', group: 'Financeiro' },
+  { key: 'pay_payments', label: 'Registrar pagamento', group: 'Financeiro' },
+  { key: 'delete_payments', label: 'Excluir solicitacao financeira', group: 'Financeiro' },
+  { key: 'manage_rh', label: 'Gerenciar RH', group: 'RH/DP' },
+  { key: 'create_jobs', label: 'Criar vagas', group: 'RH/DP' },
+  { key: 'manage_offboarding', label: 'Gerenciar desligamentos', group: 'RH/DP' },
+  { key: 'manage_dp', label: 'Gerenciar DP', group: 'RH/DP' },
+  { key: 'manage_vacations', label: 'Gerenciar ferias', group: 'RH/DP' },
+  { key: 'manage_payslips', label: 'Gerenciar holerites', group: 'RH/DP' },
+  { key: 'manage_epis', label: 'Gerenciar EPIs', group: 'RH/DP' },
+  { key: 'approve_time_adjustments', label: 'Aprovar ajuste de ponto', group: 'RH/DP' },
+  { key: 'review_medical_certificates', label: 'Revisar atestados', group: 'RH/DP' },
+  { key: 'manage_it', label: 'Gerenciar TI', group: 'Operacao' },
+  { key: 'manage_benefits', label: 'Gerenciar beneficios', group: 'Beneficios' },
+  { key: 'manage_reimbursements', label: 'Gerenciar reembolsos', group: 'Beneficios' },
+  { key: 'view_executive', label: 'Ver diretoria', group: 'Diretoria' },
+  { key: 'manage_executive', label: 'Gerenciar diretoria', group: 'Diretoria' },
+  { key: 'manage_okrs', label: 'Gerenciar OKRs', group: 'Diretoria' },
+  { key: 'manage_risks', label: 'Gerenciar riscos', group: 'GRIS' },
+  { key: 'manage_audits', label: 'Gerenciar auditorias', group: 'GRIS' },
+  { key: 'manage_whistleblower', label: 'Gerenciar canal etico', group: 'GRIS' },
+  { key: 'manage_procedures', label: 'Gerenciar procedimentos', group: 'GRIS' },
+  { key: 'manage_trainings', label: 'Gerenciar treinamentos', group: 'Treinamentos' },
+  { key: 'view_financial_costs', label: 'Ver custos financeiros', group: 'Financeiro' },
+];
+
+const roleAccessOverrides = new Map<string, boolean>();
+const accessKey = (role: EmployeeRole, kind: 'view' | 'action', key: string) => `${role}:${kind}:${key}`;
+
+export function setRoleAccessSettings(settings: RoleAccessSetting[]) {
+  roleAccessOverrides.clear();
+  settings.forEach((setting) => {
+    roleAccessOverrides.set(accessKey(setting.role, setting.kind, setting.key), Boolean(setting.enabled));
+  });
+}
+
+function getRoleAccessOverride(role: EmployeeRole, kind: 'view' | 'action', key: string): boolean | undefined {
+  return roleAccessOverrides.get(accessKey(role, kind, key));
+}
+
+function defaultViewAccess(role: EmployeeRole, view: ViewAccessKey): boolean {
+  if (role === 'admin' || view === 'profile' || view === 'dashboard') return true;
+  switch (view) {
+    case 'payments':
+      return role !== 'funcionario';
+    case 'executive':
+      return role === 'gerente';
+    case 'gris':
+      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
+    case 'companies':
+      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
+    default:
+      return true;
+  }
+}
+
+export function canAccessView(role: EmployeeRole | undefined | null, view: ViewAccessKey): boolean {
+  if (!role) return false;
+  if (role === 'admin') return true;
+  const override = getRoleAccessOverride(role, 'view', view);
+  return override ?? defaultViewAccess(role, view);
+}
+
 export function hasPermission(role: EmployeeRole | undefined | null, action: ResourceAction): boolean {
   if (!role) return false;
+  if (role === 'admin') return true;
+
+  const override = getRoleAccessOverride(role, 'action', action);
+  if (override !== undefined) return override;
+  if (action === 'create_payments') return role !== 'funcionario';
 
   switch (action) {
     case 'manage_companies':

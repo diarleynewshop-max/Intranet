@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, type DbNotification, type Employee } from '@/lib/supabase';
+import { supabase, type DbNotification, type Employee, type RoleAccessSetting } from '@/lib/supabase';
 import { Sidebar } from '@/components/Sidebar';
 import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
 import { ModuleLoadingSkeleton } from '@/components/ModuleLoadingSkeleton';
 import type { NotificationItem } from '@/components/NotificationsModal';
 import { Upload, Check, Shield, Scale, FileText } from 'lucide-react';
+import { canAccessView, setRoleAccessSettings, type ViewAccessKey } from '@/lib/permissions';
 
 // Lazy Loaded Modules (Code-Splitting para alta performance)
 const Dashboard = lazy(() => import('@/components/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -81,6 +82,7 @@ function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [roleAccessVersion, setRoleAccessVersion] = useState(0);
 
   // PWA Install Prompt State
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
@@ -215,6 +217,14 @@ function App() {
     return map;
   }, [notifications]);
 
+  const loadRoleAccessSettings = useCallback(async () => {
+    const { data, error } = await supabase.from('role_access_settings').select('*');
+    if (!error && data) {
+      setRoleAccessSettings(data as RoleAccessSetting[]);
+      setRoleAccessVersion((version) => version + 1);
+    }
+  }, []);
+
   // Load real notifications for current employee
   const loadNotifications = useCallback(async (empId: string) => {
     try {
@@ -279,6 +289,8 @@ function App() {
     const applySession = async (session: Session | null) => {
       if (!session?.user) {
         if (!active) return;
+        setRoleAccessSettings([]);
+        setRoleAccessVersion((version) => version + 1);
         setCurrentEmployee(null);
         setIsAuthenticated(false);
         setEmployees([]);
@@ -325,6 +337,7 @@ function App() {
       }
 
       setAuthNotice(null);
+      await loadRoleAccessSettings();
       setCurrentEmployee(active_emp);
       setEditName(active_emp.name);
       setEditDept(active_emp.department);
@@ -349,7 +362,7 @@ function App() {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [loadNotifications]);
+  }, [loadNotifications, loadRoleAccessSettings]);
 
   // Real-time notifications for current employee.
   useEffect(() => {
@@ -400,6 +413,8 @@ function App() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
+    setRoleAccessSettings([]);
+    setRoleAccessVersion((version) => version + 1);
     setCurrentEmployee(null);
     setIsAuthenticated(false);
   };
@@ -443,6 +458,13 @@ function App() {
     if (!currentEmployee) return;
     markNotificationsForViewAsRead(view);
   }, [currentEmployee, markNotificationsForViewAsRead, view]);
+
+  useEffect(() => {
+    if (!currentEmployee) return;
+    if (!canAccessView(currentEmployee.role, view as ViewAccessKey)) {
+      setView('dashboard');
+    }
+  }, [currentEmployee, roleAccessVersion, view]);
 
   const handleRsvpFromNotification = async (
     eventId: string,
@@ -574,8 +596,17 @@ function App() {
     }
   };
 
-  const handleSelectNotification = (targetView: View, targetId?: string) => {
+  const navigateToView = useCallback((targetView: View) => {
+    if (!currentEmployee) return;
+    if (!canAccessView(currentEmployee.role, targetView as ViewAccessKey)) {
+      setView('dashboard');
+      return;
+    }
     setView(targetView);
+  }, [currentEmployee, roleAccessVersion]);
+
+  const handleSelectNotification = (targetView: View, targetId?: string) => {
+    navigateToView(targetView);
     if (targetView === 'calendar' && targetId) {
       setSelectedCalendarEventId(targetId);
     } else if (targetView === 'payments' && targetId) {
@@ -603,7 +634,7 @@ function App() {
       <Sidebar
         view={view}
         setView={(v) => {
-          setView(v);
+          navigateToView(v);
           if (v !== 'calendar') setSelectedCalendarEventId(null);
           if (v !== 'payments') setSelectedPaymentId(null);
         }}
@@ -624,10 +655,10 @@ function App() {
                 employees={employees}
                 currentEmployee={currentEmployee}
                 unreadCountsByView={unreadCountsByView}
-                setView={setView}
+                setView={navigateToView}
                 onStartDirectChat={(targetEmp) => {
                   setChatTargetEmployee(targetEmp);
-                  setView('chat');
+                  navigateToView('chat');
                 }}
               />
             )}
@@ -692,6 +723,7 @@ function App() {
                 employees={employees}
                 onRefresh={refreshEmployees}
                 currentEmployee={currentEmployee}
+                onRoleAccessChanged={loadRoleAccessSettings}
               />
             )}
             {view === 'companies' && (
@@ -868,7 +900,7 @@ function App() {
                 {currentEmployee && (
                   <EmployeeAchievements
                     currentEmployee={currentEmployee}
-                    onNavigateToTrainings={() => setView('trainings')}
+                    onNavigateToTrainings={() => navigateToView('trainings')}
                   />
                 )}
 

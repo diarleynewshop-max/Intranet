@@ -65,6 +65,15 @@ export interface AccountRequest {
   created_employee_id?: string | null;
 }
 
+export interface RoleAccessSetting {
+  role: EmployeeRole;
+  kind: 'view' | 'action';
+  key: string;
+  enabled: boolean;
+  updated_at?: string | null;
+  updated_by?: string | null;
+}
+
 // Dado pessoal sensivel, em tabela separada com RLS propria (dono + DP/RH).
 export interface EmployeeConfidential {
   employee_id: string;

@@ -34,6 +34,7 @@ import {
   categoryColors,
 } from '@/lib/supabase';
 import type { View } from '@/App';
+import { canAccessView, type ViewAccessKey } from '@/lib/permissions';
 import { CampaignBanner } from './CampaignBanner';
 import { BirthdayWidget } from './BirthdayWidget';
 
@@ -100,7 +101,7 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
     { label: 'Próximos Eventos', value: events.length, icon: CalendarDays, color: 'from-cyan-500 to-blue-600', view: 'calendar' as View },
     { label: 'Vagas Abertas (RH)', value: openJobsCount, icon: Briefcase, color: 'from-indigo-600 to-purple-600', view: 'rh' as View },
     { label: 'Equipe em Órbita', value: employees.length, icon: Users, color: 'from-pink-600 to-rose-600', view: 'employees' as View },
-  ];
+  ].filter((item) => canAccessView(currentEmployee?.role, item.view as ViewAccessKey));
 
   const quickActions = [
     { label: 'Férias & Holerites (DP)', icon: Palmtree, view: 'dp' as View },
@@ -111,7 +112,7 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
     { label: 'Novo Evento', icon: CalendarDays, view: 'calendar' as View },
     { label: 'Gestão de Riscos (GRIS)', icon: ShieldAlert, view: 'gris' as View },
     { label: 'Painel da Diretoria', icon: Landmark, view: 'executive' as View },
-  ];
+  ].filter((item) => canAccessView(currentEmployee?.role, item.view as ViewAccessKey));
 
   // Check for urgent or pinned announcement for top alert banner
   const urgentOrPinned = announcements.find(

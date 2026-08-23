@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
-import { hasPermission, isStandardEmployee } from '@/lib/permissions';
+import { canAccessView, hasPermission, isStandardEmployee, type ViewAccessKey } from '@/lib/permissions';
 import { OrbitaLogo } from './OrbitaLogo';
 
 interface SidebarProps {
@@ -186,7 +186,12 @@ export function Sidebar({
       items: operationsItems,
     });
 
-    return groups;
+    return groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => canAccessView(currentEmployee?.role, item.id as ViewAccessKey)),
+      }))
+      .filter((group) => group.items.length > 0);
   }, [currentEmployee?.role, isStandard]);
 
   // Quick bottom navigation items on mobile
@@ -195,7 +200,7 @@ export function Sidebar({
     { id: 'dp', label: isStandard ? 'Ponto' : 'DP', icon: Clock },
     { id: 'announcements', label: 'Mural', icon: Megaphone },
     { id: 'chat', label: 'Chat', icon: MessageSquare },
-  ], [isStandard]);
+  ].filter((tab) => canAccessView(currentEmployee?.role, tab.id as ViewAccessKey)), [currentEmployee?.role, isStandard]);
 
   const handleNav = (v: View) => {
     setView(v);
