@@ -28,12 +28,14 @@ const PrivacyPolicyModal = lazy(() => import('@/components/LegalModals').then((m
 const LgpdModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.LgpdModal })));
 const TermsModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.TermsModal })));
 const EmployeeAchievements = lazy(() => import('@/components/EmployeeAchievements').then((m) => ({ default: m.EmployeeAchievements })));
+const TrainingsLMS = lazy(() => import('@/components/TrainingsLMS').then((m) => ({ default: m.TrainingsLMS })));
 
 export type View =
   | 'dashboard'
   | 'payments'
   | 'announcements'
   | 'calendar'
+  | 'trainings'
   | 'rh'
   | 'dp'
   | 'benefits'
@@ -549,6 +551,10 @@ function App() {
               />
             )}
 
+            {view === 'trainings' && (
+              <TrainingsLMS currentEmployee={currentEmployee} employees={employees} />
+            )}
+
             {view === 'rh' && (
               <HumanResources currentEmployee={currentEmployee} employees={employees} />
             )}
@@ -763,7 +769,7 @@ function App() {
                 {currentEmployee && (
                   <EmployeeAchievements
                     currentEmployee={currentEmployee}
-                    onNavigateToTrainings={() => setView('rh')}
+                    onNavigateToTrainings={() => setView('trainings')}
                   />
                 )}
 

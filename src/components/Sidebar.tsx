@@ -23,6 +23,7 @@ import {
   ChevronRight,
   Layers,
   DownloadCloud,
+  GraduationCap,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -105,11 +106,18 @@ export function Sidebar({
             desc: isStandard ? 'Planos de saúde, VR/VA e reembolsos' : 'Gestão de benefícios e reembolsos',
           },
           {
+            id: 'trainings',
+            label: isStandard ? 'Meus Cursos & Certificados' : 'Universidade Corporativa & LMS',
+            shortLabel: 'Cursos',
+            icon: GraduationCap,
+            desc: isStandard ? 'Cursos, manuais, videoaulas e certificados' : 'Gestão de cursos, quizzes e certificações',
+          },
+          {
             id: 'rh',
             label: isStandard ? 'Vagas & Oportunidades' : 'Recursos Humanos (RH)',
             shortLabel: 'RH',
             icon: Briefcase,
-            desc: isStandard ? 'Oportunidades internas e cursos' : 'Vagas, recrutamento e treinamentos',
+            desc: isStandard ? 'Oportunidades internas e vagas' : 'Vagas, recrutamento, clima e performance',
           },
         ],
       },
