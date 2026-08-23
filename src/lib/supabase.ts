@@ -989,6 +989,71 @@ export interface ExecutiveOkr {
   company?: Company | null;
 }
 
+// --- RH: Treinamentos, Aulas, Quizzes e Certificados ---
+export type TrainingCategory =
+  | 'onboarding'
+  | 'vendas'
+  | 'lideranca'
+  | 'seguranca'
+  | 'sistemas'
+  | 'institucional'
+  | 'operacional';
+
+export type TrainingContentType = 'multimidia' | 'video' | 'audio' | 'texto';
+
+export interface RhTrainingLesson {
+  id: string;
+  title: string;
+  type: 'video' | 'audio' | 'texto';
+  content: string; // URL do vídeo/áudio ou texto/manual detalhado
+  duration_minutes: number;
+  summary?: string;
+}
+
+export interface RhTrainingQuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correct_option_index: number;
+  explanation?: string;
+}
+
+export interface RhTraining {
+  id: string;
+  title: string;
+  category: TrainingCategory;
+  description: string;
+  cover_url?: string | null;
+  video_url?: string | null;
+  audio_url?: string | null;
+  text_content?: string | null;
+  content_type?: TrainingContentType;
+  duration_minutes: number;
+  min_role_level?: 'todos' | 'operador' | 'supervisor' | 'gerente' | 'admin' | string | null;
+  target_role?: string | null;
+  lessons?: RhTrainingLesson[];
+  quiz?: RhTrainingQuizQuestion[];
+  passing_score_percent?: number;
+  created_by?: string | null;
+  created_at: string;
+  creator?: Employee | null;
+}
+
+export interface RhTrainingEnrollment {
+  id: string;
+  training_id: string;
+  employee_id: string;
+  progress_percent: number;
+  completed: boolean;
+  score?: number | null;
+  completed_lessons?: string[];
+  certificate_code?: string | null;
+  completed_at?: string | null;
+  created_at: string;
+  training?: RhTraining | null;
+  employee?: Employee | null;
+}
+
 // Labels & Mappings
 export const paymentStatusLabels: Record<PaymentRequestStatus, string> = {
   rascunho: 'Rascunho',

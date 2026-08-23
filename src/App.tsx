@@ -27,6 +27,7 @@ const NotificationsModal = lazy(() => import('@/components/NotificationsModal').
 const PrivacyPolicyModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.PrivacyPolicyModal })));
 const LgpdModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.LgpdModal })));
 const TermsModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.TermsModal })));
+const EmployeeAchievements = lazy(() => import('@/components/EmployeeAchievements').then((m) => ({ default: m.EmployeeAchievements })));
 
 export type View =
   | 'dashboard'
@@ -757,6 +758,13 @@ function App() {
                       </div>
                     </form>
                   </div>
+                )}
+
+                {currentEmployee && (
+                  <EmployeeAchievements
+                    currentEmployee={currentEmployee}
+                    onNavigateToTrainings={() => setView('rh')}
+                  />
                 )}
 
                 <SignatureManager currentEmployee={currentEmployee} />

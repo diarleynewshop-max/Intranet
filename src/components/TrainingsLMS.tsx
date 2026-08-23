@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   GraduationCap,
   PlayCircle,
@@ -8,51 +8,289 @@ import {
   Plus,
   Search,
   X,
+  Lock,
+  BookOpen,
+  Headphones,
+  Video,
+  FileText,
+  HelpCircle,
+  Sparkles,
+  ChevronRight,
+  ChevronLeft,
+  RotateCcw,
+  Check,
+  Trash2,
+  Layers,
+  ShieldAlert,
+  Download,
+  Printer,
+  Sliders,
+  Filter,
 } from 'lucide-react';
 import {
   supabase,
   type Employee,
   type RhTraining,
   type RhTrainingEnrollment,
+  type RhTrainingLesson,
+  type RhTrainingQuizQuestion,
+  type TrainingCategory,
+  type TrainingContentType,
+  roleLabels,
+  roleColors,
 } from '@/lib/supabase';
-import { hasPermission } from '@/lib/permissions';
+import { hasPermission, canAccessTraining, isAdmin } from '@/lib/permissions';
+import { CertificateModal } from './CertificateModal';
 
 interface TrainingsLMSProps {
   currentEmployee: Employee | null;
   employees: Employee[];
 }
 
-const categoryLabels: Record<RhTraining['category'], string> = {
+const categoryLabels: Record<TrainingCategory, string> = {
   onboarding: 'Integração & Boas-Vindas',
-  vendas: 'Vendas & Atendimento ao Cliente',
-  lideranca: 'Liderança & Gestão de Equipes',
+  operacional: 'Operacional & Loja',
+  vendas: 'Vendas & Atendimento',
+  lideranca: 'Liderança & Gestão',
   seguranca: 'Segurança do Trabalho & EPIs',
   sistemas: 'Sistemas & Ferramentas Órbita',
   institucional: 'Cultura & Valores Corporativos',
 };
 
+const categoryColors: Record<TrainingCategory, string> = {
+  onboarding: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+  operacional: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+  vendas: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  lideranca: 'bg-purple-500/10 text-purple-400 border-purple-500/30',
+  seguranca: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
+  sistemas: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
+  institucional: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30',
+};
+
+// Cursos de referência corporativa de alto impacto
+const DEFAULT_CORPORATE_TRAININGS: RhTraining[] = [
+  {
+    id: 't-caixa-101',
+    title: 'Manual do Operador de Caixa: Atendimento, Sangria e Fechamento',
+    category: 'operacional',
+    description:
+      'Guia essencial para operadores: abertura de gaveta, registro ágil de itens, formas de pagamento (PIX, TEF, Cartão), procedimentos de sangria e fechamento cego sem quebra.',
+    content_type: 'multimidia',
+    duration_minutes: 40,
+    cover_url: 'https://images.unsplash.com/photo-1556742049-0a67c5574f73?w=600&auto=format&fit=crop&q=80',
+    min_role_level: 'todos',
+    passing_score_percent: 75,
+    lessons: [
+      {
+        id: 'l1',
+        title: 'Aula 1: Abertura de Caixa e Fundo de Troco',
+        type: 'texto',
+        duration_minutes: 10,
+        content: `### 1. Preparação Diária e Fundo de Troco
+Antes de liberar o primeiro cliente na fila, siga o checklist obrigatório:
+- **Conferência de Cédulas e Moedas**: Conte o fundo de troco fornecido pelo tesoureiro/fiscal na presença de um supervisor.
+- **Teste de Equipamentos**: Verifique o leitor de código de barras (scanner), a impressora de cupom fiscal e o terminal PIN-pad de cartão.
+- **Bobinas de Papel Reserva**: Tenha sempre ao menos 2 bobinas de papel térmico sob a bancada para evitar pausas no atendimento.
+
+> 💡 **Dica de Ouro**: Nunca compartilhe sua senha de operador de caixa com outros colegas. Toda movimentação na gaveta é de sua responsabilidade pessoal.`,
+      },
+      {
+        id: 'l2',
+        title: 'Aula 2: Vídeo Prático - Agilidade no Scanner e Registro de Itens',
+        type: 'video',
+        duration_minutes: 15,
+        content: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      },
+      {
+        id: 'l3',
+        title: 'Aula 3: Procedimento de Sangria e Fechamento sem Quebra de Caixa',
+        type: 'texto',
+        duration_minutes: 15,
+        content: `### 3. Sangrias de Segurança e Fechamento
+- **Limite de Gaveta**: Quando o valor acumulado em dinheiro ultrapassar o teto da loja (ex: R$ 500,00), chame o fiscal para a sangria imediata.
+- **Conferência das Vias**: Assine e guarde a via de sangria lacrada no cofre do PDV.
+- **Fechamento Cego**: No término do turno, emita a leitura X e conte os valores com atenção, separando comprovantes de cartão e dinheiro vivo.`,
+      },
+    ],
+    quiz: [
+      {
+        id: 'q1',
+        question: 'O que deve ser feito ao atingir o valor limite de dinheiro em espécie na gaveta do caixa?',
+        options: [
+          'Guardar o dinheiro no bolso até o fim do expediente',
+          'Solicitar a presença do fiscal/tesoureiro para efetuar a sangria imediata',
+          'Interromper o atendimento e levar o dinheiro sozinho ao cofre',
+          'Transferir o dinheiro para o caixa do colega ao lado',
+        ],
+        correct_option_index: 1,
+        explanation: 'A sangria de segurança deve ser feita pelo fiscal autorizado com emissão de comprovante em duas vias.',
+      },
+      {
+        id: 'q2',
+        question: 'É permitido que outro colaborador utilize o caixa logado na sua matrícula/senha?',
+        options: [
+          'Sim, em horários de pico ou almoço',
+          'Não, o acesso do operador é pessoal e intransferível',
+          'Sim, desde que autorizado verbalmente por um colega',
+          'Apenas aos finais de semana',
+        ],
+        correct_option_index: 1,
+        explanation: 'A responsabilidade financeira do caixa é estritamente individual do operador cadastrado.',
+      },
+    ],
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 't-secao-102',
+    title: 'Livro de Regras: Organização, Reposição e Precificação de Seção',
+    category: 'operacional',
+    description:
+      'Padrão visual corporativo Órbita: aplicação da regra PEPS (Primeiro que Entra, Primeiro que Sai), etiquetagem correta, facing de produtos e limpeza de gôndolas.',
+    content_type: 'texto',
+    duration_minutes: 30,
+    cover_url: 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=600&auto=format&fit=crop&q=80',
+    min_role_level: 'operador',
+    passing_score_percent: 70,
+    lessons: [
+      {
+        id: 'l1',
+        title: 'Aula 1: A Regra de Ouro do PEPS / FIFO',
+        type: 'texto',
+        duration_minutes: 15,
+        content: `### 📦 Regra PEPS (Primeiro que Entra, Primeiro que Sai)
+Ao abastecer as prateleiras e gôndolas da loja:
+1. **Puxe os itens mais antigos para a frente**: Os produtos com data de validade mais próxima devem ficar sempre na linha de frente do cliente.
+2. **Abasteça os itens novos no fundo**: Nunca coloque caixas recém-chegadas na frente das que já estavam expostas.
+3. **Auditoria de Validade Diária**: Reporte ao supervisor produtos com menos de 15 dias para o vencimento para inclusão na etiqueta de desconto rápido.`,
+      },
+      {
+        id: 'l2',
+        title: 'Aula 2: Padrão Visual de Facing e Precificação',
+        type: 'texto',
+        duration_minutes: 15,
+        content: `### 🏷️ Facing e Etiquetas de Preço
+- **Rótulo sempre voltado para a frente**: Nenhum produto deve ficar virado de costas ou deitado sem necessidade.
+- **Alinhamento do Bloco**: Não deixe buracos na prateleira ("espaço dente de vampiro"). Use o espelho de reposição.
+- **Preço Visível**: Toda etiqueta de preço deve estar posicionada exatamente abaixo da primeira unidade da esquerda do produto.`,
+      },
+    ],
+    quiz: [
+      {
+        id: 'q1',
+        question: 'Qual o significado e a correta aplicação do método PEPS na reposição?',
+        options: [
+          'Produtos mais novos ficam na frente e antigos atrás',
+          'Primeiro que Entra, Primeiro que Sai (itens com validade mais próxima ficam na frente)',
+          'Repor apenas o que o cliente pedir no balcão',
+          'Colocar os produtos mais caros na altura dos olhos',
+        ],
+        correct_option_index: 1,
+        explanation: 'PEPS garante giro correto do estoque e evita perdas por vencimento.',
+      },
+    ],
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 't-lideranca-103',
+    title: 'Gestão de Metas, Escalas e Liderança de Equipes de Loja',
+    category: 'lideranca',
+    description:
+      'Exclusivo para Supervisores e Gerentes: gestão de indicadores diários (ticket médio, conversão), elaboração de escala 6x1, feedbacks assertivos e engajamento.',
+    content_type: 'multimidia',
+    duration_minutes: 60,
+    cover_url: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80',
+    min_role_level: 'supervisor',
+    passing_score_percent: 80,
+    lessons: [
+      {
+        id: 'l1',
+        title: 'Aula 1: Podcast Corporativo - O Papel do Líder Inspirador',
+        type: 'audio',
+        duration_minutes: 20,
+        content: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+        summary: 'Áudio-aula sobre comunicação não-violenta e alinhamento de expectativas com o time.',
+      },
+      {
+        id: 'l2',
+        title: 'Aula 2: Elaboração de Escalas Trabalhistas e Alocação de Ponto',
+        type: 'texto',
+        duration_minutes: 20,
+        content: `### 🗓️ Planejamento de Escalas & Legislação
+- **Descanso Semanal Remunerado (DSR)**: Obrigatório conceder 1 folga semanal, sendo ao menos um domingo no mês para mulheres e a cada 3 semanas para homens.
+- **Intervalo Interjornada**: Respeitar o intervalo mínimo de 11 horas consecutivas entre um expediente e outro.
+- **Turnos de Pico**: Concentre operadores nos horários de maior fluxo de vendas (11h-14h e 17h-20h).`,
+      },
+    ],
+    quiz: [
+      {
+        id: 'q1',
+        question: 'Qual o intervalo mínimo obrigatório entre o fim de uma jornada de trabalho e o início da próxima (interjornada)?',
+        options: ['8 horas', '11 horas', '24 horas', '6 horas'],
+        correct_option_index: 1,
+        explanation: 'A CLT estipula no artigo 66 o descanso interjornada mínimo de 11 horas consecutivas.',
+      },
+    ],
+    created_at: new Date().toISOString(),
+  },
+];
+
 export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) {
   const [trainings, setTrainings] = useState<RhTraining[]>([]);
   const [enrollments, setEnrollments] = useState<RhTrainingEnrollment[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Filters
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('todos');
+  const [categoryFilter, setCategoryFilter] = useState<string>('todos');
+  const [statusFilter, setStatusFilter] = useState<'todos' | 'concluidos' | 'em_andamento'>('todos');
 
-  // New Training Modal
-  const [showNewModal, setShowNewModal] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newCategory, setNewCategory] = useState<RhTraining['category']>('onboarding');
-  const [newDesc, setNewDesc] = useState('');
-  const [newVideoUrl, setNewVideoUrl] = useState('');
-  const [newDocUrl, setNewDocUrl] = useState('');
-  const [newDuration, setNewDuration] = useState(30);
-  const [saving, setSaving] = useState(false);
+  // Player / Student Area State
+  const [activeCourse, setActiveCourse] = useState<RhTraining | null>(null);
+  const [currentLessonIndex, setCurrentLessonIndex] = useState(0);
+  const [completedLessonIds, setCompletedLessonIds] = useState<Set<string>>(new Set());
 
-  // Active Training Viewer Modal
-  const [viewingTraining, setViewingTraining] = useState<RhTraining | null>(null);
+  // Quiz Modal State
+  const [takingQuiz, setTakingQuiz] = useState<RhTraining | null>(null);
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+  const [quizScore, setQuizScore] = useState<number | null>(null);
+  const [passedQuiz, setPassedQuiz] = useState(false);
 
-  const canManageTrainings = hasPermission(currentEmployee?.role, 'manage_trainings');
+  // Certificate Modal State
+  const [certModalTraining, setCertModalTraining] = useState<RhTraining | null>(null);
 
+  // Admin New/Edit Course Modal State
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [editingTrainingId, setEditingTrainingId] = useState<string | null>(null);
+  const [courseTitle, setCourseTitle] = useState('');
+  const [courseCategory, setCourseCategory] = useState<TrainingCategory>('operacional');
+  const [courseDesc, setCourseDesc] = useState('');
+  const [courseCoverUrl, setCourseCoverUrl] = useState('');
+  const [courseDuration, setCourseDuration] = useState(30);
+  const [courseMinRole, setCourseMinRole] = useState<'todos' | 'operador' | 'supervisor' | 'gerente' | 'admin'>('todos');
+  const [coursePassingScore, setCoursePassingScore] = useState(70);
+
+  // Lessons Builder State
+  const [lessonsList, setLessonsList] = useState<RhTrainingLesson[]>([]);
+  const [tempLessonTitle, setTempLessonTitle] = useState('');
+  const [tempLessonType, setTempLessonType] = useState<'texto' | 'video' | 'audio'>('texto');
+  const [tempLessonContent, setTempLessonContent] = useState('');
+
+  // Quiz Builder State
+  const [quizQuestions, setQuizQuestions] = useState<RhTrainingQuizQuestion[]>([]);
+  const [tempQQuestion, setTempQQuestion] = useState('');
+  const [tempQOpt1, setTempQOpt1] = useState('');
+  const [tempQOpt2, setTempQOpt2] = useState('');
+  const [tempQOpt3, setTempQOpt3] = useState('');
+  const [tempQOpt4, setTempQOpt4] = useState('');
+  const [tempQCorrectIdx, setTempQCorrectIdx] = useState(0);
+
+  const [savingCourse, setSavingCourse] = useState(false);
+
+  // Only Admin can create, edit or delete courses
+  const canManageCourses = isAdmin(currentEmployee?.role);
+
+  // Load Data
   const loadData = useCallback(async () => {
     if (!currentEmployee) return;
     setLoading(true);
@@ -65,40 +303,12 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
       if (trainData && trainData.length > 0) {
         setTrainings(trainData as RhTraining[]);
       } else {
-        // Fallback default sample corporate courses
-        setTrainings([
-          {
-            id: 'sample-t1',
-            title: 'Boas-Vindas à Órbita: Nossa História e Cultura',
-            category: 'onboarding',
-            description: 'Conheça nossos princípios, valores, diretrizes de conduta e visão de futuro.',
-            duration_minutes: 25,
-            cover_url: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80',
-            video_url: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
-            created_at: new Date().toISOString(),
-          },
-          {
-            id: 'sample-t2',
-            title: 'Atendimento de Alto Impacto & Encantamento de Clientes',
-            category: 'vendas',
-            description: 'Técnicas de atendimento consultivo, escuta ativa e resolução ágil de dúvidas no balcão.',
-            duration_minutes: 45,
-            cover_url: 'https://images.unsplash.com/photo-1556740758-90de374c12ad?w=600&auto=format&fit=crop&q=80',
-            created_at: new Date().toISOString(),
-          },
-          {
-            id: 'sample-t3',
-            title: 'Uso Correto de EPIs e Prevenção de Acidentes de Trabalho',
-            category: 'seguranca',
-            description: 'Normas regulamentadoras de segurança, guarda de equipamentos e prevenção de riscos em loja.',
-            duration_minutes: 30,
-            cover_url: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80',
-            created_at: new Date().toISOString(),
-          },
-        ]);
+        setTrainings(DEFAULT_CORPORATE_TRAININGS);
       }
 
-      if (enrollData) setEnrollments(enrollData as RhTrainingEnrollment[]);
+      if (enrollData) {
+        setEnrollments(enrollData as RhTrainingEnrollment[]);
+      }
     } catch (err) {
       console.error('Erro ao carregar treinamentos:', err);
     } finally {
@@ -110,204 +320,554 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
     loadData();
   }, [loadData]);
 
-  // Complete Training Handler
-  const handleCompleteTraining = async (trainingId: string) => {
-    if (!currentEmployee) return;
+  // Open Course Viewer
+  const handleOpenCourse = (training: RhTraining) => {
+    if (!canAccessTraining(currentEmployee?.role, training.min_role_level)) {
+      alert(`🔒 Curso Restrito: Este treinamento é exclusivo para colaboradores de nível ${roleLabels[training.min_role_level as any] || training.min_role_level} ou superior.`);
+      return;
+    }
+
+    const enrollment = enrollments.find((e) => e.training_id === training.id);
+    const completedSet = new Set<string>(enrollment?.completed_lessons || []);
+    setCompletedLessonIds(completedSet);
+    setCurrentLessonIndex(0);
+    setActiveCourse(training);
+  };
+
+  // Complete a single lesson
+  const handleToggleLessonComplete = async (lessonId: string) => {
+    if (!activeCourse || !currentEmployee) return;
+
+    const newSet = new Set(completedLessonIds);
+    if (newSet.has(lessonId)) {
+      newSet.delete(lessonId);
+    } else {
+      newSet.add(lessonId);
+    }
+    setCompletedLessonIds(newSet);
+
+    const totalLessons = activeCourse.lessons && activeCourse.lessons.length > 0 ? activeCourse.lessons.length : 1;
+    const progress = Math.min(100, Math.round((newSet.size / totalLessons) * 100));
+
     try {
-      const existing = enrollments.find((e) => e.training_id === trainingId);
+      const existing = enrollments.find((e) => e.training_id === activeCourse.id);
       if (existing) {
         await supabase
           .from('rh_training_enrollments')
-          .update({ progress_percent: 100, completed: true, completed_at: new Date().toISOString() })
+          .update({
+            progress_percent: progress,
+            completed_lessons: Array.from(newSet),
+          })
           .eq('id', existing.id);
       } else {
         await supabase.from('rh_training_enrollments').insert({
-          training_id: trainingId,
+          training_id: activeCourse.id,
           employee_id: currentEmployee.id,
-          progress_percent: 100,
-          completed: true,
-          completed_at: new Date().toISOString(),
+          progress_percent: progress,
+          completed: false,
+          completed_lessons: Array.from(newSet),
         });
       }
 
       setEnrollments((prev) => {
-        const found = prev.find((e) => e.training_id === trainingId);
+        const found = prev.find((e) => e.training_id === activeCourse.id);
         if (found) {
-          return prev.map((e) => (e.training_id === trainingId ? { ...e, progress_percent: 100, completed: true } : e));
+          return prev.map((e) =>
+            e.training_id === activeCourse.id
+              ? { ...e, progress_percent: progress, completed_lessons: Array.from(newSet) }
+              : e
+          );
         }
         return [
           ...prev,
           {
             id: 'temp-' + Date.now(),
-            training_id: trainingId,
+            training_id: activeCourse.id,
+            employee_id: currentEmployee.id,
+            progress_percent: progress,
+            completed: false,
+            completed_lessons: Array.from(newSet),
+            created_at: new Date().toISOString(),
+          },
+        ];
+      });
+    } catch (err) {
+      console.warn('Erro ao atualizar progresso da aula:', err);
+    }
+  };
+
+  // Finish Course and Issue Certificate
+  const handleFinalizeCourse = async (training: RhTraining, finalScore?: number) => {
+    if (!currentEmployee) return;
+    const certCode = `ORB-LMS-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+    try {
+      const existing = enrollments.find((e) => e.training_id === training.id);
+      if (existing) {
+        await supabase
+          .from('rh_training_enrollments')
+          .update({
+            progress_percent: 100,
+            completed: true,
+            score: finalScore || 100,
+            certificate_code: certCode,
+            completed_at: new Date().toISOString(),
+          })
+          .eq('id', existing.id);
+      } else {
+        await supabase.from('rh_training_enrollments').insert({
+          training_id: training.id,
+          employee_id: currentEmployee.id,
+          progress_percent: 100,
+          completed: true,
+          score: finalScore || 100,
+          certificate_code: certCode,
+          completed_at: new Date().toISOString(),
+        });
+      }
+
+      // Notificar no App
+      await supabase.from('notifications').insert({
+        employee_id: currentEmployee.id,
+        type: 'hr',
+        title: `🏆 Certificado Conquistado: ${training.title}`,
+        subtitle: `Parabéns! Você concluiu o curso com sucesso. Seu certificado e troféu já estão disponíveis no seu perfil.`,
+        target_view: 'rh',
+        read: false,
+      });
+
+      setEnrollments((prev) => {
+        const found = prev.find((e) => e.training_id === training.id);
+        if (found) {
+          return prev.map((e) =>
+            e.training_id === training.id
+              ? { ...e, progress_percent: 100, completed: true, score: finalScore || 100, certificate_code: certCode }
+              : e
+          );
+        }
+        return [
+          ...prev,
+          {
+            id: 'temp-' + Date.now(),
+            training_id: training.id,
             employee_id: currentEmployee.id,
             progress_percent: 100,
             completed: true,
+            score: finalScore || 100,
+            certificate_code: certCode,
+            completed_at: new Date().toISOString(),
             created_at: new Date().toISOString(),
           },
         ];
       });
 
-      alert('🎉 Parabéns! Você concluiu este treinamento com sucesso.');
+      // Abrir visualizador do certificado com comemoração
+      setCertModalTraining(training);
     } catch (err: any) {
-      alert('Erro ao concluir treinamento: ' + err.message);
+      alert('Erro ao registrar conclusão: ' + err.message);
     }
   };
 
-  // Create Training
-  const handleCreateTraining = async (e: React.FormEvent) => {
+  // Submit Quiz Answers
+  const handleSubmitQuiz = () => {
+    if (!takingQuiz) return;
+    const questions = takingQuiz.quiz || [];
+    if (questions.length === 0) {
+      handleFinalizeCourse(takingQuiz);
+      setTakingQuiz(null);
+      return;
+    }
+
+    let correctCount = 0;
+    questions.forEach((q) => {
+      const selected = quizAnswers[q.id];
+      if (selected === q.correct_option_index) {
+        correctCount += 1;
+      }
+    });
+
+    const score = Math.round((correctCount / questions.length) * 100);
+    const passingScore = takingQuiz.passing_score_percent || 70;
+    const passed = score >= passingScore;
+
+    setQuizScore(score);
+    setPassedQuiz(passed);
+    setQuizSubmitted(true);
+
+    if (passed) {
+      handleFinalizeCourse(takingQuiz, score);
+    }
+  };
+
+  // Add Lesson to Builder
+  const handleAddLesson = () => {
+    if (!tempLessonTitle.trim()) return;
+    const newLesson: RhTrainingLesson = {
+      id: 'les-' + Date.now(),
+      title: tempLessonTitle.trim(),
+      type: tempLessonType,
+      content: tempLessonContent.trim() || 'Conteúdo em elaboração.',
+      duration_minutes: 10,
+    };
+    setLessonsList((prev) => [...prev, newLesson]);
+    setTempLessonTitle('');
+    setTempLessonContent('');
+  };
+
+  // Add Quiz Question to Builder
+  const handleAddQuizQuestion = () => {
+    if (!tempQQuestion.trim() || !tempQOpt1.trim() || !tempQOpt2.trim()) {
+      alert('Preencha a pergunta e pelo menos duas opções de resposta.');
+      return;
+    }
+
+    const options = [tempQOpt1.trim(), tempQOpt2.trim()];
+    if (tempQOpt3.trim()) options.push(tempQOpt3.trim());
+    if (tempQOpt4.trim()) options.push(tempQOpt4.trim());
+
+    const newQ: RhTrainingQuizQuestion = {
+      id: 'q-' + Date.now(),
+      question: tempQQuestion.trim(),
+      options,
+      correct_option_index: tempQCorrectIdx,
+    };
+
+    setQuizQuestions((prev) => [...prev, newQ]);
+    setTempQQuestion('');
+    setTempQOpt1('');
+    setTempQOpt2('');
+    setTempQOpt3('');
+    setTempQOpt4('');
+    setTempQCorrectIdx(0);
+  };
+
+  // Save / Update Training (Admin Only)
+  const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentEmployee || !newTitle.trim() || !newDesc.trim()) return;
+    if (!currentEmployee || !canManageCourses || !courseTitle.trim() || !courseDesc.trim()) return;
 
-    setSaving(true);
+    setSavingCourse(true);
     try {
-      const { data, error } = await supabase
-        .from('rh_trainings')
-        .insert({
-          title: newTitle.trim(),
-          category: newCategory,
-          description: newDesc.trim(),
-          video_url: newVideoUrl.trim() || null,
-          doc_url: newDocUrl.trim() || null,
-          duration_minutes: newDuration,
-          created_by: currentEmployee.id,
-        })
-        .select('*, creator:employees(*)')
-        .single();
+      const courseData = {
+        title: courseTitle.trim(),
+        category: courseCategory,
+        description: courseDesc.trim(),
+        cover_url: courseCoverUrl.trim() || 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80',
+        duration_minutes: courseDuration,
+        min_role_level: courseMinRole,
+        passing_score_percent: coursePassingScore,
+        lessons: lessonsList,
+        quiz: quizQuestions,
+        created_by: currentEmployee.id,
+      };
 
-      if (error) throw error;
+      if (editingTrainingId) {
+        const { data, error } = await supabase
+          .from('rh_trainings')
+          .update(courseData)
+          .eq('id', editingTrainingId)
+          .select('*, creator:employees(*)')
+          .single();
 
-      setTrainings((prev) => [data as RhTraining, ...prev]);
-      setShowNewModal(false);
-      setNewTitle('');
-      setNewDesc('');
-      setNewVideoUrl('');
-      setNewDocUrl('');
-      alert('Curso/Treinamento publicado com sucesso na Universidade Corporativa!');
+        if (error) throw error;
+        setTrainings((prev) => prev.map((t) => (t.id === editingTrainingId ? (data as RhTraining) : t)));
+        alert('Curso atualizado com sucesso!');
+      } else {
+        const { data, error } = await supabase
+          .from('rh_trainings')
+          .insert(courseData)
+          .select('*, creator:employees(*)')
+          .single();
+
+        if (error) throw error;
+        setTrainings((prev) => [data as RhTraining, ...prev]);
+        alert('🎉 Novo curso publicado com sucesso na Universidade Corporativa!');
+      }
+
+      setShowAdminModal(false);
+      setEditingTrainingId(null);
+      setCourseTitle('');
+      setCourseDesc('');
+      setCourseCoverUrl('');
+      setLessonsList([]);
+      setQuizQuestions([]);
     } catch (err: any) {
-      alert('Erro ao criar treinamento: ' + err.message);
+      alert('Erro ao salvar treinamento: ' + err.message);
     } finally {
-      setSaving(false);
+      setSavingCourse(false);
     }
   };
 
-  const filteredTrainings = trainings.filter((t) => {
-    const matchesSearch =
-      t.title.toLowerCase().includes(search.toLowerCase()) ||
-      t.description.toLowerCase().includes(search.toLowerCase());
-    const matchesCat = categoryFilter === 'todos' || t.category === categoryFilter;
-    return matchesSearch && matchesCat;
-  });
+  // Delete Course (Admin Only)
+  const handleDeleteCourse = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!canManageCourses) return;
+    if (!confirm('Deseja realmente excluir este treinamento e suas avaliações?')) return;
+
+    try {
+      await supabase.from('rh_trainings').delete().eq('id', id);
+      setTrainings((prev) => prev.filter((t) => t.id !== id));
+      alert('Curso excluído com sucesso.');
+    } catch (err: any) {
+      alert('Erro ao excluir: ' + err.message);
+    }
+  };
+
+  // Filtered List
+  const filteredTrainings = useMemo(() => {
+    return trainings.filter((t) => {
+      const q = search.toLowerCase();
+      const matchesSearch = t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q);
+      const matchesCat = categoryFilter === 'todos' || t.category === categoryFilter;
+
+      const enroll = enrollments.find((e) => e.training_id === t.id);
+      let matchesStatus = true;
+      if (statusFilter === 'concluidos') {
+        matchesStatus = Boolean(enroll?.completed);
+      } else if (statusFilter === 'em_andamento') {
+        matchesStatus = Boolean(enroll && !enroll.completed && enroll.progress_percent > 0);
+      }
+
+      return matchesSearch && matchesCat && matchesStatus;
+    });
+  }, [trainings, search, categoryFilter, statusFilter, enrollments]);
+
+  // Statistics for top bar
+  const myCompletedCount = enrollments.filter((e) => e.completed).length;
+  const myTotalCertificates = myCompletedCount;
 
   return (
     <div className="space-y-6">
-      {/* Header & Controls */}
-      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      {/* Top Banner & Stats */}
+      <div className="bg-gradient-to-r from-[#0b1428] via-[#101d3b] to-[#0b1428] rounded-3xl border border-[#1e2d54] p-6 shadow-2xl relative overflow-hidden">
+        <div className="absolute right-0 top-0 w-80 h-full bg-gradient-to-l from-blue-600/10 to-transparent pointer-events-none" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 bg-blue-500/20 text-blue-300 text-[10px] font-extrabold uppercase tracking-wider rounded-full border border-blue-500/30 flex items-center gap-1">
+                <GraduationCap className="w-3.5 h-3.5" /> Universidade Corporativa Órbita
+              </span>
+              {canManageCourses && (
+                <span className="px-2.5 py-0.5 bg-red-500/20 text-red-300 text-[10px] font-bold rounded-full border border-red-500/30">
+                  Modo Administrador
+                </span>
+              )}
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Capacitação Contínua & Conquistas
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+              Aprenda os manuais de loja, regras operacionais, técnicas de atendimento e liderança. Complete as aulas, faça a prova e conquiste seu certificado oficial!
+            </p>
+          </div>
+
+          {/* User Trophy Badge */}
+          <div className="flex items-center gap-4 bg-[#070d1e]/80 border border-[#1e2d54] p-4 rounded-2xl shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-400/30 flex items-center justify-center text-amber-400 shadow-lg">
+              <Award className="w-6 h-6 animate-pulse" />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                Meus Troféus & Certificados
+              </span>
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="text-2xl font-bold text-amber-300">{myTotalCertificates}</span>
+                <span className="text-xs text-slate-400">concluído{myTotalCertificates !== 1 ? 's' : ''}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Controls & Search */}
+      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
         <div className="relative flex-1 w-full">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Buscar cursos, vídeos e manuais de capacitação..."
+            placeholder="Buscar cursos, manuais, caixa, reposição, liderança..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
           />
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap w-full md:w-auto">
+        <div className="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+            className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
           >
             <option value="todos">Todas as Trilhas</option>
-            <option value="onboarding">Integração</option>
+            <option value="operacional">Operacional & Loja</option>
             <option value="vendas">Vendas & Atendimento</option>
             <option value="lideranca">Liderança</option>
+            <option value="onboarding">Integração</option>
             <option value="seguranca">Segurança & EPIs</option>
-            <option value="sistemas">Sistemas</option>
+            <option value="sistemas">Sistemas Órbita</option>
           </select>
 
-          {canManageTrainings && (
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as any)}
+            className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
+          >
+            <option value="todos">Todos os Status</option>
+            <option value="em_andamento">Em Andamento</option>
+            <option value="concluidos">Concluídos 🏆</option>
+          </select>
+
+          {canManageCourses && (
             <button
-              onClick={() => setShowNewModal(true)}
-              className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-blue-600/20 transition-all flex items-center gap-1.5"
+              onClick={() => {
+                setEditingTrainingId(null);
+                setCourseTitle('');
+                setCourseDesc('');
+                setCourseCoverUrl('');
+                setLessonsList([]);
+                setQuizQuestions([]);
+                setShowAdminModal(true);
+              }}
+              className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
-              Novo Curso
+              <Plus className="w-4 h-4" />
+              <span>Novo Curso (Admin)</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Courses Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredTrainings.map((t) => {
-          const isCompleted = enrollments.some((e) => e.training_id === t.id && e.completed);
+          const enrollment = enrollments.find((e) => e.training_id === t.id);
+          const isCompleted = Boolean(enrollment?.completed);
+          const progress = enrollment?.progress_percent || 0;
+          const isLocked = !canAccessTraining(currentEmployee?.role, t.min_role_level);
+
           return (
             <div
               key={t.id}
-              className="bg-[#0b1428] border border-[#172545] rounded-2xl overflow-hidden hover:border-blue-500/40 transition-all shadow-xl flex flex-col group"
+              onClick={() => !isLocked && handleOpenCourse(t)}
+              className={`bg-[#0b1428] border rounded-3xl overflow-hidden transition-all duration-300 shadow-xl flex flex-col group relative ${
+                isLocked
+                  ? 'border-red-900/40 opacity-75 cursor-not-allowed bg-[#080d1a]'
+                  : 'border-[#172545] hover:border-blue-500/50 hover:shadow-blue-500/10 hover:-translate-y-1 cursor-pointer'
+              }`}
             >
-              <div className="h-36 relative overflow-hidden bg-slate-800">
-                {t.cover_url ? (
-                  <img
-                    src={t.cover_url}
-                    alt={t.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-900/40 to-indigo-900/40 text-blue-400">
-                    <GraduationCap className="w-12 h-12" />
-                  </div>
-                )}
-                <span className="absolute top-3 left-3 px-2.5 py-1 bg-black/70 backdrop-blur-xs text-[10px] font-bold text-white rounded-lg uppercase tracking-wider">
-                  {categoryLabels[t.category] || t.category}
-                </span>
+              {/* Cover Image & Category Badges */}
+              <div className="h-44 relative overflow-hidden bg-slate-900">
+                <img
+                  src={t.cover_url || 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80'}
+                  alt={t.title}
+                  className={`w-full h-full object-cover transition-transform duration-500 ${
+                    isLocked ? 'grayscale' : 'group-hover:scale-105'
+                  }`}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b1428] via-black/30 to-transparent" />
 
-                {isCompleted && (
-                  <span className="absolute top-3 right-3 px-2.5 py-1 bg-emerald-500/90 backdrop-blur-xs text-[10px] font-bold text-white rounded-lg flex items-center gap-1 shadow-lg">
-                    <CheckCircle2 className="w-3 h-3" />
-                    Concluído
+                {/* Category & Format Tag */}
+                <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 items-center">
+                  <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border backdrop-blur-md ${
+                    categoryColors[t.category] || 'bg-slate-800 text-slate-300 border-slate-700'
+                  }`}>
+                    {categoryLabels[t.category] || t.category}
                   </span>
-                )}
-              </div>
-
-              <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                <div>
-                  <h4 className="text-base font-bold text-white group-hover:text-blue-300 transition-colors">
-                    {t.title}
-                  </h4>
-                  <p className="text-xs text-slate-400 line-clamp-2 mt-1.5">{t.description}</p>
                 </div>
 
-                <div className="space-y-3 pt-2 border-t border-[#172545]">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-blue-400" />
-                      {t.duration_minutes} minutos
+                {/* Access Level or Completed Badge */}
+                <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                  {isLocked ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-red-950/90 text-red-300 border border-red-700/50 text-[10px] font-bold flex items-center gap-1 shadow-lg">
+                      <Lock className="w-3 h-3" />
+                      Nível {roleLabels[t.min_role_level as any] || t.min_role_level}+
                     </span>
-                    <span className="flex items-center gap-1 text-purple-300 font-semibold">
-                      <Award className="w-3.5 h-3.5" />
-                      Certificado
+                  ) : isCompleted ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/90 text-white text-[10px] font-bold flex items-center gap-1 shadow-lg backdrop-blur-xs">
+                      <Award className="w-3.5 h-3.5 text-amber-300" />
+                      Concluído 🏆
                     </span>
+                  ) : progress > 0 ? (
+                    <span className="px-2.5 py-1 rounded-lg bg-blue-600/90 text-white text-[10px] font-bold shadow-lg">
+                      {progress}% Concluído
+                    </span>
+                  ) : null}
+                </div>
+
+                {/* Duration & Quizzes in Card Footer Image */}
+                <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-slate-200">
+                  <span className="flex items-center gap-1 bg-black/60 px-2 py-0.5 rounded-md backdrop-blur-xs">
+                    <Clock className="w-3.5 h-3.5 text-blue-400" />
+                    {t.duration_minutes} min
+                  </span>
+                  {t.quiz && t.quiz.length > 0 && (
+                    <span className="flex items-center gap-1 bg-purple-950/80 text-purple-300 border border-purple-800/40 px-2 py-0.5 rounded-md text-[11px] font-semibold">
+                      <HelpCircle className="w-3 h-3" />
+                      Prova Final ({t.quiz.length}q)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Card Body */}
+              <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                <div className="space-y-2">
+                  <h3 className="font-bold text-white text-base leading-snug group-hover:text-blue-300 transition-colors line-clamp-2">
+                    {t.title}
+                  </h3>
+                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                    {t.description}
+                  </p>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="space-y-3 pt-3 border-t border-[#172545]/80">
+                  <div className="w-full bg-[#070d1e] rounded-full h-2 overflow-hidden border border-[#1e2d54]">
+                    <div
+                      className={`h-full transition-all duration-500 rounded-full ${
+                        isCompleted ? 'bg-emerald-500' : 'bg-gradient-to-r from-blue-600 to-indigo-500'
+                      }`}
+                      style={{ width: `${progress}%` }}
+                    />
                   </div>
 
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setViewingTraining(t)}
-                      className="flex-1 py-2 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-200 transition-all flex items-center justify-center gap-1.5"
-                    >
-                      <PlayCircle className="w-4 h-4 text-blue-400" />
-                      Acessar Conteúdo
-                    </button>
-                    {!isCompleted && (
+                  <div className="flex items-center justify-between gap-2">
+                    {isLocked ? (
+                      <span className="text-xs text-red-400 font-semibold flex items-center gap-1">
+                        <Lock className="w-3.5 h-3.5" /> Requer cargo {roleLabels[t.min_role_level as any] || t.min_role_level}
+                      </span>
+                    ) : isCompleted ? (
                       <button
-                        onClick={() => handleCompleteTraining(t.id)}
-                        className="p-2 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 rounded-xl text-xs font-semibold transition-all"
-                        title="Marcar como Concluído"
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCertModalTraining(t);
+                        }}
+                        className="w-full py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                       >
-                        <CheckCircle2 className="w-4 h-4" />
+                        <Award className="w-4 h-4 text-amber-300" />
+                        <span>Ver Certificado Oficial</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCourse(t)}
+                        className="w-full py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20 cursor-pointer"
+                      >
+                        <PlayCircle className="w-4 h-4" />
+                        <span>{progress > 0 ? 'Continuar Curso' : 'Iniciar Treinamento'}</span>
+                      </button>
+                    )}
+
+                    {/* Admin Delete Action */}
+                    {canManageCourses && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteCourse(t.id, e)}
+                        className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-950/40 rounded-xl transition-colors shrink-0"
+                        title="Excluir Curso (Admin)"
+                      >
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -318,161 +878,644 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
         })}
       </div>
 
-      {/* Modal View Training */}
-      {viewingTraining && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 animate-scaleUp my-8">
-            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                  <GraduationCap className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-white">{viewingTraining.title}</h3>
-                  <span className="text-xs text-slate-400">
-                    {categoryLabels[viewingTraining.category]} • {viewingTraining.duration_minutes} min
-                  </span>
-                </div>
+      {/* Student Course Player Modal */}
+      {activeCourse && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl max-w-4xl w-full p-4 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto custom-scrollbar">
+            {/* Header */}
+            <div className="flex items-start justify-between border-b border-[#172545] pb-4 gap-4">
+              <div className="space-y-1">
+                <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                  categoryColors[activeCourse.category] || 'bg-blue-500/20 text-blue-300'
+                }`}>
+                  {categoryLabels[activeCourse.category] || activeCourse.category}
+                </span>
+                <h2 className="text-lg sm:text-xl font-bold text-white leading-tight">
+                  {activeCourse.title}
+                </h2>
               </div>
               <button
-                onClick={() => setViewingTraining(null)}
-                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-[#121f3f]"
+                onClick={() => setActiveCourse(null)}
+                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-[#121f3f] transition-colors shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-sm text-slate-300 leading-relaxed">{viewingTraining.description}</p>
-
-            {viewingTraining.video_url && (
-              <div className="rounded-2xl overflow-hidden aspect-video bg-black border border-[#1e2d54]">
-                <iframe
-                  src={viewingTraining.video_url}
-                  title={viewingTraining.title}
-                  className="w-full h-full"
-                  allowFullScreen
-                />
+            {/* Course Lessons Navigation Tabs */}
+            {activeCourse.lessons && activeCourse.lessons.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Trilha de Aulas do Curso:
+                </span>
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  {activeCourse.lessons.map((lesson, idx) => {
+                    const isDone = completedLessonIds.has(lesson.id);
+                    const isActive = currentLessonIndex === idx;
+                    return (
+                      <button
+                        key={lesson.id}
+                        onClick={() => setCurrentLessonIndex(idx)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 transition-all flex items-center gap-2 ${
+                          isActive
+                            ? 'bg-blue-600 text-white font-bold shadow-lg shadow-blue-600/30 ring-1 ring-blue-400'
+                            : isDone
+                            ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-800/40 hover:bg-emerald-950/60'
+                            : 'bg-[#070d1e] text-slate-300 border border-[#1e2d54] hover:bg-[#121f3f]'
+                        }`}
+                      >
+                        {isDone ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : lesson.type === 'video' ? (
+                          <Video className="w-3.5 h-3.5 text-blue-400" />
+                        ) : lesson.type === 'audio' ? (
+                          <Headphones className="w-3.5 h-3.5 text-purple-400" />
+                        ) : (
+                          <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                        )}
+                        <span>Aula {idx + 1}: {lesson.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
-              <button
-                type="button"
-                onClick={() => setViewingTraining(null)}
-                className="px-4 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl"
-              >
-                Fechar
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  handleCompleteTraining(viewingTraining.id);
-                  setViewingTraining(null);
-                }}
-                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-lg shadow-emerald-600/30"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                Concluir & Obter Certificado
-              </button>
+            {/* Lesson Content Area */}
+            {activeCourse.lessons && activeCourse.lessons[currentLessonIndex] ? (
+              (() => {
+                const currentLesson = activeCourse.lessons[currentLessonIndex];
+                const isDone = completedLessonIds.has(currentLesson.id);
+
+                return (
+                  <div className="space-y-5 bg-[#070d1e] border border-[#1e2d54] rounded-2xl p-5 sm:p-7">
+                    <div className="flex items-center justify-between border-b border-[#172545] pb-3">
+                      <div className="flex items-center gap-2">
+                        <span className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                          {currentLesson.type === 'video' ? (
+                            <Video className="w-4 h-4" />
+                          ) : currentLesson.type === 'audio' ? (
+                            <Headphones className="w-4 h-4" />
+                          ) : (
+                            <FileText className="w-4 h-4" />
+                          )}
+                        </span>
+                        <div>
+                          <h3 className="font-bold text-white text-base">{currentLesson.title}</h3>
+                          <span className="text-xs text-slate-400">
+                            {currentLesson.type.toUpperCase()} • {currentLesson.duration_minutes} min
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => handleToggleLessonComplete(currentLesson.id)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                          isDone
+                            ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                            : 'bg-[#0b1428] hover:bg-[#121f3f] text-slate-300 border border-[#1e2d54]'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>{isDone ? 'Aula Concluída ✓' : 'Marcar como Feita'}</span>
+                      </button>
+                    </div>
+
+                    {/* Content Rendering by Type */}
+                    {currentLesson.type === 'video' ? (
+                      <div className="rounded-2xl overflow-hidden aspect-video bg-black border border-[#1e2d54] shadow-2xl">
+                        <iframe
+                          src={currentLesson.content}
+                          title={currentLesson.title}
+                          className="w-full h-full"
+                          allowFullScreen
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        />
+                      </div>
+                    ) : currentLesson.type === 'audio' ? (
+                      <div className="p-6 rounded-2xl bg-gradient-to-r from-purple-950/30 via-[#0b1428] to-[#070d1e] border border-purple-800/40 space-y-4 text-center">
+                        <div className="w-16 h-16 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center justify-center mx-auto shadow-lg">
+                          <Headphones className="w-8 h-8 animate-pulse" />
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-white text-sm">{currentLesson.title}</h4>
+                          <p className="text-xs text-slate-400 mt-1">{currentLesson.summary || 'Ouça com atenção a aula corporativa'}</p>
+                        </div>
+                        <audio controls className="w-full max-w-md mx-auto pt-2">
+                          <source src={currentLesson.content} type="audio/mp3" />
+                          Seu navegador não suporta reprodução de áudio.
+                        </audio>
+                      </div>
+                    ) : (
+                      /* Text / Rich Reading */
+                      <div className="prose prose-invert max-w-none text-xs sm:text-sm text-slate-200 leading-relaxed space-y-3 whitespace-pre-line bg-[#0b1428]/60 p-5 rounded-2xl border border-[#172545]">
+                        {currentLesson.content}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
+              <div className="p-6 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-3">
+                <p className="text-sm text-slate-300 leading-relaxed">{activeCourse.description}</p>
+                {activeCourse.video_url && (
+                  <div className="rounded-2xl overflow-hidden aspect-video bg-black border border-[#1e2d54]">
+                    <iframe src={activeCourse.video_url} title={activeCourse.title} className="w-full h-full" allowFullScreen />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Footer Navigation & Exam Trigger */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-[#172545]">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentLessonIndex === 0}
+                  onClick={() => setCurrentLessonIndex((prev) => Math.max(0, prev - 1))}
+                  className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl disabled:opacity-40 flex items-center gap-1"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Anterior
+                </button>
+                <button
+                  type="button"
+                  disabled={!activeCourse.lessons || currentLessonIndex === activeCourse.lessons.length - 1}
+                  onClick={() => setCurrentLessonIndex((prev) => prev + 1)}
+                  className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl disabled:opacity-40 flex items-center gap-1"
+                >
+                  Próxima <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {activeCourse.quiz && activeCourse.quiz.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveCourse(null);
+                      setTakingQuiz(activeCourse);
+                      setQuizAnswers({});
+                      setQuizSubmitted(false);
+                      setQuizScore(null);
+                    }}
+                    className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-purple-600/30 flex items-center gap-2 transition-all"
+                  >
+                    <HelpCircle className="w-4 h-4" />
+                    <span>Realizar Prova Final ({activeCourse.quiz.length} Questões)</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleFinalizeCourse(activeCourse);
+                      setActiveCourse(null);
+                    }}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 flex items-center gap-2 transition-all"
+                  >
+                    <Award className="w-4 h-4" />
+                    <span>Concluir Treinamento & Emitir Certificado</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal New Training */}
-      {showNewModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-scaleUp my-8">
-            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
-              <h3 className="text-lg font-bold text-white">Criar Novo Curso / Treinamento</h3>
-              <button onClick={() => setShowNewModal(false)} className="p-2 text-slate-400 hover:text-white">
+      {/* Quiz / Evaluation Modal */}
+      {takingQuiz && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto custom-scrollbar">
+            {/* Quiz Header */}
+            <div className="flex items-start justify-between border-b border-[#172545] pb-4">
+              <div className="space-y-1">
+                <span className="px-2.5 py-0.5 bg-purple-500/20 text-purple-300 text-[10px] font-extrabold uppercase rounded-full border border-purple-500/30">
+                  Avaliação Oficial de Conhecimento
+                </span>
+                <h3 className="text-lg font-bold text-white">{takingQuiz.title}</h3>
+                <p className="text-xs text-slate-400">
+                  Nota mínima para aprovação e certificado: <strong className="text-purple-300">{takingQuiz.passing_score_percent || 70}%</strong>
+                </p>
+              </div>
+              <button onClick={() => setTakingQuiz(null)} className="p-2 text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateTraining} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Título do Curso *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Treinamento de Abertura e Fechamento de Caixa"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
-                />
-              </div>
+            {/* Quiz Questions */}
+            {!quizSubmitted ? (
+              <div className="space-y-6">
+                {(takingQuiz.quiz || []).map((q, qIdx) => (
+                  <div key={q.id} className="p-5 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-3">
+                    <h4 className="text-sm font-bold text-white flex items-start gap-2">
+                      <span className="w-6 h-6 rounded-full bg-blue-600/30 text-blue-300 border border-blue-500/30 text-xs flex items-center justify-center shrink-0">
+                        {qIdx + 1}
+                      </span>
+                      <span>{q.question}</span>
+                    </h4>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Trilha / Categoria</label>
-                  <select
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value as any)}
-                    className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                    <div className="space-y-2 pt-1">
+                      {q.options.map((opt, optIdx) => {
+                        const isSelected = quizAnswers[q.id] === optIdx;
+                        return (
+                          <button
+                            key={optIdx}
+                            type="button"
+                            onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                            className={`w-full text-left p-3 rounded-xl text-xs font-semibold transition-all border flex items-center justify-between ${
+                              isSelected
+                                ? 'bg-blue-600/20 text-blue-300 border-blue-500 shadow-md ring-1 ring-blue-500/40'
+                                : 'bg-[#0b1428] text-slate-300 border-[#172545] hover:bg-[#121f3f]'
+                            }`}
+                          >
+                            <span>{opt}</span>
+                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                              isSelected ? 'border-blue-400 bg-blue-500 text-white' : 'border-slate-600'
+                            }`}>
+                              {isSelected && <Check className="w-3 h-3" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+
+                <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
+                  <button
+                    type="button"
+                    onClick={() => setTakingQuiz(null)}
+                    className="px-4 py-2.5 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
                   >
-                    <option value="onboarding">Integração</option>
-                    <option value="vendas">Vendas</option>
-                    <option value="lideranca">Liderança</option>
-                    <option value="seguranca">Segurança</option>
-                    <option value="sistemas">Sistemas</option>
-                    <option value="institucional">Institucional</option>
-                  </select>
+                    Voltar aos Módulos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSubmitQuiz}
+                    disabled={Object.keys(quizAnswers).length < (takingQuiz.quiz || []).length}
+                    className="px-6 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:opacity-40 text-white text-xs font-bold rounded-xl shadow-lg shadow-purple-600/30 transition-all cursor-pointer"
+                  >
+                    Submeter Prova & Obter Nota
+                  </button>
                 </div>
+              </div>
+            ) : (
+              /* Quiz Results */
+              <div className="text-center py-6 space-y-5">
+                <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto border-2 shadow-2xl ${
+                  passedQuiz
+                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-400 shadow-emerald-500/30'
+                    : 'bg-rose-500/20 text-rose-400 border-rose-400 shadow-rose-500/30'
+                }`}>
+                  {passedQuiz ? <Award className="w-10 h-10" /> : <RotateCcw className="w-10 h-10" />}
+                </div>
+
+                <div className="space-y-1">
+                  <h3 className="text-2xl font-bold text-white">
+                    {passedQuiz ? '🎉 Parabéns! Você foi Aprovado!' : 'Que pena, tente novamente!'}
+                  </h3>
+                  <p className="text-sm text-slate-300">
+                    Sua nota final foi de <strong className={passedQuiz ? 'text-emerald-400' : 'text-rose-400'}>{quizScore}%</strong> (Mínimo exigido: {takingQuiz.passing_score_percent || 70}%)
+                  </p>
+                </div>
+
+                <div className="flex justify-center gap-3 pt-4">
+                  {passedQuiz ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTakingQuiz(null);
+                        setCertModalTraining(takingQuiz);
+                      }}
+                      className="px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 flex items-center gap-2"
+                    >
+                      <Award className="w-4 h-4 text-amber-300" />
+                      Visualizar Certificado Oficial
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuizSubmitted(false);
+                        setQuizAnswers({});
+                      }}
+                      className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-lg flex items-center gap-2"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      Refazer Prova
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Admin New / Edit Course Modal */}
+      {showAdminModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <div className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto custom-scrollbar">
+            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                  <GraduationCap className="w-5 h-5" />
+                </span>
+                <h3 className="text-lg font-bold text-white">
+                  {editingTrainingId ? 'Editar Curso / Manual' : 'Criar Novo Treinamento Corporativo'}
+                </h3>
+              </div>
+              <button onClick={() => setShowAdminModal(false)} className="p-2 text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCourse} className="space-y-5">
+              {/* Basic Fields */}
+              <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Duração (Minutos)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Título do Treinamento / Manual *
+                  </label>
                   <input
-                    type="number"
-                    min={5}
-                    value={newDuration}
-                    onChange={(e) => setNewDuration(Number(e.target.value))}
+                    type="text"
+                    required
+                    value={courseTitle}
+                    onChange={(e) => setCourseTitle(e.target.value)}
+                    placeholder="Ex: Livro de Regras de como Arrumar a Seção"
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Trilha / Categoria</label>
+                    <select
+                      value={courseCategory}
+                      onChange={(e) => setCourseCategory(e.target.value as any)}
+                      className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="operacional">Operacional & Loja</option>
+                      <option value="vendas">Vendas & Atendimento</option>
+                      <option value="lideranca">Liderança & Gestão</option>
+                      <option value="onboarding">Integração</option>
+                      <option value="seguranca">Segurança & EPIs</option>
+                      <option value="sistemas">Sistemas Órbita</option>
+                      <option value="institucional">Institucional</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                      Nível de Acesso (Cargo Mínimo)
+                    </label>
+                    <select
+                      value={courseMinRole}
+                      onChange={(e) => setCourseMinRole(e.target.value as any)}
+                      className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="todos">🌐 Todos os Colaboradores</option>
+                      <option value="operador">Operador ou Superior</option>
+                      <option value="supervisor">Supervisor ou Superior</option>
+                      <option value="gerente">Gerente ou Superior</option>
+                      <option value="admin">Apenas Diretoria / Admin</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Duração Total (Minutos)</label>
+                    <input
+                      type="number"
+                      min={5}
+                      value={courseDuration}
+                      onChange={(e) => setCourseDuration(Number(e.target.value))}
+                      className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Descrição dos Objetivos *</label>
+                  <textarea
+                    required
+                    rows={2}
+                    value={courseDesc}
+                    onChange={(e) => setCourseDesc(e.target.value)}
+                    placeholder="Resuma os aprendizados e diretrizes corporativas..."
+                    className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500 resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">URL da Imagem de Capa</label>
+                  <input
+                    type="url"
+                    value={courseCoverUrl}
+                    onChange={(e) => setCourseCoverUrl(e.target.value)}
+                    placeholder="https://images.unsplash.com/..."
+                    className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Descrição dos Objetivos *</label>
-                <textarea
-                  required
-                  rows={3}
-                  placeholder="Resuma o que o colaborador aprenderá..."
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 resize-none"
-                />
+              {/* Lessons Builder */}
+              <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4 text-blue-400" /> Aulas e Conteúdo ({lessonsList.length})
+                  </span>
+                </div>
+
+                {lessonsList.length > 0 && (
+                  <div className="space-y-2">
+                    {lessonsList.map((les, idx) => (
+                      <div key={les.id} className="p-3 rounded-xl bg-[#0b1428] border border-[#172545] flex items-center justify-between gap-3 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-blue-400">Aula {idx + 1}:</span>
+                          <span className="font-semibold text-white">{les.title}</span>
+                          <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 uppercase font-mono">{les.type}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setLessonsList((prev) => prev.filter((l) => l.id !== les.id))}
+                          className="text-red-400 hover:text-red-300 p-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-3 pt-2 border-t border-[#172545]/60">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      type="text"
+                      placeholder="Título da Aula (Ex: Regra PEPS)"
+                      value={tempLessonTitle}
+                      onChange={(e) => setTempLessonTitle(e.target.value)}
+                      className="sm:col-span-2 px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none"
+                    />
+                    <select
+                      value={tempLessonType}
+                      onChange={(e) => setTempLessonType(e.target.value as any)}
+                      className="px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none"
+                    >
+                      <option value="texto">📖 Texto / Manual</option>
+                      <option value="video">🎬 Vídeo (Embed)</option>
+                      <option value="audio">🎙️ Áudio / Podcast</option>
+                    </select>
+                  </div>
+                  <textarea
+                    rows={3}
+                    placeholder={
+                      tempLessonType === 'video'
+                        ? 'Cole a URL do Embed do Vídeo (Ex: https://www.youtube.com/embed/...)'
+                        : tempLessonType === 'audio'
+                        ? 'Cole a URL do Áudio MP3'
+                        : 'Escreva o texto explicativo, passos, regras e checklists da aula...'
+                    }
+                    value={tempLessonContent}
+                    onChange={(e) => setTempLessonContent(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none resize-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddLesson}
+                    className="px-4 py-2 bg-blue-600/30 hover:bg-blue-600/40 text-blue-300 border border-blue-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Adicionar Aula
+                  </button>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Link do Vídeo (YouTube/Vimeo Embed)</label>
-                <input
-                  type="url"
-                  placeholder="https://www.youtube.com/embed/..."
-                  value={newVideoUrl}
-                  onChange={(e) => setNewVideoUrl(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
-                />
+              {/* Quiz Builder */}
+              <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                    <HelpCircle className="w-4 h-4 text-purple-400" /> Prova / Quiz Final ({quizQuestions.length} questões)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400">Nota de Corte (%):</span>
+                    <input
+                      type="number"
+                      min={50}
+                      max={100}
+                      value={coursePassingScore}
+                      onChange={(e) => setCoursePassingScore(Number(e.target.value))}
+                      className="w-16 px-2 py-1 bg-[#0b1428] border border-[#1e2d54] rounded-lg text-xs text-center text-white"
+                    />
+                  </div>
+                </div>
+
+                {quizQuestions.length > 0 && (
+                  <div className="space-y-2">
+                    {quizQuestions.map((q, idx) => (
+                      <div key={q.id} className="p-3 rounded-xl bg-[#0b1428] border border-[#172545] flex items-center justify-between gap-3 text-xs">
+                        <span className="text-white font-medium">Q{idx + 1}: {q.question}</span>
+                        <button
+                          type="button"
+                          onClick={() => setQuizQuestions((prev) => prev.filter((item) => item.id !== q.id))}
+                          className="text-red-400 hover:text-red-300 p-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-3 pt-2 border-t border-[#172545]/60">
+                  <input
+                    type="text"
+                    placeholder="Enunciado da Questão (Ex: O que significa a sigla PEPS?)"
+                    value={tempQQuestion}
+                    onChange={(e) => setTempQQuestion(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none"
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Opção 1"
+                      value={tempQOpt1}
+                      onChange={(e) => setTempQOpt1(e.target.value)}
+                      className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Opção 2"
+                      value={tempQOpt2}
+                      onChange={(e) => setTempQOpt2(e.target.value)}
+                      className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Opção 3 (Opcional)"
+                      value={tempQOpt3}
+                      onChange={(e) => setTempQOpt3(e.target.value)}
+                      className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Opção 4 (Opcional)"
+                      value={tempQOpt4}
+                      onChange={(e) => setTempQOpt4(e.target.value)}
+                      className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
+                    />
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-slate-400">Alternativa Correta:</span>
+                    <select
+                      value={tempQCorrectIdx}
+                      onChange={(e) => setTempQCorrectIdx(Number(e.target.value))}
+                      className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
+                    >
+                      <option value={0}>Opção 1</option>
+                      <option value={1}>Opção 2</option>
+                      <option value={2}>Opção 3</option>
+                      <option value={3}>Opção 4</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddQuizQuestion}
+                      className="ml-auto px-4 py-1.5 bg-purple-600/30 hover:bg-purple-600/40 text-purple-300 border border-purple-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Adicionar Questão
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
                 <button
                   type="button"
-                  onClick={() => setShowNewModal(false)}
-                  className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
+                  onClick={() => setShowAdminModal(false)}
+                  className="px-4 py-2.5 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-blue-600/30"
+                  disabled={savingCourse}
+                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
                 >
-                  {saving ? 'Publicando...' : 'Publicar Treinamento'}
+                  {savingCourse ? 'Salvando...' : 'Publicar Treinamento'}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {/* Certificate Viewer Modal */}
+      {certModalTraining && currentEmployee && (
+        <CertificateModal
+          isOpen={Boolean(certModalTraining)}
+          onClose={() => setCertModalTraining(null)}
+          training={certModalTraining}
+          enrollment={enrollments.find((e) => e.training_id === certModalTraining.id)}
+          employee={currentEmployee}
+        />
       )}
     </div>
   );

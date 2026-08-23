@@ -69,8 +69,9 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
     case 'manage_rh':
     case 'create_jobs':
     case 'manage_offboarding':
-    case 'manage_trainings':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
+    case 'manage_trainings':
+      return role === 'admin'; // Apenas ADMIN pode criar, editar ou excluir cursos
     case 'manage_dp':
     case 'manage_vacations':
     case 'manage_payslips':
@@ -111,3 +112,18 @@ export const isSupervisorOrHigher = (role?: EmployeeRole | null): boolean =>
   Boolean(role && roleHierarchyScore[role] >= roleHierarchyScore.supervisor);
 export const isStandardEmployee = (role?: EmployeeRole | null): boolean =>
   !role || roleHierarchyScore[role] < roleHierarchyScore.supervisor;
+
+// Checagem de acesso a treinamentos com base no cargo mínimo (min_role_level)
+export function canAccessTraining(
+  userRole?: EmployeeRole | null,
+  minRoleLevel?: string | null
+): boolean {
+  if (!minRoleLevel || minRoleLevel === 'todos') return true;
+  if (!userRole) return false;
+  if (userRole === 'admin') return true;
+
+  const userScore = roleHierarchyScore[userRole] || 1;
+  const requiredScore = (roleHierarchyScore as Record<string, number>)[minRoleLevel] || 1;
+
+  return userScore >= requiredScore;
+}
