@@ -266,11 +266,17 @@ function App() {
       }
 
       // O trigger handle_new_auth_user garante um employee para cada auth.user.
-      const { data: emp } = await supabase
+      const { data: empByUserId } = await supabase
         .from('employees')
         .select('*')
         .eq('user_id', session.user.id)
         .maybeSingle();
+
+      let emp = empByUserId as Employee | null;
+      if (!emp) {
+        const { data: claimedEmp } = await supabase.rpc('claim_approved_employee_by_email');
+        emp = (claimedEmp as Employee | null) || null;
+      }
 
       if (!active) return;
 
