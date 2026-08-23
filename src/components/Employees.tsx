@@ -75,6 +75,7 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
   const canSeeCpf = hasPermission(currentEmployee?.role, 'manage_dp');
   const canManageEmployees = hasPermission(currentEmployee?.role, 'manage_employees');
   const canApproveAccounts = currentEmployee?.role === 'admin';
+  const canEditRoles = currentEmployee?.role === 'admin';
   const [cpfMap, setCpfMap] = useState<Record<string, string>>({});
   const [companies, setCompanies] = useState<Company[]>([]);
   const [accountRequests, setAccountRequests] = useState<AccountRequest[]>([]);
@@ -126,7 +127,7 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
   const [form, setForm] = useState({
     name: '',
     email: '',
-    role: 'operador' as EmployeeRole,
+    role: 'funcionario' as EmployeeRole,
     department: '',
     position: '',
     companyId: '',
@@ -153,7 +154,7 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
     setForm({
       name: '',
       email: '',
-      role: 'operador',
+      role: 'funcionario',
       department: '',
       position: '',
       companyId: companies[0]?.id || '',
@@ -227,7 +228,7 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
       const payload = {
         name: form.name.trim(),
         email: form.email.trim(),
-        role: form.role,
+        role: canEditRoles ? form.role : editingEmployee?.role || 'funcionario',
         department: form.department.trim() || 'Geral',
         position: form.position.trim() || null,
         company_id: form.companyId || null,
@@ -787,10 +788,14 @@ export function Employees({ employees, onRefresh, currentEmployee }: Props) {
                   <select
                     value={form.role}
                     onChange={(e) => setForm({ ...form, role: e.target.value as EmployeeRole })}
-                    className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
+                    disabled={!canEditRoles}
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {roleOrder.map((r) => <option key={r} value={r}>{roleLabels[r]}</option>)}
                   </select>
+                  {!canEditRoles && (
+                    <p className="text-[10px] text-slate-500 mt-1">Somente admin altera nivel de acesso.</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">Departamento</label>

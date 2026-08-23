@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, type Employee } from '@/lib/supabase';
+import { supabase, type DbNotification, type Employee } from '@/lib/supabase';
 import { Sidebar } from '@/components/Sidebar';
 import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
@@ -59,6 +59,19 @@ function formatRelativeTime(dateStr: string): string {
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays === 1) return 'Ontem';
   return `Há ${diffDays} dias`;
+}
+
+function formatNotification(n: DbNotification): NotificationItem {
+  return {
+    id: n.id,
+    type: (n.type as NotificationItem['type']) || 'general',
+    title: n.title,
+    subtitle: n.subtitle || '',
+    timestamp: formatRelativeTime(n.created_at),
+    read: Boolean(n.read),
+    targetView: (n.target_view as View) || 'calendar',
+    metadata: n.metadata,
+  };
 }
 
 function App() {
@@ -212,6 +225,14 @@ function App() {
         .order('created_at', { ascending: false })
         .limit(30);
 
+      if (!error && data) {
+        setNotifications((data as DbNotification[]).map(formatNotification));
+        return;
+      }
+
+      setNotifications([]);
+      return;
+
       if (!error && data && data.length > 0) {
         const formatted: NotificationItem[] = data.map((n: any) => ({
           id: n.id,
@@ -330,13 +351,46 @@ function App() {
     };
   }, [loadNotifications]);
 
-  // Periodic poll for new notifications every 15 seconds
+  // Real-time notifications for current employee.
   useEffect(() => {
     if (!currentEmployee) return;
-    const interval = setInterval(() => {
-      loadNotifications(currentEmployee.id);
-    }, 15000);
-    return () => clearInterval(interval);
+    loadNotifications(currentEmployee.id);
+
+    const channel = supabase
+      .channel(`notifications:${currentEmployee.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `employee_id=eq.${currentEmployee.id}`,
+        },
+        (payload) => {
+          if (payload.eventType === 'DELETE') {
+            const oldRow = payload.old as Partial<DbNotification>;
+            if (oldRow.id) {
+              setNotifications((prev) => prev.filter((n) => n.id !== oldRow.id));
+            }
+            return;
+          }
+
+          const nextRow = payload.new as DbNotification;
+          const nextNotification = formatNotification(nextRow);
+          setNotifications((prev) => {
+            const exists = prev.some((n) => n.id === nextNotification.id);
+            const next = exists
+              ? prev.map((n) => (n.id === nextNotification.id ? nextNotification : n))
+              : [nextNotification, ...prev];
+            return next.slice(0, 30);
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [currentEmployee, loadNotifications]);
 
   const refreshEmployees = async () => {
@@ -366,6 +420,29 @@ function App() {
         .eq('employee_id', currentEmployee.id);
     }
   };
+
+  const markNotificationsForViewAsRead = useCallback(async (targetView: View) => {
+    if (!currentEmployee) return;
+
+    const hasUnread = notifications.some((n) => !n.read && n.targetView === targetView);
+    if (!hasUnread) return;
+
+    setNotifications((prev) =>
+      prev.map((n) => (n.targetView === targetView ? { ...n, read: true } : n))
+    );
+
+    await supabase
+      .from('notifications')
+      .update({ read: true })
+      .eq('employee_id', currentEmployee.id)
+      .eq('target_view', targetView)
+      .eq('read', false);
+  }, [currentEmployee, notifications]);
+
+  useEffect(() => {
+    if (!currentEmployee) return;
+    markNotificationsForViewAsRead(view);
+  }, [currentEmployee, markNotificationsForViewAsRead, view]);
 
   const handleRsvpFromNotification = async (
     eventId: string,
