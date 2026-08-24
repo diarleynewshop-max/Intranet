@@ -322,6 +322,10 @@ CREATE POLICY "forms_update" ON public.forms
   USING (public.app_has_min_role('supervisor'))
   WITH CHECK (public.app_has_min_role('supervisor'));
 
+DROP POLICY IF EXISTS "form_recipients_select" ON public.form_recipients;
+DROP POLICY IF EXISTS "form_recipients_insert" ON public.form_recipients;
+DROP POLICY IF EXISTS "form_recipients_update" ON public.form_recipients;
+DROP POLICY IF EXISTS "form_recipients_delete" ON public.form_recipients;
 CREATE POLICY "form_recipients_select" ON public.form_recipients
   FOR SELECT TO authenticated
   USING (employee_id = public.app_current_employee_id() OR public.app_has_min_role('supervisor'));
@@ -331,6 +335,10 @@ CREATE POLICY "form_recipients_update" ON public.form_recipients
   FOR UPDATE TO authenticated
   USING (public.app_has_min_role('supervisor')) WITH CHECK (public.app_has_min_role('supervisor'));
 
+DROP POLICY IF EXISTS "form_signatures_select" ON public.form_signatures;
+DROP POLICY IF EXISTS "form_signatures_insert" ON public.form_signatures;
+DROP POLICY IF EXISTS "form_signatures_update" ON public.form_signatures;
+DROP POLICY IF EXISTS "form_signatures_delete" ON public.form_signatures;
 CREATE POLICY "form_signatures_select" ON public.form_signatures
   FOR SELECT TO authenticated
   USING (employee_id = public.app_current_employee_id() OR public.app_has_min_role('supervisor'));
@@ -341,6 +349,10 @@ CREATE POLICY "form_signatures_insert" ON public.form_signatures
     AND public.app_can_sign_form(form_id)
   );
 
+DROP POLICY IF EXISTS "form_responses_select" ON public.form_responses;
+DROP POLICY IF EXISTS "form_responses_insert" ON public.form_responses;
+DROP POLICY IF EXISTS "form_responses_update" ON public.form_responses;
+DROP POLICY IF EXISTS "form_responses_delete" ON public.form_responses;
 CREATE POLICY "form_responses_select" ON public.form_responses
   FOR SELECT TO authenticated
   USING (employee_id = public.app_current_employee_id() OR public.app_has_min_role('supervisor'));

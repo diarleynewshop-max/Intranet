@@ -19,6 +19,10 @@ import {
   XCircle,
   SlidersHorizontal,
   History,
+  Search,
+  RefreshCw,
+  Activity,
+  UsersRound,
 } from 'lucide-react';
 import {
   supabase,
@@ -73,6 +77,26 @@ const formatCNPJ = (val: string) => {
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
 };
 
+const auditSectionLabel = (section: string) => {
+  const labels: Record<string, string> = {
+    financeiro: 'Financeiro', payment_requests: 'Financeiro', payment_request_logs: 'Financeiro',
+    forms: 'Formulários', form_recipients: 'Formulários', form_signatures: 'Formulários', form_responses: 'Formulários',
+    announcements: 'Comunicados', campaign_banners: 'Comunicados', events: 'Agenda',
+    employees: 'Funcionários', account_requests: 'Cadastros', companies: 'Empresas',
+    it_tickets: 'TI', it_assets: 'TI', benefit_requests: 'Benefícios', benefit_reimbursements: 'Benefícios',
+    rh_trainings: 'Treinamentos', rh_training_enrollments: 'Treinamentos',
+    executive_minutes: 'Diretoria', risk_matrix_items: 'GRIS', non_conformities: 'GRIS', audit_checklists: 'GRIS',
+  };
+  return labels[section] || section.replace(/_/g, ' ');
+};
+
+function AuditSummary({ label, value, icon, compact = false }: { label: string; value: string; icon: React.ReactNode; compact?: boolean }) {
+  return <div className="rounded-xl border border-[#172545] bg-[#070d1e] p-3">
+    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{icon}{label}</div>
+    <p className={`mt-1 font-bold text-white ${compact ? 'truncate text-xs' : 'text-lg'}`} title={value}>{value}</p>
+  </div>;
+}
+
 export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessChanged }: Props) {
   /*
     CPF so aparece para DP/RH (mesmo nivel de manage_dp). Esta tela e o
@@ -93,6 +117,11 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
   const [updatingAccessKey, setUpdatingAccessKey] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [loadingAuditLogs, setLoadingAuditLogs] = useState(false);
+  const [auditPeriod, setAuditPeriod] = useState<'hoje' | '7d' | '30d' | 'todos'>('30d');
+  const [auditEmployeeId, setAuditEmployeeId] = useState('');
+  const [auditSection, setAuditSection] = useState('');
+  const [auditAction, setAuditAction] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
 
   const loadCpfs = useCallback(async () => {
     if (!canSeeCpf) { setCpfMap({}); return; }
@@ -157,18 +186,41 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
     }
 
     setLoadingAuditLogs(true);
-    const { data } = await supabase
+    let query = supabase
       .from('audit_logs')
       .select('*, actor:employees(*)')
       .order('created_at', { ascending: false })
-      .limit(12);
+      .limit(1000);
+
+    if (auditPeriod !== 'todos') {
+      const since = new Date();
+      if (auditPeriod === 'hoje') since.setHours(0, 0, 0, 0);
+      if (auditPeriod === '7d') since.setDate(since.getDate() - 7);
+      if (auditPeriod === '30d') since.setDate(since.getDate() - 30);
+      query = query.gte('created_at', since.toISOString());
+    }
+    if (auditEmployeeId) query = query.eq('actor_employee_id', auditEmployeeId);
+    if (auditSection) query = query.eq('entity_type', auditSection);
+    if (auditAction) query = query.eq('action', auditAction);
+
+    const { data } = await query;
     setAuditLogs((data as AuditLog[]) || []);
     setLoadingAuditLogs(false);
-  }, [canApproveAccounts]);
+  }, [canApproveAccounts, auditAction, auditEmployeeId, auditPeriod, auditSection]);
 
   useEffect(() => {
     loadAuditLogs();
   }, [loadAuditLogs]);
+
+  const auditSections = Array.from(new Set(auditLogs.map((log) => log.entity_type))).sort();
+  const auditActions = Array.from(new Set(auditLogs.map((log) => log.action))).sort();
+  const visibleAuditLogs = auditLogs.filter((log) => {
+    const search = auditSearch.trim().toLowerCase();
+    if (!search) return true;
+    return [log.summary, log.actor?.name, log.action, log.entity_type]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(search));
+  });
 
   const getAccessEnabled = (
     role: EmployeeRole,
@@ -893,43 +945,83 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
 
       {canApproveAccounts && (
         <div className="bg-[#0b1428] rounded-2xl border border-[#172545] shadow-xl overflow-hidden">
-          <div className="p-4 border-b border-[#172545] flex items-center justify-between gap-3">
+          <div className="p-4 border-b border-[#172545] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-                <History className="w-4 h-4" />
+                <Activity className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-white">Logs recentes</h2>
+                <h2 className="text-sm font-bold text-white">Auditoria geral</h2>
                 <p className="text-xs text-slate-400">
-                  Ultimas acoes administrativas registradas na intranet.
+                  Histórico imutável de ações. O padrão é os últimos 30 dias corridos.
                 </p>
               </div>
             </div>
-            <span className="text-xs text-slate-400 bg-[#070d1e] border border-[#172545] px-2.5 py-1 rounded-lg">
-              {loadingAuditLogs ? 'Atualizando...' : `${auditLogs.length} registro${auditLogs.length !== 1 ? 's' : ''}`}
-            </span>
+            <button
+              type="button"
+              onClick={loadAuditLogs}
+              disabled={loadingAuditLogs}
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingAuditLogs ? 'animate-spin' : ''}`} />
+              Atualizar
+            </button>
           </div>
 
-          {auditLogs.length === 0 ? (
-            <p className="text-xs text-slate-500 p-4">Nenhum log administrativo registrado ainda.</p>
+          <div className="grid gap-3 p-4 sm:grid-cols-3">
+            <AuditSummary label="Ações no período" value={String(visibleAuditLogs.length)} icon={<Activity className="w-4 h-4" />} />
+            <AuditSummary label="Pessoas com ação" value={String(new Set(visibleAuditLogs.map((log) => log.actor_employee_id).filter(Boolean)).size)} icon={<UsersRound className="w-4 h-4" />} />
+            <AuditSummary
+              label="Última ação"
+              value={visibleAuditLogs[0] ? `${visibleAuditLogs[0].actor?.name || 'Sistema'} · ${new Date(visibleAuditLogs[0].created_at).toLocaleString('pt-BR')}` : 'Sem registros'}
+              icon={<History className="w-4 h-4" />}
+              compact
+            />
+          </div>
+
+          <div className="grid gap-3 border-y border-[#172545] bg-[#070d1e]/60 p-4 lg:grid-cols-[150px_1fr_1fr_1fr_1fr]">
+            <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Período
+              <select value={auditPeriod} onChange={(event) => setAuditPeriod(event.target.value as typeof auditPeriod)} className="mt-1 block w-full rounded-lg border border-[#1e2d54] bg-[#0b1428] px-2.5 py-2 text-xs normal-case text-slate-200 outline-none">
+                <option value="hoje">Hoje</option>
+                <option value="7d">Últimos 7 dias</option>
+                <option value="30d">Últimos 30 dias</option>
+                <option value="todos">Todo histórico</option>
+              </select>
+            </label>
+            <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Pessoa
+              <select value={auditEmployeeId} onChange={(event) => setAuditEmployeeId(event.target.value)} className="mt-1 block w-full rounded-lg border border-[#1e2d54] bg-[#0b1428] px-2.5 py-2 text-xs normal-case text-slate-200 outline-none">
+                <option value="">Todas as pessoas</option>
+                {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+              </select>
+            </label>
+            <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Seção
+              <select value={auditSection} onChange={(event) => setAuditSection(event.target.value)} className="mt-1 block w-full rounded-lg border border-[#1e2d54] bg-[#0b1428] px-2.5 py-2 text-xs normal-case text-slate-200 outline-none">
+                <option value="">Todas as seções</option>
+                {auditSections.map((section) => <option key={section} value={section}>{auditSectionLabel(section)}</option>)}
+              </select>
+            </label>
+            <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Ação
+              <select value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="mt-1 block w-full rounded-lg border border-[#1e2d54] bg-[#0b1428] px-2.5 py-2 text-xs normal-case text-slate-200 outline-none">
+                <option value="">Todas as ações</option>
+                {auditActions.map((action) => <option key={action} value={action}>{action}</option>)}
+              </select>
+            </label>
+            <label className="relative self-end"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" /><input value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder="Buscar ação..." className="w-full rounded-lg border border-[#1e2d54] bg-[#0b1428] py-2 pl-9 pr-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-blue-500" /></label>
+          </div>
+
+          {visibleAuditLogs.length === 0 ? (
+            <p className="text-xs text-slate-500 p-5 text-center">Nenhum registro para os filtros selecionados.</p>
           ) : (
-            <div className="divide-y divide-[#172545]">
-              {auditLogs.map((log) => (
-                <div key={log.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white truncate">{log.summary}</p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {log.actor?.name || 'Sistema'} - {log.action} - {log.entity_type}
-                    </p>
+            <div className="max-h-[560px] overflow-y-auto divide-y divide-[#172545]">
+              {visibleAuditLogs.map((log) => (
+                <div key={log.id} className="grid gap-2 p-4 sm:grid-cols-[180px_130px_1fr_145px] sm:items-center">
+                  <div>
+                    <p className="text-xs font-bold text-slate-200">{log.actor?.name || 'Sistema'}</p>
+                    <p className="text-[10px] text-slate-500">{log.actor?.department || 'Ação automatizada'}</p>
                   </div>
-                  <span className="text-[11px] text-slate-400 shrink-0">
-                    {new Date(log.created_at).toLocaleString('pt-BR', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </span>
+                  <span className="w-fit rounded-md border border-blue-500/25 bg-blue-950/35 px-2 py-1 text-[10px] font-bold text-blue-300">{auditSectionLabel(log.entity_type)}</span>
+                  <div className="min-w-0"><p className="truncate text-sm font-semibold text-white">{log.summary}</p><p className="mt-0.5 truncate text-[11px] text-slate-500">{log.action}</p></div>
+                  <time className="text-[11px] text-slate-400 sm:text-right">{new Date(log.created_at).toLocaleString('pt-BR')}</time>
                 </div>
               ))}
             </div>
