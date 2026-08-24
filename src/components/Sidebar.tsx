@@ -24,6 +24,8 @@ import {
   Layers,
   DownloadCloud,
   GraduationCap,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -38,6 +40,8 @@ interface SidebarProps {
   unreadCountsByView?: Record<string, number>;
   onOpenNotifications?: () => void;
   onLogout?: () => void;
+  theme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
 }
@@ -66,6 +70,8 @@ export function Sidebar({
   unreadCountsByView = {},
   onOpenNotifications,
   onLogout,
+  theme = 'dark',
+  onToggleTheme,
   canInstallPwa = false,
   onInstallPwa,
 }: SidebarProps) {
@@ -250,6 +256,16 @@ export function Sidebar({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 transition-all"
+              title={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+            >
+              {theme === 'dark' ? <Sun className="w-5 h-5 text-amber-300" /> : <Moon className="w-5 h-5 text-blue-500" />}
+            </button>
+          )}
           {/* Notifications Button */}
           <button
             type="button"
@@ -658,6 +674,17 @@ export function Sidebar({
                 </button>
               )}
             </div>
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#172545] bg-[#091124] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-[#121f3f] hover:text-white"
+                title={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-blue-500" />}
+                {theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+              </button>
+            )}
             <div className="text-center text-[10px] text-slate-500 pt-0.5">
               Aplicativo feito por <span className="text-slate-400 font-medium">Diarley Duarte</span>
             </div>

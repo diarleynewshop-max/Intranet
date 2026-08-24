@@ -51,6 +51,13 @@ export type View =
   | 'companies'
   | 'profile';
 
+type AppTheme = 'dark' | 'light';
+
+function getSavedTheme(): AppTheme {
+  if (typeof window === 'undefined') return 'dark';
+  return window.localStorage.getItem('orbita-theme') === 'light' ? 'light' : 'dark';
+}
+
 function formatRelativeTime(dateStr: string): string {
   const diffMs = Date.now() - new Date(dateStr).getTime();
   const diffSec = Math.floor(diffMs / 1000);
@@ -86,6 +93,7 @@ function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [roleAccessVersion, setRoleAccessVersion] = useState(0);
   const auditedAccessTokenRef = useRef<string | null>(null);
+  const [theme, setTheme] = useState<AppTheme>(getSavedTheme);
 
   // PWA Install Prompt State
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
@@ -108,6 +116,12 @@ function App() {
   const [savingProfile, setSavingProfile] = useState(false);
 
   // PWA Install Handler
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    window.localStorage.setItem('orbita-theme', theme);
+  }, [theme]);
+
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -697,6 +711,8 @@ function App() {
         unreadCountsByView={unreadCountsByView}
         onOpenNotifications={() => setShowNotifications(true)}
         onLogout={handleLogout}
+        theme={theme}
+        onToggleTheme={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
         canInstallPwa={Boolean(deferredInstallPrompt)}
         onInstallPwa={handleInstallPwa}
       />
