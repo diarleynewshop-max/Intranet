@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { positionOptions, supabase, type DbNotification, type Employee, type RoleAccessSetting } from '@/lib/supabase';
 import { Sidebar } from '@/components/Sidebar';
@@ -9,6 +9,7 @@ import { GlobalSearch } from '@/components/GlobalSearch';
 import type { NotificationItem } from '@/components/NotificationsModal';
 import { Upload, Check, Shield, Scale, FileText } from 'lucide-react';
 import { canAccessView, setRoleAccessSettings, type ViewAccessKey } from '@/lib/permissions';
+import { recordAuditLog } from '@/lib/audit';
 
 // Lazy Loaded Modules (Code-Splitting para alta performance)
 const Dashboard = lazy(() => import('@/components/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -84,6 +85,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [roleAccessVersion, setRoleAccessVersion] = useState(0);
+  const auditedAccessTokenRef = useRef<string | null>(null);
 
   // PWA Install Prompt State
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
@@ -287,7 +289,7 @@ function App() {
   useEffect(() => {
     let active = true;
 
-    const applySession = async (session: Session | null) => {
+    const applySession = async (session: Session | null, authEvent?: string) => {
       if (!session?.user) {
         if (!active) return;
         setRoleAccessSettings([]);
@@ -295,6 +297,7 @@ function App() {
         setCurrentEmployee(null);
         setIsAuthenticated(false);
         setEmployees([]);
+        auditedAccessTokenRef.current = null;
         setLoading(false);
         return;
       }
@@ -325,6 +328,14 @@ function App() {
 
       const active_emp = emp as Employee;
       if (active_emp.account_status && active_emp.account_status !== 'aprovado') {
+        await recordAuditLog({
+          actorEmployeeId: active_emp.id,
+          action: 'auth.access_denied',
+          entityType: 'seguranca',
+          entityId: active_emp.id,
+          summary: `Acesso recusado: cadastro ${active_emp.account_status}`,
+          metadata: { account_status: active_emp.account_status, source: 'auth_guard' },
+        });
         await supabase.auth.signOut();
         setAuthNotice(
           active_emp.account_status === 'rejeitado'
@@ -345,6 +356,18 @@ function App() {
       setEditPosition(active_emp.position || '');
       setIsAuthenticated(true);
 
+      if (authEvent === 'SIGNED_IN' && auditedAccessTokenRef.current !== session.access_token) {
+        auditedAccessTokenRef.current = session.access_token;
+        await recordAuditLog({
+          actorEmployeeId: active_emp.id,
+          action: 'auth.login_success',
+          entityType: 'seguranca',
+          entityId: active_emp.id,
+          summary: 'Login realizado com sucesso',
+          metadata: { provider: session.user.app_metadata?.provider || 'email' },
+        });
+      }
+
       // O diretório só é legível depois de autenticar (RLS bloqueia anon).
       const { data: empData } = await supabase.from('employees').select('*').order('name');
       if (active && empData) setEmployees(empData as Employee[]);
@@ -355,8 +378,8 @@ function App() {
 
     supabase.auth.getSession().then(({ data }) => applySession(data.session));
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      applySession(session);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      applySession(session, event);
     });
 
     return () => {
@@ -413,6 +436,16 @@ function App() {
   };
 
   const handleLogout = async () => {
+    if (currentEmployee) {
+      await recordAuditLog({
+        actorEmployeeId: currentEmployee.id,
+        action: 'auth.logout',
+        entityType: 'seguranca',
+        entityId: currentEmployee.id,
+        summary: 'Logout realizado',
+        metadata: { source: 'sidebar' },
+      });
+    }
     await supabase.auth.signOut();
     setRoleAccessSettings([]);
     setRoleAccessVersion((version) => version + 1);
@@ -600,6 +633,14 @@ function App() {
   const navigateToView = useCallback((targetView: View) => {
     if (!currentEmployee) return;
     if (!canAccessView(currentEmployee.role, targetView as ViewAccessKey)) {
+      void recordAuditLog({
+        actorEmployeeId: currentEmployee.id,
+        action: 'auth.access_denied',
+        entityType: 'seguranca',
+        entityId: targetView,
+        summary: `Tentativa de acesso negada à seção ${targetView}`,
+        metadata: { target_view: targetView, role: currentEmployee.role, source: 'navigation_guard' },
+      });
       setView('dashboard');
       return;
     }

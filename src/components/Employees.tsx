@@ -23,6 +23,10 @@ import {
   RefreshCw,
   Activity,
   UsersRound,
+  Download,
+  Eye,
+  AlertTriangle,
+  BarChart3,
 } from 'lucide-react';
 import {
   supabase,
@@ -90,6 +94,73 @@ const auditSectionLabel = (section: string) => {
   return labels[section] || section.replace(/_/g, ' ');
 };
 
+const auditFieldLabel = (field: string) => {
+  const labels: Record<string, string> = {
+    total_amount: 'Valor total', status: 'Situação', due_date: 'Vencimento',
+    payment_method: 'Forma de pagamento', locked: 'Bloqueado', active: 'Ativo',
+    priority: 'Prioridade', assigned_to: 'Responsável', company_id: 'Empresa',
+    approved_at: 'Aprovado em', paid_at: 'Pago em', selected_quote_id: 'Orçamento escolhido',
+  };
+  return labels[field] || field.replace(/_/g, ' ');
+};
+
+const formatAuditValue = (value: unknown) => {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+};
+
+const isCriticalAuditLog = (log: AuditLog) => {
+  const criticalActions = new Set([
+    'financeiro.pagamento', 'financeiro.aprovacao', 'financeiro.cancelamento',
+    'financeiro.limite_excedido', 'role_access.updated', 'auth.access_denied', 'auth.login_failed',
+  ]);
+  const changedFields = log.metadata?.changed_fields as Record<string, unknown> | undefined;
+  return criticalActions.has(log.action) || log.action.endsWith('.delete') || Boolean(
+    log.entity_type === 'payment_requests' && changedFields?.total_amount
+  );
+};
+
+function AuditDetailModal({ log, onClose }: { log: AuditLog | null; onClose: () => void }) {
+  if (!log) return null;
+  const metadata = log.metadata || {};
+  const changedFields = (metadata.changed_fields || {}) as Record<string, { before?: unknown; after?: unknown }>;
+  const extraMetadata = Object.fromEntries(
+    Object.entries(metadata).filter(([key]) => !['changed_fields', 'email_hash'].includes(key))
+  );
+
+  return <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+    <section className="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-[#24365e] bg-[#0b1428] shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+      <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-[#172545] bg-[#0b1428] p-5">
+        <div><p className="text-[10px] font-bold uppercase tracking-wider text-blue-400">Detalhe da auditoria</p><h3 className="mt-1 text-base font-bold text-white">{log.summary}</h3></div>
+        <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-[#172545] hover:text-white"><X className="h-5 w-5" /></button>
+      </header>
+      <div className="space-y-5 p-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <AuditSummary label="Pessoa" value={log.actor?.name || 'Sistema'} icon={<User className="h-4 w-4" />} compact />
+          <AuditSummary label="Seção" value={auditSectionLabel(log.entity_type)} icon={<Building2 className="h-4 w-4" />} compact />
+          <AuditSummary label="Ação" value={log.action} icon={<Activity className="h-4 w-4" />} compact />
+          <AuditSummary label="Data e hora" value={new Date(log.created_at).toLocaleString('pt-BR')} icon={<History className="h-4 w-4" />} compact />
+        </div>
+
+        {Object.keys(changedFields).length > 0 && <div>
+          <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-white"><BarChart3 className="h-4 w-4 text-blue-400" /> Antes e depois</h4>
+          <div className="overflow-hidden rounded-xl border border-[#172545]">
+            <div className="grid grid-cols-[130px_1fr_1fr] bg-[#070d1e] px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500"><span>Campo</span><span>Antes</span><span>Depois</span></div>
+            {Object.entries(changedFields).map(([field, value]) => <div key={field} className="grid grid-cols-[130px_1fr_1fr] gap-2 border-t border-[#172545] px-3 py-2 text-xs"><span className="font-semibold text-slate-300">{auditFieldLabel(field)}</span><span className="break-words text-red-300">{formatAuditValue(value?.before)}</span><span className="break-words text-emerald-300">{formatAuditValue(value?.after)}</span></div>)}
+          </div>
+        </div>}
+
+        {Object.keys(extraMetadata).length > 0 && <div>
+          <h4 className="mb-2 text-sm font-bold text-white">Dados registrados</h4>
+          <pre className="overflow-x-auto rounded-xl border border-[#172545] bg-[#070d1e] p-3 text-[11px] leading-relaxed text-slate-300">{JSON.stringify(extraMetadata, null, 2)}</pre>
+        </div>}
+      </div>
+    </section>
+  </div>;
+}
+
 function AuditSummary({ label, value, icon, compact = false }: { label: string; value: string; icon: React.ReactNode; compact?: boolean }) {
   return <div className="rounded-xl border border-[#172545] bg-[#070d1e] p-3">
     <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{icon}{label}</div>
@@ -122,6 +193,8 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
   const [auditSection, setAuditSection] = useState('');
   const [auditAction, setAuditAction] = useState('');
   const [auditSearch, setAuditSearch] = useState('');
+  const [auditCriticalOnly, setAuditCriticalOnly] = useState(false);
+  const [selectedAuditLog, setSelectedAuditLog] = useState<AuditLog | null>(null);
 
   const loadCpfs = useCallback(async () => {
     if (!canSeeCpf) { setCpfMap({}); return; }
@@ -216,11 +289,37 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
   const auditActions = Array.from(new Set(auditLogs.map((log) => log.action))).sort();
   const visibleAuditLogs = auditLogs.filter((log) => {
     const search = auditSearch.trim().toLowerCase();
-    if (!search) return true;
-    return [log.summary, log.actor?.name, log.action, log.entity_type]
+    const matchesSearch = !search || [log.summary, log.actor?.name, log.action, log.entity_type]
       .filter(Boolean)
       .some((value) => String(value).toLowerCase().includes(search));
+    return matchesSearch && (!auditCriticalOnly || isCriticalAuditLog(log));
   });
+  const auditByPerson = Object.entries(visibleAuditLogs.reduce<Record<string, number>>((result, log) => {
+    const label = log.actor?.name || 'Sistema';
+    result[label] = (result[label] || 0) + 1;
+    return result;
+  }, {})).sort(([, a], [, b]) => b - a).slice(0, 5);
+  const auditBySection = Object.entries(visibleAuditLogs.reduce<Record<string, number>>((result, log) => {
+    const label = auditSectionLabel(log.entity_type);
+    result[label] = (result[label] || 0) + 1;
+    return result;
+  }, {})).sort(([, a], [, b]) => b - a).slice(0, 5);
+
+  const exportAuditLogs = () => {
+    const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const rows = visibleAuditLogs.map((log) => [
+      new Date(log.created_at).toLocaleString('pt-BR'), log.actor?.name || 'Sistema',
+      log.actor?.department || '', auditSectionLabel(log.entity_type), log.action, log.summary,
+      isCriticalAuditLog(log) ? 'Sim' : 'Não', log.entity_id || '', JSON.stringify(log.metadata || {}),
+    ]);
+    const csv = ['Data e hora,Pessoa,Setor,Seção,Ação,Resumo,Crítico,Registro,Detalhes', ...rows.map((row) => row.map(escape).join(','))].join('\n');
+    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `auditoria-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
   const getAccessEnabled = (
     role: EmployeeRole,
@@ -957,15 +1056,20 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={loadAuditLogs}
-              disabled={loadingAuditLogs}
-              className="flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingAuditLogs ? 'animate-spin' : ''}`} />
-              Atualizar
-            </button>
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={exportAuditLogs} disabled={visibleAuditLogs.length === 0} className="flex items-center gap-1.5 text-xs font-bold text-blue-300 hover:text-white disabled:opacity-40">
+                <Download className="w-3.5 h-3.5" /> Exportar CSV
+              </button>
+              <button
+                type="button"
+                onClick={loadAuditLogs}
+                disabled={loadingAuditLogs}
+                className="flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingAuditLogs ? 'animate-spin' : ''}`} />
+                Atualizar
+              </button>
+            </div>
           </div>
 
           <div className="grid gap-3 p-4 sm:grid-cols-3">
@@ -979,7 +1083,18 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
             />
           </div>
 
-          <div className="grid gap-3 border-y border-[#172545] bg-[#070d1e]/60 p-4 lg:grid-cols-[150px_1fr_1fr_1fr_1fr]">
+          <div className="grid gap-3 border-t border-[#172545] bg-[#070d1e]/35 p-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-[#172545] bg-[#0b1428] p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"><UsersRound className="h-3.5 w-3.5" /> Mais ações por pessoa</p>
+              {auditByPerson.length ? <div className="space-y-1.5">{auditByPerson.map(([name, count]) => <div key={name} className="flex items-center justify-between text-xs"><span className="truncate text-slate-300">{name}</span><span className="rounded bg-blue-950/50 px-2 py-0.5 font-bold text-blue-300">{count}</span></div>)}</div> : <p className="text-xs text-slate-500">Sem dados no período.</p>}
+            </div>
+            <div className="rounded-xl border border-[#172545] bg-[#0b1428] p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-500"><BarChart3 className="h-3.5 w-3.5" /> Movimentação por seção</p>
+              {auditBySection.length ? <div className="space-y-1.5">{auditBySection.map(([section, count]) => <div key={section} className="flex items-center justify-between text-xs"><span className="truncate text-slate-300">{section}</span><span className="rounded bg-emerald-950/50 px-2 py-0.5 font-bold text-emerald-300">{count}</span></div>)}</div> : <p className="text-xs text-slate-500">Sem dados no período.</p>}
+            </div>
+          </div>
+
+          <div className="grid gap-3 border-y border-[#172545] bg-[#070d1e]/60 p-4 xl:grid-cols-[150px_1fr_1fr_1fr_1fr_auto]">
             <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Período
               <select value={auditPeriod} onChange={(event) => setAuditPeriod(event.target.value as typeof auditPeriod)} className="mt-1 block w-full rounded-lg border border-[#1e2d54] bg-[#0b1428] px-2.5 py-2 text-xs normal-case text-slate-200 outline-none">
                 <option value="hoje">Hoje</option>
@@ -1007,6 +1122,7 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
               </select>
             </label>
             <label className="relative self-end"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" /><input value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder="Buscar ação..." className="w-full rounded-lg border border-[#1e2d54] bg-[#0b1428] py-2 pl-9 pr-3 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-blue-500" /></label>
+            <label className="flex h-[34px] items-center gap-2 self-end whitespace-nowrap rounded-lg border border-amber-500/25 bg-amber-950/20 px-2.5 text-[11px] font-semibold text-amber-200"><input type="checkbox" checked={auditCriticalOnly} onChange={(event) => setAuditCriticalOnly(event.target.checked)} className="h-3.5 w-3.5 accent-amber-500" /><AlertTriangle className="h-3.5 w-3.5" /> Críticos</label>
           </div>
 
           {visibleAuditLogs.length === 0 ? (
@@ -1014,20 +1130,22 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
           ) : (
             <div className="max-h-[560px] overflow-y-auto divide-y divide-[#172545]">
               {visibleAuditLogs.map((log) => (
-                <div key={log.id} className="grid gap-2 p-4 sm:grid-cols-[180px_130px_1fr_145px] sm:items-center">
+                <button type="button" key={log.id} onClick={() => setSelectedAuditLog(log)} className="grid w-full gap-2 p-4 text-left transition-colors hover:bg-[#121f3f] sm:grid-cols-[180px_130px_1fr_145px] sm:items-center">
                   <div>
                     <p className="text-xs font-bold text-slate-200">{log.actor?.name || 'Sistema'}</p>
                     <p className="text-[10px] text-slate-500">{log.actor?.department || 'Ação automatizada'}</p>
                   </div>
-                  <span className="w-fit rounded-md border border-blue-500/25 bg-blue-950/35 px-2 py-1 text-[10px] font-bold text-blue-300">{auditSectionLabel(log.entity_type)}</span>
-                  <div className="min-w-0"><p className="truncate text-sm font-semibold text-white">{log.summary}</p><p className="mt-0.5 truncate text-[11px] text-slate-500">{log.action}</p></div>
+                  <span className={`w-fit rounded-md border px-2 py-1 text-[10px] font-bold ${isCriticalAuditLog(log) ? 'border-amber-500/30 bg-amber-950/35 text-amber-300' : 'border-blue-500/25 bg-blue-950/35 text-blue-300'}`}>{isCriticalAuditLog(log) ? 'Crítico · ' : ''}{auditSectionLabel(log.entity_type)}</span>
+                  <div className="min-w-0"><p className="truncate text-sm font-semibold text-white">{log.summary}</p><p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-slate-500">{log.action}<Eye className="h-3 w-3 shrink-0" /></p></div>
                   <time className="text-[11px] text-slate-400 sm:text-right">{new Date(log.created_at).toLocaleString('pt-BR')}</time>
-                </div>
+                </button>
               ))}
             </div>
           )}
         </div>
       )}
+
+      <AuditDetailModal log={selectedAuditLog} onClose={() => setSelectedAuditLog(null)} />
 
       <div className="space-y-4">
         {companies.map((c) => {

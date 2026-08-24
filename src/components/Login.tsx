@@ -209,6 +209,10 @@ export function Login({ initialMessage }: LoginProps) {
         // Sessão criada; o App reage via onAuthStateChange.
       }
     } catch (err: unknown) {
+      if (!isSignUp && cleanEmail) {
+        // A função grava apenas um hash do e-mail e limita repetições; nunca senha.
+        void supabase.rpc('audit_login_failure', { attempted_email: cleanEmail });
+      }
       setError(getErrorMessage(err, 'Erro ao realizar autenticacao.'));
     } finally {
       setLoading(false);
