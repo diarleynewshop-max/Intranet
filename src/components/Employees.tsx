@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   XCircle,
   SlidersHorizontal,
+  History,
 } from 'lucide-react';
 import {
   supabase,
@@ -32,8 +33,10 @@ import {
   type EmployeeConfidential,
   type AccountRequest,
   type RoleAccessSetting,
+  type AuditLog,
 } from '@/lib/supabase';
 import { canAccessView, hasPermission, roleAccessViewOptions, roleActionOptions, type ResourceAction, type ViewAccessKey } from '@/lib/permissions';
+import { recordAuditLog } from '@/lib/audit';
 
 interface Props {
   employees: Employee[];
@@ -87,6 +90,8 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
   const [roleAccessSettings, setRoleAccessSettingsState] = useState<RoleAccessSetting[]>([]);
   const [updatingAccessKey, setUpdatingAccessKey] = useState<string | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [loadingAuditLogs, setLoadingAuditLogs] = useState(false);
 
   const loadCpfs = useCallback(async () => {
     if (!canSeeCpf) { setCpfMap({}); return; }
@@ -145,6 +150,26 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
     loadRoleAccess();
   }, [loadRoleAccess]);
 
+  const loadAuditLogs = useCallback(async () => {
+    if (!canApproveAccounts) {
+      setAuditLogs([]);
+      return;
+    }
+
+    setLoadingAuditLogs(true);
+    const { data } = await supabase
+      .from('audit_logs')
+      .select('*, actor:employees(*)')
+      .order('created_at', { ascending: false })
+      .limit(12);
+    setAuditLogs((data as AuditLog[]) || []);
+    setLoadingAuditLogs(false);
+  }, [canApproveAccounts]);
+
+  useEffect(() => {
+    loadAuditLogs();
+  }, [loadAuditLogs]);
+
   const getAccessEnabled = (
     role: EmployeeRole,
     kind: 'view' | 'action',
@@ -181,6 +206,15 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
         .upsert(payload, { onConflict: 'role,kind,key' });
       if (error) throw error;
 
+      await recordAuditLog({
+        actorEmployeeId: currentEmployee.id,
+        action: 'role_access.updated',
+        entityType: 'role_access_settings',
+        entityId: `${role}:${kind}:${key}`,
+        summary: `${enabled ? 'Liberou' : 'Bloqueou'} ${kind === 'view' ? 'tela' : 'acao'} ${key} para ${roleLabels[role]}`,
+        metadata: { role, kind, key, enabled },
+      });
+
       setRoleAccessSettingsState((prev) => {
         const exists = prev.some((item) => item.role === role && item.kind === kind && item.key === key);
         if (exists) {
@@ -194,6 +228,7 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
       });
 
       await onRoleAccessChanged?.();
+      await loadAuditLogs();
     } catch (err: any) {
       console.error('Erro ao atualizar acesso do perfil:', err);
       alert('Erro ao atualizar permissao: ' + err.message);
@@ -348,6 +383,23 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
         await loadCpfs();
       }
 
+      if (savedId) {
+        await recordAuditLog({
+          actorEmployeeId: currentEmployee?.id,
+          action: editingEmployee ? 'employee.updated' : 'employee.created',
+          entityType: 'employees',
+          entityId: savedId,
+          summary: `${editingEmployee ? 'Atualizou' : 'Criou'} colaborador ${payload.name}`,
+          metadata: {
+            email: payload.email,
+            role: payload.role,
+            company_id: payload.company_id,
+            position: payload.position,
+          },
+        });
+        await loadAuditLogs();
+      }
+
       setShowModal(false);
       onRefresh();
     } catch (err: any) {
@@ -360,7 +412,17 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
 
   const handleDelete = async (id: string) => {
     if (!confirm('Tem certeza que deseja excluir este colaborador?')) return;
+    const employee = employees.find((item) => item.id === id);
     await supabase.from('employees').delete().eq('id', id);
+    await recordAuditLog({
+      actorEmployeeId: currentEmployee?.id,
+      action: 'employee.deleted',
+      entityType: 'employees',
+      entityId: id,
+      summary: `Excluiu colaborador ${employee?.name || id}`,
+      metadata: { email: employee?.email || null, role: employee?.role || null },
+    });
+    await loadAuditLogs();
     onRefresh();
   };
 
@@ -426,8 +488,18 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
         .eq('id', request.id);
       if (requestErr) throw requestErr;
 
+      await recordAuditLog({
+        actorEmployeeId: currentEmployee.id,
+        action: 'account_request.approved',
+        entityType: 'account_requests',
+        entityId: request.id,
+        summary: `Aprovou cadastro de ${request.full_name}`,
+        metadata: { email: cleanEmail, employee_id: employeeId, company_name: request.company_name },
+      });
+
       await loadCpfs();
       await loadAccountRequests();
+      await loadAuditLogs();
       onRefresh();
       alert('Cadastro aprovado. A pessoa ja pode entrar com Google usando este e-mail.');
     } catch (err: any) {
@@ -453,7 +525,16 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
         })
         .eq('id', request.id);
       if (error) throw error;
+      await recordAuditLog({
+        actorEmployeeId: currentEmployee.id,
+        action: 'account_request.rejected',
+        entityType: 'account_requests',
+        entityId: request.id,
+        summary: `Rejeitou cadastro de ${request.full_name}`,
+        metadata: { email: request.email, company_name: request.company_name },
+      });
       await loadAccountRequests();
+      await loadAuditLogs();
     } catch (err: any) {
       console.error('Erro ao rejeitar cadastro:', err);
       alert('Erro ao rejeitar cadastro: ' + err.message);
@@ -759,6 +840,52 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
               );
             })}
           </div>
+        </div>
+      )}
+
+      {canApproveAccounts && (
+        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] shadow-xl overflow-hidden">
+          <div className="p-4 border-b border-[#172545] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                <History className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-white">Logs recentes</h2>
+                <p className="text-xs text-slate-400">
+                  Ultimas acoes administrativas registradas na intranet.
+                </p>
+              </div>
+            </div>
+            <span className="text-xs text-slate-400 bg-[#070d1e] border border-[#172545] px-2.5 py-1 rounded-lg">
+              {loadingAuditLogs ? 'Atualizando...' : `${auditLogs.length} registro${auditLogs.length !== 1 ? 's' : ''}`}
+            </span>
+          </div>
+
+          {auditLogs.length === 0 ? (
+            <p className="text-xs text-slate-500 p-4">Nenhum log administrativo registrado ainda.</p>
+          ) : (
+            <div className="divide-y divide-[#172545]">
+              {auditLogs.map((log) => (
+                <div key={log.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white truncate">{log.summary}</p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {log.actor?.name || 'Sistema'} - {log.action} - {log.entity_type}
+                    </p>
+                  </div>
+                  <span className="text-[11px] text-slate-400 shrink-0">
+                    {new Date(log.created_at).toLocaleString('pt-BR', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -37,6 +37,7 @@ import type { View } from '@/App';
 import { canAccessView, type ViewAccessKey } from '@/lib/permissions';
 import { CampaignBanner } from './CampaignBanner';
 import { BirthdayWidget } from './BirthdayWidget';
+import { TaskCenter } from './TaskCenter';
 
 interface DashboardProps {
   employees: Employee[];
@@ -240,6 +241,8 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
           }
         }}
       />
+
+      <TaskCenter currentEmployee={currentEmployee} setView={setView} />
 
       {/* Quick Actions */}
       <div>

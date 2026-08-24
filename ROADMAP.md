@@ -4,6 +4,57 @@ Planejamento estratégico, visão consolidada por setores e **blocos de evoluç�
 
 ---
 
+## Melhorias priorizadas apos homologacao
+
+Lista objetiva das proximas melhorias para deixar a intranet mais completa, controlada e pronta para uso continuo pela empresa.
+
+1. [ ] **Auditoria geral e logs administrativos** - Em andamento
+   - Registrar quem criou, editou, aprovou, rejeitou ou excluiu registros importantes.
+   - Exibir logs recentes para o admin acompanhar alteracoes sensiveis.
+   - Cobrir primeiro: colaboradores, cadastros pendentes, permissoes, pagamentos, comunicados e arquivos.
+   - Inicio aplicado: tabela `audit_logs`, helper de gravacao, logs recentes na tela de Equipe e auditoria de colaboradores/cadastros/permissoes.
+2. [ ] **Central de tarefas e pendencias** - Em andamento
+   - Reunir em um unico painel tudo que o usuario precisa resolver.
+   - Exibir aprovacoes, pagamentos, assinaturas, treinamentos, chamados e cadastros pendentes.
+   - Atualizar em tempo real quando uma nova tarefa for criada ou concluida.
+   - Inicio aplicado: tabela `task_items`, realtime, componente `Minhas Pendencias` no Dashboard e atalhos para cadastros/pagamentos pendentes.
+3. [ ] **Relatorios e exportacoes**
+   - Exportar Excel/CSV/PDF dos principais modulos.
+   - Prioridade: financeiro, colaboradores, beneficios, ponto/DP e comunicados.
+4. [ ] **E-mail SMTP e comunicacoes externas**
+   - Enviar e-mails reais de cadastro aprovado/rejeitado, convites, lembretes e recuperacao operacional.
+   - Configurar templates padronizados da intranet.
+5. [ ] **Dashboard por setor**
+   - Criar indicadores separados para RH, DP, Financeiro, TI e Diretoria.
+   - Mostrar pendencias, volume por periodo, SLA, aprovados/rejeitados e produtividade.
+6. [ ] **Busca global**
+   - Pesquisar colaboradores, comunicados, eventos, arquivos, chamados e solicitacoes em uma barra unica.
+7. [ ] **Status de cadastro mais claro**
+   - Admin visualizar pendente, aprovado, rejeitado e data de revisao.
+   - Usuario receber mensagem objetiva do motivo quando o acesso ainda nao estiver liberado.
+8. [ ] **Painel de permissoes mais claro**
+   - Melhorar leitura por cargo, tela e acao.
+   - Adicionar historico de mudancas e filtro por perfil.
+9. [ ] **Notificacoes avancadas**
+   - Agrupar notificacoes por modulo.
+   - Marcar como lida automaticamente ao acessar a tela relacionada.
+   - Preparar base para push no navegador.
+10. [ ] **Fluxo de aprovacao configuravel**
+    - Permitir alcadas diferentes por valor, empresa, cargo e modulo.
+    - Exemplo: gestor > gerente > diretoria.
+11. [ ] **Mobile/PWA mais forte**
+    - Revisar telas mais usadas no celular: login, notificacoes, agenda, pagamentos, ponto e arquivos.
+12. [ ] **Base de conhecimento interna**
+    - Criar manuais, politicas, tutoriais e procedimentos por setor.
+13. [ ] **Organograma e estrutura**
+    - Exibir lideranca, setor, empresa e subordinados diretos.
+14. [ ] **Onboarding completo**
+    - Checklist de entrada por colaborador com documentos, acessos, treinamentos e aceite de politicas.
+15. [ ] **Backups e monitoramento**
+    - Documentar rotina de backup, status do Supabase self-hosted, logs de erro e alertas de indisponibilidade.
+
+---
+
 ## 📌 Status Geral dos Setores (Módulos Base)
 
 | Setor / Módulo | Status | Prioridade | Principais Funcionalidades |

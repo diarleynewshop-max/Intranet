@@ -86,6 +86,43 @@ export interface RoleAccessSetting {
   updated_by?: string | null;
 }
 
+export interface AuditLog {
+  id: string;
+  actor_employee_id?: string | null;
+  actor_user_id?: string | null;
+  action: string;
+  entity_type: string;
+  entity_id?: string | null;
+  summary: string;
+  metadata?: Record<string, any>;
+  created_at: string;
+  actor?: Employee | null;
+}
+
+export interface TaskItem {
+  id: string;
+  employee_id: string;
+  type:
+    | 'general'
+    | 'payment_approval'
+    | 'payment_execution'
+    | 'event_rsvp'
+    | 'form_signature'
+    | 'training'
+    | 'account_approval'
+    | 'it_ticket';
+  title: string;
+  subtitle?: string | null;
+  target_view: string;
+  target_id?: string | null;
+  status: 'pending' | 'done' | 'dismissed';
+  priority: 'low' | 'normal' | 'high' | 'urgent';
+  due_at?: string | null;
+  metadata?: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
+
 // Dado pessoal sensivel, em tabela separada com RLS propria (dono + DP/RH).
 export interface EmployeeConfidential {
   employee_id: string;
