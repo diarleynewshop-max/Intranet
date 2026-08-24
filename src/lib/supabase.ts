@@ -48,6 +48,18 @@ export interface Employee {
   company?: Company | null;
 }
 
+export const positionOptions = [
+  'Diretor',
+  'Gerente',
+  'RH',
+  'Financeiro',
+  'TI',
+  'Coordenador',
+  'Supervisor',
+  'Supervisor de caixa',
+  'Operador de Loja',
+];
+
 export interface AccountRequest {
   id: string;
   full_name: string;

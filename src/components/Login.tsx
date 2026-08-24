@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { supabase } from '@/lib/supabase';
+import { positionOptions, supabase } from '@/lib/supabase';
 import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, Shield, FileText, Info, Scale, Building2, Briefcase, CalendarDays } from 'lucide-react';
 import { OrbitaLogo } from './OrbitaLogo';
 
@@ -386,14 +386,17 @@ export function Login({ initialMessage }: LoginProps) {
                     <label className="block text-xs font-semibold text-slate-300 mb-1">Cargo</label>
                     <div className="relative">
                       <Briefcase className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                      <input
-                        type="text"
+                      <select
                         required
-                        placeholder="Ex: Vendedor"
                         value={position}
                         onChange={(e) => setPosition(e.target.value)}
-                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
-                      />
+                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
+                      >
+                        <option value="">Selecione</option>
+                        {positionOptions.map((option) => (
+                          <option key={option} value={option}>{option}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 </div>

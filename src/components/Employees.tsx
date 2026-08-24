@@ -28,6 +28,7 @@ import {
   roleColors,
   roleOrder,
   roleHierarchy,
+  positionOptions,
   type EmployeeConfidential,
   type AccountRequest,
   type RoleAccessSetting,
@@ -997,13 +998,19 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                   Cargo / Função
                 </label>
-                <input
-                  type="text"
+                <select
                   value={form.position}
                   onChange={(e) => setForm({ ...form, position: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
-                  placeholder="Ex: Vendedor Sênior, Analista de RH"
-                />
+                >
+                  <option value="">Selecione</option>
+                  {form.position && !positionOptions.includes(form.position) && (
+                    <option value={form.position}>{form.position}</option>
+                  )}
+                  {positionOptions.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">

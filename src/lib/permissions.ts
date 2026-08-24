@@ -80,9 +80,9 @@ export const roleAccessViewOptions: Array<{ key: ViewAccessKey; label: string; g
 ];
 
 export const roleActionOptions: Array<{ key: ResourceAction; label: string; group: string }> = [
-  { key: 'manage_companies', label: 'Gerenciar empresas', group: 'Administracao' },
-  { key: 'manage_employees', label: 'Gerenciar colaboradores', group: 'Administracao' },
-  { key: 'view_confidential_cpf', label: 'Ver CPF confidencial', group: 'Administracao' },
+  { key: 'manage_companies', label: 'Gerenciar empresas', group: 'TI' },
+  { key: 'manage_employees', label: 'Gerenciar colaboradores', group: 'TI' },
+  { key: 'view_confidential_cpf', label: 'Ver CPF confidencial', group: 'TI' },
   { key: 'create_announcements', label: 'Criar comunicados', group: 'Comunicados' },
   { key: 'delete_announcements', label: 'Excluir comunicados', group: 'Comunicados' },
   { key: 'upload_forms', label: 'Enviar arquivos', group: 'Arquivos' },

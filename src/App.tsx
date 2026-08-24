@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, type DbNotification, type Employee, type RoleAccessSetting } from '@/lib/supabase';
+import { positionOptions, supabase, type DbNotification, type Employee, type RoleAccessSetting } from '@/lib/supabase';
 import { Sidebar } from '@/components/Sidebar';
 import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
@@ -867,13 +867,19 @@ function App() {
                           <label className="block text-xs font-semibold text-slate-300 mb-1">
                             Cargo
                           </label>
-                          <input
-                            type="text"
+                          <select
                             value={editPosition}
                             onChange={(e) => setEditPosition(e.target.value)}
-                            placeholder="Ex: Supervisor de Vendas"
                             className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
-                          />
+                          >
+                            <option value="">Selecione</option>
+                            {editPosition && !positionOptions.includes(editPosition) && (
+                              <option value={editPosition}>{editPosition}</option>
+                            )}
+                            {positionOptions.map((option) => (
+                              <option key={option} value={option}>{option}</option>
+                            ))}
+                          </select>
                         </div>
                       </div>
 
