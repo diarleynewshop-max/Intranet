@@ -6,7 +6,7 @@
   body {
     @apply text-slate-100 antialiased bg-[#030712];
     font-family:
-      "Inter",
+      "IBM Plex Sans Condensed",
       system-ui,
       -apple-system,
       "Segoe UI",
