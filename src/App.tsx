@@ -934,14 +934,20 @@ function App() {
             )}
           </Suspense>
 
-          {/* Compliance & Privacy Footer */}
-          <footer className="mt-16 pt-6 border-t border-[#172545]/60 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-slate-400">Órbita Intranet</span>
-              <span>•</span>
-              <span>Sistema Corporativo Integrado</span>
+          {/* Compliance, Copyright & Privacy Footer */}
+          <footer className="mt-16 pt-6 pb-6 border-t border-[#172545]/60 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div className="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-400">Órbita Intranet</span>
+                <span>•</span>
+                <span>Sistema Corporativo Integrado</span>
+              </div>
+              <span className="hidden sm:inline text-slate-700">|</span>
+              <span className="text-slate-400">
+                Aplicativo feito por <strong className="text-blue-400 font-semibold">Diarley Duarte</strong>
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-[11px]">
+            <div className="flex flex-wrap items-center justify-center gap-4 text-[11px]">
               <button
                 type="button"
                 onClick={() => setShowPrivacyModal(true)}

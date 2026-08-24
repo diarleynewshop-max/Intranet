@@ -493,6 +493,11 @@ export function Login({ initialMessage }: LoginProps) {
             <span className="text-slate-500">Contato: diarley.newshop@gmail.com</span>
           </div>
         </div>
+
+        {/* Developer Copyright / Credits */}
+        <div className="text-center text-xs text-slate-500 pt-1 pb-4">
+          <p>Aplicativo feito por <span className="text-slate-400 font-medium">Diarley Duarte</span></p>
+        </div>
       </div>
 
       {/* Modais Legais e LGPD */}

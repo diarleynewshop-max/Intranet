@@ -658,6 +658,9 @@ export function Sidebar({
                 </button>
               )}
             </div>
+            <div className="text-center text-[10px] text-slate-500 pt-0.5">
+              Aplicativo feito por <span className="text-slate-400 font-medium">Diarley Duarte</span>
+            </div>
           </div>
         )}
       </aside>
