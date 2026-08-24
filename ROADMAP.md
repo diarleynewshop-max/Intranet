@@ -18,15 +18,17 @@ Lista objetiva das proximas melhorias para deixar a intranet mais completa, cont
    - Exibir aprovacoes, pagamentos, assinaturas, treinamentos, chamados e cadastros pendentes.
    - Atualizar em tempo real quando uma nova tarefa for criada ou concluida.
    - Inicio aplicado: tabela `task_items`, realtime, componente `Minhas Pendencias` no Dashboard e atalhos para cadastros/pagamentos pendentes.
-3. [ ] **Relatorios e exportacoes**
+3. [ ] **Relatorios e exportacoes** - Em andamento
    - Exportar Excel/CSV/PDF dos principais modulos.
    - Prioridade: financeiro, colaboradores, beneficios, ponto/DP e comunicados.
+   - Inicio aplicado: painel `Relatorios rapidos` no Dashboard com exportacao CSV para colaboradores, financeiro, RH, DP, beneficios, comunicacao e TI conforme permissao do usuario.
 4. [ ] **E-mail SMTP e comunicacoes externas**
    - Enviar e-mails reais de cadastro aprovado/rejeitado, convites, lembretes e recuperacao operacional.
    - Configurar templates padronizados da intranet.
-5. [ ] **Dashboard por setor**
+5. [ ] **Dashboard por setor** - Em andamento
    - Criar indicadores separados para RH, DP, Financeiro, TI e Diretoria.
    - Mostrar pendencias, volume por periodo, SLA, aprovados/rejeitados e produtividade.
+   - Inicio aplicado: bloco `Dashboard por setor` com KPIs por Financeiro, RH, DP, TI e Diretoria, usando contadores reais do Supabase e atalhos para cada modulo.
 6. [ ] **Busca global**
    - Pesquisar colaboradores, comunicados, eventos, arquivos, chamados e solicitacoes em uma barra unica.
 7. [ ] **Status de cadastro mais claro**

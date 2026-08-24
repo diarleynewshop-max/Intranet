@@ -38,6 +38,8 @@ import { canAccessView, type ViewAccessKey } from '@/lib/permissions';
 import { CampaignBanner } from './CampaignBanner';
 import { BirthdayWidget } from './BirthdayWidget';
 import { TaskCenter } from './TaskCenter';
+import { QuickReports } from './QuickReports';
+import { SectorDashboard } from './SectorDashboard';
 
 interface DashboardProps {
   employees: Employee[];
@@ -243,6 +245,10 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
       />
 
       <TaskCenter currentEmployee={currentEmployee} setView={setView} />
+
+      <SectorDashboard currentEmployee={currentEmployee} employees={employees} setView={setView} />
+
+      <QuickReports currentEmployee={currentEmployee} employees={employees} companies={companies} />
 
       {/* Quick Actions */}
       <div>
