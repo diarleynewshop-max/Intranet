@@ -110,6 +110,30 @@
   color: #ffffff !important;
 }
 
+/* Ícones e chips coloridos precisam de mais contraste sobre superfícies claras. */
+:root[data-theme='light'] [class*="text-blue-400"] { color: #2563eb !important; }
+:root[data-theme='light'] [class*="text-indigo-400"] { color: #4f46e5 !important; }
+:root[data-theme='light'] [class*="text-pink-400"] { color: #db2777 !important; }
+:root[data-theme='light'] [class*="text-amber-400"] { color: #b45309 !important; }
+:root[data-theme='light'] [class*="text-emerald-400"] { color: #047857 !important; }
+:root[data-theme='light'] [class*="text-cyan-400"] { color: #0e7490 !important; }
+
+:root[data-theme='light'] .campaign-banner [class*="bg-black/40"] {
+  background-color: #ffffff !important;
+  border-color: #cbd8e8 !important;
+  box-shadow: 0 3px 10px rgb(15 23 42 / 8%);
+}
+
+:root[data-theme='light'] .campaign-banner [class*="bg-white/10"],
+:root[data-theme='light'] .campaign-banner [class*="hover:bg-white/20"]:hover {
+  background-color: #f8fbff !important;
+  border-color: #cbd8e8 !important;
+}
+
+:root[data-theme='light'] .campaign-banner [class*="border-white/10"] {
+  border-color: #cbd8e8 !important;
+}
+
 :root[data-theme='light'] ::-webkit-scrollbar-track { background: #e8eef6; }
 :root[data-theme='light'] ::-webkit-scrollbar-thumb { background: #9fb3cc; }
 

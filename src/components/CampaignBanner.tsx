@@ -94,7 +94,7 @@ export function CampaignBanner({ currentEmployee, onActionClick }: CampaignBanne
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 shadow-xl transition-all ${style.bg} ${style.border}`}
+      className={`campaign-banner relative overflow-hidden rounded-2xl border p-4 sm:p-5 shadow-xl transition-all ${style.bg} ${style.border}`}
     >
       <button
         onClick={() => setDismissed(true)}
