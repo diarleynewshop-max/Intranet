@@ -278,16 +278,82 @@ export interface FormDoc {
   id: string;
   title: string;
   description: string | null;
-  file_url: string;
-  file_name: string;
+  file_url: string | null;
+  file_name: string | null;
   created_by: string | null;
   created_at: string;
   signed_file_url: string | null;
   signed_by: string | null;
   signed_at: string | null;
   visibility?: string | null;
+  kind?: 'document' | 'formulario';
+  category?: string;
+  department?: string | null;
+  company_id?: string | null;
+  status?: 'ativo' | 'arquivado' | 'cancelado';
+  storage_bucket?: string | null;
+  storage_path?: string | null;
+  file_type?: string | null;
+  file_size?: number | null;
+  file_hash?: string | null;
+  version?: number;
+  expires_at?: string | null;
+  requires_signature?: boolean;
+  form_schema?: FormField[];
+  archived_at?: string | null;
   author?: Employee | null;
   signer?: Employee | null;
+  recipients?: FormRecipient[];
+}
+
+export type FormFieldType = 'texto' | 'texto_longo' | 'data' | 'selecao' | 'checkbox';
+
+export interface FormField {
+  id: string;
+  label: string;
+  type: FormFieldType;
+  required?: boolean;
+  options?: string[];
+}
+
+export interface FormRecipient {
+  id: string;
+  form_id: string;
+  employee_id: string;
+  required: boolean;
+  status: 'pendente' | 'assinado' | 'respondido' | 'recusado' | 'vencido';
+  due_at?: string | null;
+  signed_at?: string | null;
+  responded_at?: string | null;
+  declined_at?: string | null;
+  decline_reason?: string | null;
+  created_at: string;
+  employee?: Employee | null;
+}
+
+export interface FormSignature {
+  id: string;
+  form_id: string;
+  recipient_id: string;
+  employee_id: string;
+  signed_file_path: string;
+  document_hash: string;
+  document_version: number;
+  signature_kind: 'salva' | 'desenhada';
+  acceptance_text: string;
+  accepted_at: string;
+  client_metadata?: Record<string, unknown>;
+  created_at: string;
+  employee?: Employee | null;
+}
+
+export interface FormResponse {
+  id: string;
+  form_id: string;
+  employee_id: string;
+  values: Record<string, unknown>;
+  submitted_at: string;
+  employee?: Employee | null;
 }
 
 export interface ChatGroup {

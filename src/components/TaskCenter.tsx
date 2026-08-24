@@ -184,15 +184,16 @@ export function TaskCenter({ currentEmployee, setView }: TaskCenterProps) {
 
     if (canAccessView(currentEmployee.role, 'forms' as ViewAccessKey)) {
       const { count } = await supabase
-        .from('forms')
+        .from('form_recipients')
         .select('*', { count: 'exact', head: true })
-        .is('signed_by', null);
+        .eq('employee_id', currentEmployee.id)
+        .eq('status', 'pendente');
 
       if ((count || 0) > 0) {
         next.push({
           id: 'forms-signature',
-          title: 'Assinar documentos pendentes',
-          subtitle: `${count} documento${count === 1 ? '' : 's'} sem assinatura`,
+          title: 'Resolver documentos pendentes',
+          subtitle: `${count} documento${count === 1 ? '' : 's'} aguardando sua ação`,
           target_view: 'forms',
           priority: 'normal',
           icon: FileSignature,
@@ -279,6 +280,9 @@ export function TaskCenter({ currentEmployee, setView }: TaskCenterProps) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'benefit_requests' }, () => loadDerivedTasks())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'benefit_reimbursements' }, () => loadDerivedTasks())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'forms' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'form_recipients' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'form_signatures' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'form_responses' }, () => loadDerivedTasks())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rh_training_enrollments' }, () => loadDerivedTasks())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'it_tickets' }, () => loadDerivedTasks())
       .subscribe();

@@ -17,6 +17,16 @@ Lista objetiva das proximas melhorias para deixar a intranet mais completa, cont
 - Busca global adicionada no topo do app.
 - Controle de cadastros agora mostra pendentes, aprovados, rejeitados e historico de revisao.
 
+### Sessao de atualizacao - 2026-08-24
+
+- **Formularios & Documentos — implementacao local pronta, aguardando aplicar a migration e publicar.**
+- Novo bucket privado `private-documents` para os proximos arquivos, com URL temporaria e RLS por destinatario, gestor e visibilidade.
+- Fluxo de destinatarios com prazo, pendente, assinado, respondido e recusado; pendencias agora sao individuais na Central de Tarefas.
+- Assinatura registra aceite explicito, data/hora, hash SHA-256, versao do arquivo, copia assinada e metadados do navegador.
+- Criador de formularios internos com campos de texto, texto longo, data, selecao e aceite; respostas ficam imutaveis e vinculadas ao colaborador.
+- Catalogacao por categoria, setor, empresa, vigencia, versao, filtros, preview, historico e arquivamento sem apagar a trilha.
+- Documentos publicos legados foram preservados; a tela oferece migracao manual para o bucket privado, com exclusao da copia antiga somente apos upload validado.
+
 1. [x] **Auditoria geral e logs administrativos** - Base funcional entregue em 2026-08-23
    - Registrar quem criou, editou, aprovou, rejeitou ou excluiu registros importantes.
    - Exibir logs recentes para o admin acompanhar alteracoes sensiveis.
