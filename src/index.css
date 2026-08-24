@@ -66,6 +66,10 @@
   @apply bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all;
 }
 
+.form-input {
+  @apply w-full rounded-xl border border-[#1e2d54] bg-[#070d1e] px-3 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500;
+}
+
 .orbit-btn-primary {
   @apply bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium rounded-xl shadow-lg shadow-blue-600/25 active:scale-95 transition-all;
 }
