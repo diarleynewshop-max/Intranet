@@ -5,6 +5,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { SignatureManager } from '@/components/SignatureManager';
 import { Login } from '@/components/Login';
 import { ModuleLoadingSkeleton } from '@/components/ModuleLoadingSkeleton';
+import { GlobalSearch } from '@/components/GlobalSearch';
 import type { NotificationItem } from '@/components/NotificationsModal';
 import { Upload, Check, Shield, Scale, FileText } from 'lucide-react';
 import { canAccessView, setRoleAccessSettings, type ViewAccessKey } from '@/lib/permissions';
@@ -614,6 +615,18 @@ function App() {
     }
   };
 
+  const handleGlobalSearchSelect = (targetView: View, targetId?: string) => {
+    navigateToView(targetView);
+    if (targetView === 'calendar' && targetId) {
+      setSelectedCalendarEventId(targetId);
+    } else if (targetView === 'payments' && targetId) {
+      setSelectedPaymentId(targetId);
+    } else {
+      setSelectedCalendarEventId(null);
+      setSelectedPaymentId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#030712] flex items-center justify-center">
@@ -649,6 +662,12 @@ function App() {
 
       <main className="flex-1 lg:ml-72 min-h-screen pt-16 lg:pt-0 pb-24 lg:pb-8 overflow-x-hidden">
         <div className="p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+          <GlobalSearch
+            currentEmployee={currentEmployee}
+            employees={employees}
+            onSelect={handleGlobalSearchSelect}
+          />
+
           <Suspense fallback={<ModuleLoadingSkeleton />}>
             {view === 'dashboard' && (
               <Dashboard

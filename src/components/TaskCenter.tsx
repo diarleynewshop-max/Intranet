@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, ChevronRight, ClipboardList, Clock3, Receipt, UserCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronRight, ClipboardList, Clock3, FileSignature, Gift, GraduationCap, Headphones, Palmtree, Receipt, UserCheck } from 'lucide-react';
 import { supabase, type Employee, type TaskItem } from '@/lib/supabase';
 import type { View } from '@/App';
 import { canAccessView, type ViewAccessKey } from '@/lib/permissions';
@@ -125,6 +125,129 @@ export function TaskCenter({ currentEmployee, setView }: TaskCenterProps) {
       }
     }
 
+    if (canAccessView(currentEmployee.role, 'payments' as ViewAccessKey)) {
+      const { count } = await supabase
+        .from('payment_requests')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'aprovado');
+
+      if ((count || 0) > 0) {
+        next.push({
+          id: 'payment-execution',
+          title: 'Executar pagamentos aprovados',
+          subtitle: `${count} orcamento${count === 1 ? '' : 's'} aguardando pagamento`,
+          target_view: 'payments',
+          priority: 'high',
+          icon: Receipt,
+        });
+      }
+    }
+
+    if (canAccessView(currentEmployee.role, 'dp' as ViewAccessKey)) {
+      const [{ count: vacationCount }, { count: certCount }, { count: adjustmentCount }] = await Promise.all([
+        supabase.from('dp_vacation_requests').select('*', { count: 'exact', head: true }).eq('status', 'pendente'),
+        supabase.from('medical_certificates').select('*', { count: 'exact', head: true }).eq('status', 'pendente'),
+        supabase.from('time_adjustments').select('*', { count: 'exact', head: true }).eq('status', 'pendente'),
+      ]);
+      const totalDp = (vacationCount || 0) + (certCount || 0) + (adjustmentCount || 0);
+
+      if (totalDp > 0) {
+        next.push({
+          id: 'dp-pending',
+          title: 'Resolver pendencias de DP',
+          subtitle: `${vacationCount || 0} ferias, ${certCount || 0} atestado(s), ${adjustmentCount || 0} ajuste(s)`,
+          target_view: 'dp',
+          priority: 'high',
+          icon: Palmtree,
+        });
+      }
+    }
+
+    if (canAccessView(currentEmployee.role, 'benefits' as ViewAccessKey)) {
+      const [{ count: benefitCount }, { count: refundCount }] = await Promise.all([
+        supabase.from('benefit_requests').select('*', { count: 'exact', head: true }).eq('status', 'pendente'),
+        supabase.from('benefit_reimbursements').select('*', { count: 'exact', head: true }).eq('status', 'pendente'),
+      ]);
+      const totalBenefits = (benefitCount || 0) + (refundCount || 0);
+
+      if (totalBenefits > 0) {
+        next.push({
+          id: 'benefits-pending',
+          title: 'Revisar beneficios e reembolsos',
+          subtitle: `${benefitCount || 0} beneficio(s), ${refundCount || 0} reembolso(s)`,
+          target_view: 'benefits',
+          priority: 'normal',
+          icon: Gift,
+        });
+      }
+    }
+
+    if (canAccessView(currentEmployee.role, 'forms' as ViewAccessKey)) {
+      const { count } = await supabase
+        .from('forms')
+        .select('*', { count: 'exact', head: true })
+        .is('signed_by', null);
+
+      if ((count || 0) > 0) {
+        next.push({
+          id: 'forms-signature',
+          title: 'Assinar documentos pendentes',
+          subtitle: `${count} documento${count === 1 ? '' : 's'} sem assinatura`,
+          target_view: 'forms',
+          priority: 'normal',
+          icon: FileSignature,
+        });
+      }
+    }
+
+    if (canAccessView(currentEmployee.role, 'trainings' as ViewAccessKey)) {
+      const { count } = await supabase
+        .from('rh_training_enrollments')
+        .select('*', { count: 'exact', head: true })
+        .eq('employee_id', currentEmployee.id)
+        .neq('status', 'concluido');
+
+      if ((count || 0) > 0) {
+        next.push({
+          id: 'training-pending',
+          title: 'Concluir treinamentos',
+          subtitle: `${count} treinamento${count === 1 ? '' : 's'} em aberto`,
+          target_view: 'trainings',
+          priority: 'normal',
+          icon: GraduationCap,
+        });
+      }
+    }
+
+    if (canAccessView(currentEmployee.role, 'it' as ViewAccessKey)) {
+      const [{ count: ownTickets }, { count: assignedTickets }] = await Promise.all([
+        supabase
+          .from('it_tickets')
+          .select('*', { count: 'exact', head: true })
+          .eq('requester_id', currentEmployee.id)
+          .neq('status', 'resolvido')
+          .neq('status', 'cancelado'),
+        supabase
+          .from('it_tickets')
+          .select('*', { count: 'exact', head: true })
+          .eq('assigned_to', currentEmployee.id)
+          .neq('status', 'resolvido')
+          .neq('status', 'cancelado'),
+      ]);
+      const totalIt = (ownTickets || 0) + (assignedTickets || 0);
+
+      if (totalIt > 0) {
+        next.push({
+          id: 'it-pending',
+          title: 'Acompanhar chamados de TI',
+          subtitle: `${ownTickets || 0} seu(s), ${assignedTickets || 0} atribuido(s) a voce`,
+          target_view: 'it',
+          priority: 'normal',
+          icon: Headphones,
+        });
+      }
+    }
+
     setDerivedTasks(next);
   }, [currentEmployee]);
 
@@ -150,6 +273,14 @@ export function TaskCenter({ currentEmployee, setView }: TaskCenterProps) {
       )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'account_requests' }, () => loadDerivedTasks())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_requests' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'dp_vacation_requests' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'medical_certificates' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'time_adjustments' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'benefit_requests' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'benefit_reimbursements' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'forms' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rh_training_enrollments' }, () => loadDerivedTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'it_tickets' }, () => loadDerivedTasks())
       .subscribe();
 
     return () => {

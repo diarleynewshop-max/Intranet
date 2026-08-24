@@ -246,7 +246,7 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
 
       <TaskCenter currentEmployee={currentEmployee} setView={setView} />
 
-      <SectorDashboard currentEmployee={currentEmployee} employees={employees} setView={setView} />
+      <SectorDashboard currentEmployee={currentEmployee} employees={employees} companies={companies} setView={setView} />
 
       <QuickReports currentEmployee={currentEmployee} employees={employees} companies={companies} />
 

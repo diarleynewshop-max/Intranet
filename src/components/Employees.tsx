@@ -86,6 +86,7 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
   const [cpfMap, setCpfMap] = useState<Record<string, string>>({});
   const [companies, setCompanies] = useState<Company[]>([]);
   const [accountRequests, setAccountRequests] = useState<AccountRequest[]>([]);
+  const [accountStatusFilter, setAccountStatusFilter] = useState<'pendente' | 'aprovado' | 'rejeitado' | 'todos'>('pendente');
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
   const [roleAccessSettings, setRoleAccessSettingsState] = useState<RoleAccessSetting[]>([]);
@@ -122,8 +123,7 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
     const { data, error } = await supabase
       .from('account_requests')
       .select('*')
-      .eq('status', 'pendente')
-      .order('requested_at', { ascending: true });
+      .order('requested_at', { ascending: false });
     if (!error && data) setAccountRequests(data as AccountRequest[]);
     setLoadingRequests(false);
   }, [canApproveAccounts]);
@@ -574,6 +574,23 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
     return [...list].sort((a, b) => roleHierarchy[b.role] - roleHierarchy[a.role]);
   };
 
+  const accountStatusCounts = {
+    todos: accountRequests.length,
+    pendente: accountRequests.filter((request) => request.status === 'pendente').length,
+    aprovado: accountRequests.filter((request) => request.status === 'aprovado').length,
+    rejeitado: accountRequests.filter((request) => request.status === 'rejeitado').length,
+  };
+
+  const filteredAccountRequests = accountRequests.filter((request) =>
+    accountStatusFilter === 'todos' ? true : request.status === accountStatusFilter
+  );
+
+  const requestStatusClass: Record<AccountRequest['status'], string> = {
+    pendente: 'bg-amber-950/40 text-amber-300 border-amber-800/40',
+    aprovado: 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40',
+    rejeitado: 'bg-red-950/40 text-red-300 border-red-800/40',
+  };
+
   const renderEmployee = (emp: Employee) => (
     <div
       key={emp.id}
@@ -667,23 +684,43 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
 
       {canApproveAccounts && (
         <div className="bg-[#0b1428] rounded-2xl border border-amber-500/30 shadow-xl overflow-hidden">
-          <div className="p-4 border-b border-[#172545] flex items-center justify-between gap-3">
+          <div className="p-4 border-b border-[#172545] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-white">Cadastros pendentes</h2>
+              <h2 className="text-sm font-bold text-white">Controle de cadastros</h2>
               <p className="text-xs text-slate-400">
-                Aprove manualmente antes de liberar acesso ao app.
+                Acompanhe pendentes, aprovados, rejeitados e historico de revisao.
               </p>
             </div>
-            <span className="text-xs text-amber-300 bg-amber-950/40 border border-amber-800/40 px-2.5 py-1 rounded-lg">
-              {loadingRequests ? 'Carregando...' : `${accountRequests.length} pendente${accountRequests.length !== 1 ? 's' : ''}`}
-            </span>
+            <div className="flex flex-wrap gap-2">
+              {([
+                ['pendente', 'Pendentes'],
+                ['aprovado', 'Aprovados'],
+                ['rejeitado', 'Rejeitados'],
+                ['todos', 'Todos'],
+              ] as const).map(([status, label]) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setAccountStatusFilter(status)}
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all ${
+                    accountStatusFilter === status
+                      ? 'bg-amber-600 text-white border-amber-500'
+                      : 'bg-[#070d1e] text-slate-400 border-[#172545] hover:text-white'
+                  }`}
+                >
+                  {label} ({accountStatusCounts[status]})
+                </button>
+              ))}
+            </div>
           </div>
 
-          {accountRequests.length === 0 ? (
-            <p className="text-xs text-slate-500 p-4">Nenhum cadastro aguardando aprovacao.</p>
+          {filteredAccountRequests.length === 0 ? (
+            <p className="text-xs text-slate-500 p-4">
+              {loadingRequests ? 'Carregando cadastros...' : 'Nenhum cadastro encontrado neste filtro.'}
+            </p>
           ) : (
             <div className="divide-y divide-[#172545]">
-              {accountRequests.map((request) => {
+              {filteredAccountRequests.map((request) => {
                 const busy = processingRequestId === request.id;
                 return (
                   <div key={request.id} className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -691,6 +728,9 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-semibold text-white">{request.full_name}</h3>
                         <span className="text-[11px] text-slate-400">{request.email}</span>
+                        <span className={`text-[11px] px-2 py-0.5 rounded-md border font-semibold ${requestStatusClass[request.status]}`}>
+                          {request.status}
+                        </span>
                       </div>
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         <span className="text-[11px] text-indigo-300 bg-indigo-950/40 px-2 py-0.5 rounded-md border border-indigo-800/40">
@@ -711,27 +751,35 @@ export function Employees({ employees, onRefresh, currentEmployee, onRoleAccessC
                           Nasc.: {new Date(request.birth_date + 'T00:00:00').toLocaleDateString('pt-BR')}
                         </span>
                       </div>
+                      <p className="text-[11px] text-slate-500 mt-2">
+                        Solicitado em {new Date(request.requested_at).toLocaleString('pt-BR')}
+                        {request.reviewed_at && ` - Revisado em ${new Date(request.reviewed_at).toLocaleString('pt-BR')}`}
+                      </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleRejectRequest(request)}
-                        disabled={busy}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 text-xs font-semibold disabled:opacity-50"
-                      >
-                        <XCircle className="w-4 h-4" />
-                        Rejeitar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleApproveRequest(request)}
-                        disabled={busy}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        Aprovar
-                      </button>
-                    </div>
+                    {request.status === 'pendente' ? (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleRejectRequest(request)}
+                          disabled={busy}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 text-xs font-semibold disabled:opacity-50"
+                        >
+                          <XCircle className="w-4 h-4" />
+                          Rejeitar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleApproveRequest(request)}
+                          disabled={busy}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          Aprovar
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-500 shrink-0">Sem acao pendente</span>
+                    )}
                   </div>
                 );
               })}

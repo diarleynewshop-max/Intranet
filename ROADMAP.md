@@ -8,16 +8,27 @@ Planejamento estratégico, visão consolidada por setores e **blocos de evoluç�
 
 Lista objetiva das proximas melhorias para deixar a intranet mais completa, controlada e pronta para uso continuo pela empresa.
 
-1. [ ] **Auditoria geral e logs administrativos** - Em andamento
+### Sessao de atualizacao - 2026-08-23
+
+- Entregue a base funcional dos itens 1, 2, 5, 6 e 7.
+- Auditoria ampliada com trigger no banco para modulos principais.
+- Central de tarefas ampliada com pendencias reais de Financeiro, DP, Beneficios, Formularios, Treinamentos e TI.
+- Dashboard por setor recebeu filtros de periodo e empresa.
+- Busca global adicionada no topo do app.
+- Controle de cadastros agora mostra pendentes, aprovados, rejeitados e historico de revisao.
+
+1. [x] **Auditoria geral e logs administrativos** - Base funcional entregue em 2026-08-23
    - Registrar quem criou, editou, aprovou, rejeitou ou excluiu registros importantes.
    - Exibir logs recentes para o admin acompanhar alteracoes sensiveis.
    - Cobrir primeiro: colaboradores, cadastros pendentes, permissoes, pagamentos, comunicados e arquivos.
    - Inicio aplicado: tabela `audit_logs`, helper de gravacao, logs recentes na tela de Equipe e auditoria de colaboradores/cadastros/permissoes.
-2. [ ] **Central de tarefas e pendencias** - Em andamento
+   - Sessao 2026-08-23: trigger `audit_tracked_changes` aplicado em modulos operacionais como financeiro, comunicados, agenda, arquivos, empresas, TI, beneficios, DP, RH, diretoria e riscos.
+2. [x] **Central de tarefas e pendencias** - Base funcional entregue em 2026-08-23
    - Reunir em um unico painel tudo que o usuario precisa resolver.
    - Exibir aprovacoes, pagamentos, assinaturas, treinamentos, chamados e cadastros pendentes.
    - Atualizar em tempo real quando uma nova tarefa for criada ou concluida.
    - Inicio aplicado: tabela `task_items`, realtime, componente `Minhas Pendencias` no Dashboard e atalhos para cadastros/pagamentos pendentes.
+   - Sessao 2026-08-23: adicionadas pendencias automaticas de pagamentos aprovados, DP, beneficios/reembolsos, documentos sem assinatura, treinamentos e chamados de TI.
 3. [ ] **Relatorios e exportacoes** - Em andamento
    - Exportar Excel/CSV/PDF dos principais modulos.
    - Prioridade: financeiro, colaboradores, beneficios, ponto/DP e comunicados.
@@ -25,15 +36,18 @@ Lista objetiva das proximas melhorias para deixar a intranet mais completa, cont
 4. [ ] **E-mail SMTP e comunicacoes externas**
    - Enviar e-mails reais de cadastro aprovado/rejeitado, convites, lembretes e recuperacao operacional.
    - Configurar templates padronizados da intranet.
-5. [ ] **Dashboard por setor** - Em andamento
+5. [x] **Dashboard por setor** - Base funcional entregue em 2026-08-23
    - Criar indicadores separados para RH, DP, Financeiro, TI e Diretoria.
    - Mostrar pendencias, volume por periodo, SLA, aprovados/rejeitados e produtividade.
    - Inicio aplicado: bloco `Dashboard por setor` com KPIs por Financeiro, RH, DP, TI e Diretoria, usando contadores reais do Supabase e atalhos para cada modulo.
-6. [ ] **Busca global**
+   - Sessao 2026-08-23: adicionados filtros de periodo e empresa para leitura gerencial.
+6. [x] **Busca global** - Entregue em 2026-08-23
    - Pesquisar colaboradores, comunicados, eventos, arquivos, chamados e solicitacoes em uma barra unica.
-7. [ ] **Status de cadastro mais claro**
+   - Sessao 2026-08-23: busca no topo do app com resultados por colaboradores, comunicados, agenda, arquivos, financeiro, TI e cadastros.
+7. [x] **Status de cadastro mais claro** - Entregue em 2026-08-23
    - Admin visualizar pendente, aprovado, rejeitado e data de revisao.
    - Usuario receber mensagem objetiva do motivo quando o acesso ainda nao estiver liberado.
+   - Sessao 2026-08-23: painel de cadastros com filtros por status, contadores e historico de solicitacao/revisao.
 8. [ ] **Painel de permissoes mais claro**
    - Melhorar leitura por cargo, tela e acao.
    - Adicionar historico de mudancas e filtro por perfil.
@@ -54,6 +68,19 @@ Lista objetiva das proximas melhorias para deixar a intranet mais completa, cont
     - Checklist de entrada por colaborador com documentos, acessos, treinamentos e aceite de politicas.
 15. [ ] **Backups e monitoramento**
     - Documentar rotina de backup, status do Supabase self-hosted, logs de erro e alertas de indisponibilidade.
+
+### Backlog separado apos a sessao 2026-08-23
+
+- **E-mail SMTP e comunicacoes externas**: configurar envio real de e-mail para cadastro aprovado/rejeitado, convites, lembretes e recuperacao.
+- **Relatorios avancados**: filtros por periodo/empresa/status em todos os relatorios, PDF executivo e Excel formatado.
+- **Painel de permissoes avancado**: filtros por cargo, historico de mudanca e comparacao entre perfis.
+- **Notificacoes avancadas**: push no navegador, agrupamento por modulo e mais eventos automaticos.
+- **Fluxo de aprovacao configuravel**: alcadas por valor, empresa, cargo e modulo.
+- **Mobile/PWA**: revisao fina das telas principais no celular.
+- **Base de conhecimento interna**: manuais, politicas e procedimentos por setor.
+- **Organograma**: hierarquia visual por setor, empresa e lideranca.
+- **Onboarding completo**: checklist de entrada com documentos, acessos, treinamentos e aceite de politicas.
+- **Backups e monitoramento**: rotina documentada para VPS, Supabase, logs e alertas.
 
 ---
 
