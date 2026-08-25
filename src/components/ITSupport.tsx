@@ -408,18 +408,37 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
   // Create Asset
   const handleCreateAsset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAssetTag.trim() || !newAssetName.trim() || !newAssetCompany) {
+    const normalizedAssetTag = newAssetTag.trim().toUpperCase();
+    if (!normalizedAssetTag || !newAssetName.trim() || !newAssetCompany) {
       alert('Informe o patrimônio, o nome do ativo e a empresa responsável.');
+      return;
+    }
+
+    const localDuplicate = assets.find((asset) => asset.asset_tag.toUpperCase() === normalizedAssetTag);
+    if (localDuplicate) {
+      alert(`Ja existe um ativo cadastrado com o patrimonio ${normalizedAssetTag}: ${localDuplicate.name}. Use outro codigo ou pesquise esse item no inventario.`);
       return;
     }
 
     setSavingAsset(true);
     try {
       const selectedCompany = companies.find((company) => company.id === newAssetCompany) || null;
+      const { data: existingAsset, error: existingAssetError } = await supabase
+        .from('it_assets')
+        .select('id, asset_tag, name')
+        .eq('asset_tag', normalizedAssetTag)
+        .maybeSingle();
+
+      if (existingAssetError) throw existingAssetError;
+      if (existingAsset) {
+        alert(`Ja existe um ativo cadastrado com o patrimonio ${normalizedAssetTag}: ${existingAsset.name}. Use outro codigo ou pesquise esse item no inventario.`);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('it_assets')
         .insert({
-          asset_tag: newAssetTag.trim().toUpperCase(),
+          asset_tag: normalizedAssetTag,
           name: newAssetName.trim(),
           type: newAssetType,
           brand_model: newAssetModel.trim() || null,
@@ -442,6 +461,10 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       setNewAssetCompany('');
       alert('Ativo de TI cadastrado com sucesso!');
     } catch (err: any) {
+      if (err.code === '23505' || err.message?.includes('it_assets_asset_tag_key')) {
+        alert(`Ja existe um ativo cadastrado com o patrimonio ${normalizedAssetTag}. Use outro codigo ou pesquise esse item no inventario.`);
+        return;
+      }
       const details = [err.message, err.details, err.hint].filter(Boolean).join(' ');
       alert('Erro ao cadastrar ativo: ' + (details || 'falha desconhecida no banco de dados.'));
     } finally {
