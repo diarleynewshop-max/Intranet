@@ -998,11 +998,15 @@ export interface PolicyDocument {
 export interface ItAssetCustodyTerm {
   id: string;
   asset_id: string;
+  custody_cycle_id?: string | null;
   kind: 'entrega' | 'devolucao';
   status: 'rascunho' | 'assinado' | 'devolvido' | 'cancelado';
   recipient_employee_id?: string | null;
   recipient_name: string;
   recipient_cpf: string;
+  recipient_company_id?: string | null;
+  owner_company_id?: string | null;
+  current_company_id?: string | null;
   issuer_employee_id: string;
   parent_term_id?: string | null;
   asset_snapshot: Record<string, any>;
@@ -1018,6 +1022,28 @@ export interface ItAssetCustodyTerm {
   finalized_at?: string | null;
   asset?: ItAsset | null;
   issuer?: Employee | null;
+}
+
+export interface ItAssetCustodyCycle {
+  id: string;
+  asset_id: string;
+  status: 'rascunho' | 'em_posse' | 'devolvido' | 'cancelado';
+  recipient_employee_id?: string | null;
+  recipient_name: string;
+  recipient_cpf: string;
+  recipient_company_id?: string | null;
+  owner_company_id?: string | null;
+  current_company_id?: string | null;
+  issuer_employee_id: string;
+  delivery_term_id?: string | null;
+  return_term_id?: string | null;
+  created_at: string;
+  delivered_at?: string | null;
+  returned_at?: string | null;
+  cancelled_at?: string | null;
+  asset?: ItAsset | null;
+  issuer?: Employee | null;
+  recipient?: Employee | null;
 }
 
 export interface ItAssetCompanyMovement {
