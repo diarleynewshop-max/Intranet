@@ -164,15 +164,28 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
         supabase.from('companies').select('*').order('name'),
         supabase
           .from('it_assets')
-          .select('*, assigned_employee:employees!assigned_to(*), company:companies(*)')
+          .select('*')
           .order('created_at', { ascending: false }),
         supabase.from('it_system_status').select('*').order('category'),
         supabase.from('it_asset_custody_terms').select('*, asset:it_assets(*), issuer:employees!issuer_employee_id(*)').order('created_at', { ascending: false }),
       ]);
 
+      const loadedCompanies = (companiesData || []) as Company[];
+      const companyById = new Map(loadedCompanies.map((company) => [company.id, company]));
+      const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
+      employeeById.set(currentEmployee.id, currentEmployee);
+
       if (ticketsData) setTickets(ticketsData as ItTicket[]);
-      if (companiesData) setCompanies(companiesData as Company[]);
-      if (assetsData) setAssets(assetsData as ItAsset[]);
+      if (companiesData) setCompanies(loadedCompanies);
+      if (assetsData) {
+        setAssets(
+          (assetsData as ItAsset[]).map((asset) => ({
+            ...asset,
+            assigned_employee: asset.assigned_to ? employeeById.get(asset.assigned_to) || null : null,
+            company: asset.company_id ? companyById.get(asset.company_id) || null : null,
+          }))
+        );
+      }
       if (termsData) setAssetTerms(termsData as ItAssetCustodyTerm[]);
       if (statusData && statusData.length > 0) {
         setSystemStatuses(statusData as ItSystemStatus[]);
@@ -222,7 +235,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
     } finally {
       setLoading(false);
     }
-  }, [currentEmployee]);
+  }, [currentEmployee, employees]);
 
   useEffect(() => {
     loadData();
