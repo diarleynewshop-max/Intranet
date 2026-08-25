@@ -941,6 +941,7 @@ export interface ItTicket {
   requester_id: string;
   assigned_to?: string | null;
   company_id?: string | null;
+  current_company_id?: string | null;
   attachment_url?: string | null;
   resolution_notes?: string | null;
   rating?: number | null;
@@ -1017,6 +1018,29 @@ export interface ItAssetCustodyTerm {
   finalized_at?: string | null;
   asset?: ItAsset | null;
   issuer?: Employee | null;
+}
+
+export interface ItAssetCompanyMovement {
+  id: string;
+  asset_id: string;
+  movement_type: 'emprestimo' | 'transferencia' | 'perda';
+  status: 'pendente' | 'aprovado' | 'recusado' | 'devolvido';
+  owner_company_id: string;
+  destination_company_id?: string | null;
+  requested_by: string;
+  requested_at: string;
+  expected_return_date?: string | null;
+  request_notes?: string | null;
+  police_report_number?: string | null;
+  decided_by?: string | null;
+  decided_at?: string | null;
+  decision_notes?: string | null;
+  returned_by?: string | null;
+  returned_at?: string | null;
+  asset?: ItAsset | null;
+  owner_company?: Company | null;
+  destination_company?: Company | null;
+  requester?: Employee | null;
 }
 
 export interface ItAssetTermEvidence {

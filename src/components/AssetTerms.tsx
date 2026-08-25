@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ClipboardSignature, FileText, PackageCheck, Search, RotateCcw } from 'lucide-react';
 import { AssetCustodyModal, AssetTermActions } from './AssetCustodyModal';
+import { IntercompanyAssetMovements } from './IntercompanyAssetMovements';
 import { supabase, type Employee, type ItAsset, type ItAssetCustodyTerm } from '@/lib/supabase';
 
 interface Props {
@@ -88,6 +89,8 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
         <div><h2 className="text-lg font-bold text-white">Histórico de termos</h2><p className="text-xs text-slate-400">PDFs assinados e devoluções já registradas.</p></div>
         <div className="overflow-hidden rounded-2xl border border-[#172545] bg-[#0b1428]">{finishedTerms.length === 0 ? <p className="p-6 text-sm text-slate-400">Nenhum termo assinado ainda.</p> : finishedTerms.map((term) => <div key={term.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[#172545] p-4 last:border-0"><div><p className="font-semibold text-white">{term.kind === 'entrega' ? 'Entrega' : 'Devolução'} · {term.asset?.name || term.asset_snapshot?.name || 'Ativo'}</p><p className="mt-1 text-xs text-slate-400">{term.recipient_name} · {new Date(term.finalized_at || term.created_at).toLocaleString('pt-BR')}</p></div><AssetTermActions term={term} /></div>)}</div>
       </section>
+
+      <IntercompanyAssetMovements assets={assets} currentEmployee={currentEmployee} onChanged={() => void loadData()} />
 
       {assetForTerm && <AssetCustodyModal asset={assetForTerm} currentEmployee={currentEmployee} employees={employees} previousTerm={returningTerm} onClose={() => { setAssetForTerm(null); setReturningTerm(null); }} onDone={() => { setAssetForTerm(null); setReturningTerm(null); void loadData(); }} />}
     </div>
