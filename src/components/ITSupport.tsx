@@ -415,6 +415,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
     setSavingAsset(true);
     try {
+      const selectedCompany = companies.find((company) => company.id === newAssetCompany) || null;
       const { data, error } = await supabase
         .from('it_assets')
         .insert({
@@ -427,12 +428,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           company_id: newAssetCompany,
           status: 'disponivel',
         })
-        .select('*, assigned_employee:employees!assigned_to(*), company:companies(*)')
+        .select('*')
         .single();
 
       if (error) throw error;
 
-      setAssets((prev) => [data as ItAsset, ...prev]);
+      setAssets((prev) => [{ ...(data as ItAsset), assigned_employee: null, company: selectedCompany }, ...prev]);
       setShowNewAssetModal(false);
       setNewAssetTag('');
       setNewAssetName('');
@@ -441,7 +442,8 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       setNewAssetCompany('');
       alert('Ativo de TI cadastrado com sucesso!');
     } catch (err: any) {
-      alert('Erro ao cadastrar ativo: ' + err.message);
+      const details = [err.message, err.details, err.hint].filter(Boolean).join(' ');
+      alert('Erro ao cadastrar ativo: ' + (details || 'falha desconhecida no banco de dados.'));
     } finally {
       setSavingAsset(false);
     }
