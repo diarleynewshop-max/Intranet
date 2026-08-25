@@ -34,9 +34,11 @@ const TermsModal = lazy(() => import('@/components/LegalModals').then((m) => ({ 
 const PolicyAcceptanceGate = lazy(() => import('@/components/PolicyAcceptanceGate').then((m) => ({ default: m.PolicyAcceptanceGate })));
 const EmployeeAchievements = lazy(() => import('@/components/EmployeeAchievements').then((m) => ({ default: m.EmployeeAchievements })));
 const TrainingsLMS = lazy(() => import('@/components/TrainingsLMS').then((m) => ({ default: m.TrainingsLMS })));
+const MeetingRooms = lazy(() => import('@/components/MeetingRooms').then((m) => ({ default: m.MeetingRooms })));
 
 export type View =
   | 'dashboard'
+  | 'meetings'
   | 'payments'
   | 'announcements'
   | 'calendar'
@@ -263,43 +265,6 @@ function App() {
       }
 
       setNotifications([]);
-      return;
-
-      if (!error && data && data.length > 0) {
-        const formatted: NotificationItem[] = data.map((n: any) => ({
-          id: n.id,
-          type: n.type || 'general',
-          title: n.title,
-          subtitle: n.subtitle || '',
-          timestamp: formatRelativeTime(n.created_at),
-          read: Boolean(n.read),
-          targetView: (n.target_view as View) || 'calendar',
-          metadata: n.metadata,
-        }));
-        setNotifications(formatted);
-      } else {
-        // Fallback default sample notifications if none in database yet
-        setNotifications([
-          {
-            id: 'sample-1',
-            type: 'announcement',
-            title: 'Novo Comunicado Oficial',
-            subtitle: 'Diretoria publicou um aviso importante.',
-            timestamp: 'Há 10 min',
-            read: false,
-            targetView: 'announcements',
-          },
-          {
-            id: 'sample-2',
-            type: 'event',
-            title: 'Reunião de Alinhamento',
-            subtitle: 'Você foi convidado para um novo evento.',
-            timestamp: 'Há 30 min',
-            read: false,
-            targetView: 'calendar',
-          },
-        ]);
-      }
     } catch (err) {
       console.warn('Erro ao carregar notificações:', err);
     }
@@ -772,6 +737,13 @@ function App() {
             )}
 
             {view === 'announcements' && <Announcements currentEmployee={currentEmployee} />}
+
+            {view === 'meetings' && (
+              <MeetingRooms
+                currentEmployee={currentEmployee}
+                employees={employees}
+              />
+            )}
 
             {view === 'calendar' && (
               <Calendar

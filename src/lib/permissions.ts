@@ -40,10 +40,14 @@ export type ResourceAction =
   | 'manage_procedures'
   | 'manage_trainings'
   | 'view_financial_costs'
-  | 'view_confidential_cpf';
+  | 'view_confidential_cpf'
+  | 'manage_meeting_rooms'
+  | 'book_meeting_room'
+  | 'access_restricted_rooms';
 
 export type ViewAccessKey =
   | 'dashboard'
+  | 'meetings'
   | 'payments'
   | 'announcements'
   | 'calendar'
@@ -63,6 +67,7 @@ export type ViewAccessKey =
 
 export const roleAccessViewOptions: Array<{ key: ViewAccessKey; label: string; group: string }> = [
   { key: 'dashboard', label: 'Inicio & Painel', group: 'Geral' },
+  { key: 'meetings', label: 'Salas de Reunião & Meet', group: 'Geral' },
   { key: 'announcements', label: 'Comunicados & Mural', group: 'Geral' },
   { key: 'calendar', label: 'Agenda Corporativa', group: 'Geral' },
   { key: 'chat', label: 'Chat Interno', group: 'Geral' },
@@ -114,6 +119,9 @@ export const roleActionOptions: Array<{ key: ResourceAction; label: string; grou
   { key: 'manage_procedures', label: 'Gerenciar procedimentos', group: 'GRIS' },
   { key: 'manage_trainings', label: 'Gerenciar treinamentos', group: 'Treinamentos' },
   { key: 'view_financial_costs', label: 'Ver custos financeiros', group: 'Financeiro' },
+  { key: 'manage_meeting_rooms', label: 'Gerenciar salas e reuniões', group: 'Reuniões' },
+  { key: 'book_meeting_room', label: 'Reservar salas físicas', group: 'Reuniões' },
+  { key: 'access_restricted_rooms', label: 'Acessar salas restritas (Diretoria)', group: 'Reuniões' },
 ];
 
 const roleAccessOverrides = new Map<string, boolean>();
@@ -163,31 +171,29 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
 
   switch (action) {
     case 'manage_companies':
-      return role === 'admin';
+      return false; // Apenas admin (já tratado no início)
     case 'manage_employees':
-      return role === 'admin' || role === 'gerente';
+      return role === 'gerente';
     case 'delete_announcements':
-      return role === 'admin' || role === 'gerente';
+      return role === 'gerente';
     case 'create_announcements':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'delete_forms':
-      return role === 'admin' || role === 'gerente';
+      return role === 'gerente';
     case 'upload_forms':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
-    case 'create_payments':
-      return true; // Qualquer colaborador autenticado pode criar solicitação
     case 'approve_payments':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'pay_payments':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'delete_payments':
-      return role === 'admin';
+      return false; // Apenas admin
     case 'manage_rh':
     case 'create_jobs':
     case 'manage_offboarding':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'manage_trainings':
-      return role === 'admin'; // Apenas ADMIN pode criar, editar ou excluir cursos
+      return false; // Apenas ADMIN pode criar, editar ou excluir cursos
     case 'manage_dp':
     case 'manage_vacations':
     case 'manage_payslips':
@@ -196,25 +202,31 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
     case 'review_medical_certificates':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'manage_it':
-      return role === 'admin' || role === 'gerente' || role === 'supervisor';
+      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'manage_benefits':
     case 'manage_reimbursements':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'view_executive':
-      return role === 'admin' || role === 'gerente';
+      return role === 'gerente';
     case 'manage_executive':
     case 'manage_okrs':
-      return role === 'admin';
+      return false; // Apenas admin
     case 'manage_risks':
     case 'manage_audits':
     case 'manage_procedures':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'manage_whistleblower':
-      return role === 'admin'; // Apenas comitê de ética / admin
+      return false; // Apenas comitê de ética / admin
     case 'view_financial_costs':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'view_confidential_cpf':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
+    case 'manage_meeting_rooms':
+      return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
+    case 'book_meeting_room':
+      return true; // Qualquer colaborador pode solicitar/agendar uma sala de reunião
+    case 'access_restricted_rooms':
+      return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     default:
       return true;
   }
@@ -243,3 +255,19 @@ export function canAccessTraining(
 
   return userScore >= requiredScore;
 }
+
+// Checagem de acesso a salas de reunião virtuais/físicas com base no cargo mínimo (min_role_level)
+export function canAccessMeetingRoom(
+  userRole?: EmployeeRole | null,
+  minRoleLevel?: string | null
+): boolean {
+  if (!minRoleLevel || minRoleLevel === 'todos') return true;
+  if (!userRole) return false;
+  if (userRole === 'admin') return true;
+
+  const userScore = roleHierarchyScore[userRole] || 1;
+  const requiredScore = (roleHierarchyScore as Record<string, number>)[minRoleLevel] || 1;
+
+  return userScore >= requiredScore;
+}
+

@@ -27,6 +27,7 @@ import {
   Moon,
   Sun,
   ClipboardSignature,
+  Video,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -91,6 +92,7 @@ export function Sidebar({
           { id: 'dashboard', label: 'Início & Painel', shortLabel: 'Início', icon: LayoutDashboard, desc: 'Visão geral da empresa' },
           { id: 'announcements', label: 'Comunicados & Mural', shortLabel: 'Mural', icon: Megaphone, desc: 'Notícias, avisos e campanhas' },
           { id: 'calendar', label: 'Agenda Corporativa', shortLabel: 'Agenda', icon: CalendarDays, desc: 'Eventos e convites Google' },
+          { id: 'meetings', label: 'Salas de Reunião & Meet', shortLabel: 'Reuniões', icon: Video, desc: 'Salas virtuais Meet e reservas físicas' },
           { id: 'chat', label: 'Chat Interno', shortLabel: 'Chat', icon: MessageSquare, desc: 'Mensagens diretas e canais' },
         ],
       },
@@ -203,12 +205,15 @@ export function Sidebar({
   }, [currentEmployee?.role, isStandard]);
 
   // Quick bottom navigation items on mobile
-  const primaryMobileTabs: { id: View; label: string; icon: typeof LayoutDashboard }[] = useMemo(() => [
-    { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
-    { id: 'dp', label: isStandard ? 'Ponto' : 'DP', icon: Clock },
-    { id: 'announcements', label: 'Mural', icon: Megaphone },
-    { id: 'chat', label: 'Chat', icon: MessageSquare },
-  ].filter((tab) => canAccessView(currentEmployee?.role, tab.id as ViewAccessKey)), [currentEmployee?.role, isStandard]);
+  const primaryMobileTabs = useMemo(() => {
+    const tabs: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
+      { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
+      { id: 'dp', label: isStandard ? 'Ponto' : 'DP', icon: Clock },
+      { id: 'announcements', label: 'Mural', icon: Megaphone },
+      { id: 'chat', label: 'Chat', icon: MessageSquare },
+    ];
+    return tabs.filter((tab) => canAccessView(currentEmployee?.role, tab.id as ViewAccessKey));
+  }, [currentEmployee?.role, isStandard]);
 
   const handleNav = (v: View) => {
     setView(v);

@@ -16,6 +16,7 @@ import {
   UserPlus,
   Filter,
   ChevronLeft,
+  Video,
 } from 'lucide-react';
 import {
   supabase,
@@ -346,6 +347,15 @@ export function Chat({
     } catch (err: any) {
       console.error('Erro ao enviar mensagem:', err);
     }
+  };
+
+  const handleStartVideoCall = async () => {
+    if (!selectedGroupId || !currentEmployee) return;
+    const slug = `orbita-chat-${selectedGroupId.slice(0, 12)}`;
+    const meetingUrl = `https://meet.jit.si/${slug}#userInfo.displayName="${encodeURIComponent(currentEmployee.name)}"`;
+    const callMsg = `🎥 Iniciei uma chamada de vídeo no Órbita Meet!\nClique no link para entrar na sala: ${meetingUrl}`;
+    await handleSendMessage(undefined, callMsg);
+    window.open(meetingUrl, '_blank');
   };
 
   const handleDeleteGroup = async (groupId: string, e: React.MouseEvent) => {
@@ -730,6 +740,16 @@ export function Chat({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {/* Video Call Button */}
+                  <button
+                    onClick={handleStartVideoCall}
+                    title="Iniciar chamada de vídeo no Órbita Meet"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 hover:text-blue-200 border border-blue-500/40 rounded-xl text-xs font-semibold transition-all shadow-sm active:scale-95"
+                  >
+                    <Video className="w-3.5 h-3.5 text-blue-400" />
+                    <span className="hidden sm:inline">Vídeo</span>
+                  </button>
+
                   {/* Delete / Clear button */}
                   <button
                     onClick={(e) => handleDeleteGroup(selectedGroup.id, e)}

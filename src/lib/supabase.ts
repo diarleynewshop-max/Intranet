@@ -1396,3 +1396,55 @@ export const categoryColors: Record<AnnouncementCategory, string> = {
   novidades: 'bg-purple-500/10 text-purple-300 border-purple-500/30',
   campanha: 'bg-gradient-to-r from-pink-500/20 to-indigo-500/20 text-indigo-300 border-indigo-500/40',
 };
+
+// Salas de Reunião (Virtuais e Físicas)
+export interface VirtualMeetingRoom {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  category: 'geral' | 'setor' | 'diretoria' | 'ti' | 'rapida';
+  is_permanent: boolean;
+  min_role_level: string;
+  company_id?: string | null;
+  created_by?: string | null;
+  created_at: string;
+  updated_at: string;
+  company?: Company | null;
+  creator?: Employee | null;
+}
+
+export interface PhysicalMeetingRoom {
+  id: string;
+  name: string;
+  company_id: string;
+  location_details?: string | null;
+  capacity: number;
+  amenities: string[];
+  min_role_level: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  company?: Company | null;
+}
+
+export interface PhysicalRoomReservation {
+  id: string;
+  room_id: string;
+  company_id: string;
+  organizer_id: string;
+  title: string;
+  description?: string | null;
+  start_time: string;
+  end_time: string;
+  status: 'confirmed' | 'cancelled' | 'completed';
+  attendees_count?: number;
+  requires_it_support?: boolean;
+  notes?: string | null;
+  created_at: string;
+  updated_at: string;
+  room?: PhysicalMeetingRoom | null;
+  organizer?: Employee | null;
+  company?: Company | null;
+}
+
