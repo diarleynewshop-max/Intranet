@@ -3,6 +3,21 @@
   Documento assinado e imutavel; o estado operacional fica no ciclo de custodia.
 */
 
+ALTER TABLE public.it_assets DROP CONSTRAINT IF EXISTS it_assets_type_check;
+ALTER TABLE public.it_assets
+  ADD CONSTRAINT it_assets_type_check
+  CHECK (type IN ('notebook', 'desktop', 'monitor', 'celular', 'chip', 'impressora', 'rede', 'ferramenta', 'chave', 'outro'));
+
+ALTER TABLE public.it_assets
+  ADD COLUMN IF NOT EXISTS imei text,
+  ADD COLUMN IF NOT EXISTS asset_metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS current_company_id uuid REFERENCES public.companies(id) ON DELETE SET NULL;
+
+UPDATE public.it_assets
+   SET current_company_id = company_id
+ WHERE current_company_id IS NULL
+   AND company_id IS NOT NULL;
+
 ALTER TABLE public.it_asset_custody_terms
   ADD COLUMN IF NOT EXISTS custody_cycle_id uuid,
   ADD COLUMN IF NOT EXISTS recipient_company_id uuid REFERENCES public.companies(id) ON DELETE SET NULL,

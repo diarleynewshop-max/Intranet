@@ -977,6 +977,7 @@ export interface ItAsset {
   asset_metadata?: Record<string, unknown>;
   assigned_to?: string | null;
   company_id?: string | null;
+  current_company_id?: string | null;
   status: 'em_uso' | 'disponivel' | 'manutencao' | 'descartado';
   purchase_date?: string | null;
   notes?: string | null;
