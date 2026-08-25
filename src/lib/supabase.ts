@@ -971,6 +971,7 @@ export interface ItAsset {
   asset_tag: string;
   name: string;
   type: 'notebook' | 'desktop' | 'monitor' | 'celular' | 'chip' | 'impressora' | 'rede' | 'ferramenta' | 'chave' | 'outro';
+  allocation_type?: 'fixo' | 'compartilhado';
   brand_model?: string | null;
   serial_number?: string | null;
   imei?: string | null;
@@ -981,9 +982,38 @@ export interface ItAsset {
   status: 'em_uso' | 'disponivel' | 'manutencao' | 'descartado';
   purchase_date?: string | null;
   notes?: string | null;
+  last_used_by?: string | null;
+  last_used_at?: string | null;
+  last_checkin_condition?: string | null;
+  current_operator_id?: string | null;
+  current_checked_out_at?: string | null;
   created_at: string;
   updated_at?: string;
   assigned_employee?: Employee | null;
+  company?: Company | null;
+  current_operator?: Employee | null;
+  last_user?: Employee | null;
+}
+
+export interface ItAssetDailyCheckout {
+  id: string;
+  asset_id: string;
+  company_id?: string | null;
+  employee_id: string;
+  checked_out_by: string;
+  checked_out_at: string;
+  expected_return_at?: string | null;
+  checkout_notes?: string | null;
+  checked_in_by?: string | null;
+  checked_in_at?: string | null;
+  checkin_condition: 'perfeito' | 'avaria' | 'bateria_fraca' | 'sujo' | 'outro';
+  checkin_notes?: string | null;
+  status: 'em_uso' | 'devolvido' | 'atrasado' | 'perdido';
+  created_at: string;
+  asset?: ItAsset | null;
+  employee?: Employee | null;
+  issuer?: Employee | null;
+  receiver?: Employee | null;
   company?: Company | null;
 }
 

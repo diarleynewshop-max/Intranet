@@ -98,16 +98,30 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
         <button onClick={() => void loadData()} className="flex items-center gap-2 rounded-xl border border-[#1e2d54] bg-[#0b1428] px-4 py-2 text-sm font-semibold text-slate-200 hover:border-blue-500/40"><RotateCcw className="h-4 w-4" />Atualizar</button>
       </div>
 
+      <div className="bg-gradient-to-r from-blue-950/30 via-[#0b1428] to-indigo-950/20 border border-blue-500/25 rounded-2xl p-4 sm:p-5 flex items-start gap-4 shadow-lg">
+        <div className="p-2.5 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20 shrink-0 mt-0.5">
+          <ClipboardSignature className="w-5 h-5" />
+        </div>
+        <div className="text-xs text-slate-300 space-y-1">
+          <p className="font-bold text-white text-sm">
+            Termos Formais de Custódia (Uso Fixo & Individual)
+          </p>
+          <p className="text-slate-400 leading-relaxed">
+            Esta tela é voltada para a geração de <strong>Termos Jurídicos e Cautelas</strong> (com fotos do equipamento, assinatura presencial e PDF arquivado). Para aparelhos rotativos de uso diário (celulares do estoque, coletores e notebooks operacionais), utilize a aba <strong>TI & Suporte &gt; Controle Diário</strong> para retiradas e devoluções ágeis.
+          </p>
+        </div>
+      </div>
+
       <div className="rounded-2xl border border-[#172545] bg-[#0b1428] p-4">
         <label className="relative block">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por patrimonio, ativo, modelo, serie ou loja" className="w-full rounded-xl border border-[#1e2d54] bg-[#070d1e] py-2.5 pl-10 pr-3 text-sm text-white" />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por patrimônio, ativo, modelo, série ou loja..." className="w-full rounded-xl border border-[#1e2d54] bg-[#070d1e] py-2.5 pl-10 pr-3 text-sm text-white" />
         </label>
       </div>
 
       {canManageTerms && (
         <section className="space-y-3">
-          <div><h2 className="text-lg font-bold text-white">Ativos para termo</h2><p className="text-xs text-slate-400">A entrega e a devolucao sao feitas por aqui. O PDF final usa a logo cadastrada na loja do ativo.</p></div>
+          <div><h2 className="text-lg font-bold text-white">Ativos para termo</h2><p className="text-xs text-slate-400">A entrega e a devolução geram documento formal com validade jurídica e assinatura.</p></div>
           {loading ? (
             <div className="rounded-2xl border border-[#172545] bg-[#0b1428] p-8 text-center text-sm text-slate-400">Carregando ativos...</div>
           ) : (

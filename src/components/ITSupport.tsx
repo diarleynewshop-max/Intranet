@@ -18,6 +18,9 @@ import {
   HelpCircle,
   X,
   AlertTriangle,
+  Smartphone,
+  History,
+  Layers,
 } from 'lucide-react';
 import {
   supabase,
@@ -31,13 +34,14 @@ import {
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
 import { AssetCustodyModal, AssetTermActions } from './AssetCustodyModal';
+import { DailyAssetCustody } from './DailyAssetCustody';
 
 interface ITSupportProps {
   currentEmployee: Employee | null;
   employees: Employee[];
 }
 
-type ITTab = 'chamados' | 'ativos' | 'status_page';
+type ITTab = 'chamados' | 'controle_diario' | 'ativos' | 'status_page';
 
 const categoryIcons: Record<ItTicket['category'], any> = {
   hardware: Laptop,
@@ -125,10 +129,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
   // Assets State
   const [assets, setAssets] = useState<ItAsset[]>([]);
   const [assetSearch, setAssetSearch] = useState('');
+  const [filterAllocation, setFilterAllocation] = useState<'todos' | 'fixo' | 'compartilhado'>('todos');
   const [showNewAssetModal, setShowNewAssetModal] = useState(false);
   const [newAssetTag, setNewAssetTag] = useState('');
   const [newAssetName, setNewAssetName] = useState('');
   const [newAssetType, setNewAssetType] = useState<ItAsset['type']>('notebook');
+  const [newAssetAllocation, setNewAssetAllocation] = useState<'fixo' | 'compartilhado'>('fixo');
   const [newAssetModel, setNewAssetModel] = useState('');
   const [newAssetSerial, setNewAssetSerial] = useState('');
   const [newAssetCompany, setNewAssetCompany] = useState('');
@@ -454,6 +460,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           asset_tag: normalizedAssetTag,
           name: newAssetName.trim(),
           type: newAssetType,
+          allocation_type: newAssetAllocation,
           brand_model: newAssetModel.trim() || null,
           serial_number: newAssetSerial.trim() || null,
           assigned_to: null,
@@ -472,6 +479,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       setNewAssetModel('');
       setNewAssetSerial('');
       setNewAssetCompany('');
+      setNewAssetAllocation('fixo');
       alert('Ativo de TI cadastrado com sucesso!');
     } catch (err: any) {
       if (err.code === '23505' || err.message?.includes('it_assets_asset_tag_key')) {
@@ -508,14 +516,19 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
   // Filtered Assets
   const filteredAssets = useMemo(() => {
     return assets.filter((a) => {
-      return (
+      const matchesSearch =
         a.asset_tag.toLowerCase().includes(assetSearch.toLowerCase()) ||
         a.name.toLowerCase().includes(assetSearch.toLowerCase()) ||
         (a.brand_model && a.brand_model.toLowerCase().includes(assetSearch.toLowerCase())) ||
-        (a.assigned_employee && a.assigned_employee.name.toLowerCase().includes(assetSearch.toLowerCase()))
-      );
+        (a.assigned_employee && a.assigned_employee.name.toLowerCase().includes(assetSearch.toLowerCase()));
+
+      const matchesAllocation =
+        filterAllocation === 'todos' ||
+        (a.allocation_type || 'fixo') === filterAllocation;
+
+      return matchesSearch && matchesAllocation;
     });
-  }, [assets, assetSearch]);
+  }, [assets, assetSearch, filterAllocation]);
 
   const activeTermByAsset = useMemo(() => {
     const terms = new Map<string, ItAssetCustodyTerm>();
@@ -643,6 +656,21 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               {tickets.length}
             </span>
           )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('controle_diario')}
+          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
+            activeTab === 'controle_diario'
+              ? 'border-blue-500 text-blue-400'
+              : 'border-transparent text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Smartphone className="w-4 h-4 text-emerald-400" />
+          <span>Controle Diário (Retirada & Devolução)</span>
+          <span className="ml-1.5 px-2 py-0.5 text-xs bg-emerald-500/20 text-emerald-300 font-bold rounded-full border border-emerald-500/30">
+            Pool
+          </span>
         </button>
 
         <button
@@ -829,10 +857,21 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
         </div>
       )}
 
-      {/* TAB 2: ATIVOS DE TI */}
+      {/* TAB 2: CONTROLE DIÁRIO DE ATIVOS (POOL OPERACIONAL) */}
+      {activeTab === 'controle_diario' && (
+        <DailyAssetCustody
+          currentEmployee={currentEmployee}
+          employees={employees}
+          assets={assets}
+          companies={companies}
+          onRefreshData={loadData}
+        />
+      )}
+
+      {/* TAB 3: ATIVOS DE TI */}
       {activeTab === 'ativos' && (
         <div className="space-y-6">
-          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="relative flex-1 w-full">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -843,25 +882,78 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 className="w-full pl-10 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
             </div>
+
+            <div className="flex bg-[#070d1e] p-1 rounded-xl border border-[#1e2d54] w-full md:w-auto">
+              <button
+                type="button"
+                onClick={() => setFilterAllocation('todos')}
+                className={`px-3 py-1.5 text-xs rounded-lg transition-all ${
+                  filterAllocation === 'todos'
+                    ? 'bg-blue-600 text-white font-medium shadow-xs'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Todos ({assets.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterAllocation('fixo')}
+                className={`px-3 py-1.5 text-xs rounded-lg transition-all ${
+                  filterAllocation === 'fixo'
+                    ? 'bg-blue-600 text-white font-medium shadow-xs'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                🔒 Fixos ({assets.filter((a) => (a.allocation_type || 'fixo') === 'fixo').length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterAllocation('compartilhado')}
+                className={`px-3 py-1.5 text-xs rounded-lg transition-all ${
+                  filterAllocation === 'compartilhado'
+                    ? 'bg-emerald-600 text-white font-medium shadow-xs'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                🔄 Compartilhados ({assets.filter((a) => a.allocation_type === 'compartilhado').length})
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredAssets.map((asset) => {
               const activeTerm = activeTermByAsset.get(asset.id);
+              const isShared = asset.allocation_type === 'compartilhado';
+
               return (
               <div
                 key={asset.id}
-                className="bg-[#0b1428] border border-[#172545] rounded-2xl p-5 shadow-lg space-y-4 hover:border-blue-500/30 transition-all"
+                className={`bg-[#0b1428] border rounded-2xl p-5 shadow-lg space-y-4 transition-all ${
+                  isShared
+                    ? 'border-[#1e2d54] hover:border-emerald-500/40'
+                    : 'border-[#172545] hover:border-blue-500/30'
+                }`}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="p-2.5 bg-[#070d1e] rounded-xl border border-[#1e2d54] text-blue-400">
-                      <Laptop className="w-5 h-5" />
+                    <div className={`p-2.5 bg-[#070d1e] rounded-xl border ${isShared ? 'border-emerald-500/30 text-emerald-400' : 'border-[#1e2d54] text-blue-400'}`}>
+                      {asset.type === 'celular' ? <Smartphone className="w-5 h-5" /> : <Laptop className="w-5 h-5" />}
                     </div>
                     <div>
-                      <span className="text-[11px] font-mono font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
-                        {asset.asset_tag}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-mono font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
+                          {asset.asset_tag}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                            isShared
+                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                              : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+                          }`}
+                        >
+                          {isShared ? '🔄 Compartilhado' : '🔒 Fixo'}
+                        </span>
+                      </div>
                       <h4 className="text-sm font-bold text-white mt-1">{asset.name}</h4>
                     </div>
                   </div>
@@ -888,11 +980,19 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     <span className="text-slate-200 font-mono">{asset.serial_number || 'N/D'}</span>
                   </div>
                   <div className="flex justify-between text-slate-400">
-                    <span>Vinculado a:</span>
-                    <span className="text-blue-300 font-semibold">
-                      {asset.assigned_employee ? asset.assigned_employee.name : 'Estoque / Sem vínculo'}
+                    <span>Alocação:</span>
+                    <span className={`font-semibold ${isShared ? 'text-emerald-300' : 'text-blue-300'}`}>
+                      {isShared ? 'Pool Diário / Rotativo' : (asset.assigned_employee ? asset.assigned_employee.name : 'Disponível / Sem vínculo')}
                     </span>
                   </div>
+                  {isShared && asset.last_used_by && (
+                    <div className="flex justify-between text-slate-400 pt-1 border-t border-[#172545]">
+                      <span className="text-slate-500">Último a usar:</span>
+                      <span className="text-slate-300 font-medium">
+                        {employees.find((e) => e.id === asset.last_used_by)?.name || 'Colaborador'}
+                      </span>
+                    </div>
+                  )}
                   {asset.company && (
                     <div className="flex justify-between text-slate-400">
                       <span>Loja / Filial:</span>
@@ -900,9 +1000,43 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     </div>
                   )}
                 </div>
+
                 {canManageIT && (
                   <div className="flex items-center justify-between gap-2 border-t border-[#172545] pt-3">
-                    {activeTerm ? <><span className="text-[11px] font-semibold text-emerald-300">Termo ativo: {activeTerm.recipient_name}</span><AssetTermActions term={activeTerm} /><button onClick={() => { setCustodyAsset(asset); setReturningTerm(activeTerm); }} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white">Registrar devolução</button></> : <button onClick={() => { setCustodyAsset(asset); setReturningTerm(null); }} disabled={asset.status === 'manutencao' || asset.status === 'descartado'} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Entregar e gerar termo</button>}
+                    {isShared ? (
+                      <button
+                        onClick={() => setActiveTab('controle_diario')}
+                        className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-bold rounded-xl transition-all"
+                      >
+                        <Smartphone className="w-3.5 h-3.5" />
+                        Ir para Retirada & Devolução
+                      </button>
+                    ) : (
+                      activeTerm ? (
+                        <>
+                          <span className="text-[11px] font-semibold text-emerald-300 truncate max-w-[130px]">
+                            {activeTerm.recipient_name}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <AssetTermActions term={activeTerm} />
+                            <button
+                              onClick={() => { setCustodyAsset(asset); setReturningTerm(activeTerm); }}
+                              className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white"
+                            >
+                              Devolver
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => { setCustodyAsset(asset); setReturningTerm(null); }}
+                          disabled={asset.status === 'manutencao' || asset.status === 'descartado'}
+                          className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
+                        >
+                          Entregar e gerar termo
+                        </button>
+                      )
+                    )}
                   </div>
                 )}
               </div>
@@ -1309,6 +1443,48 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 </div>
               </div>
 
+              {/* Allocation Type Selection */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Tipo de Alocação do Equipamento *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setNewAssetAllocation('fixo')}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      newAssetAllocation === 'fixo'
+                        ? 'bg-blue-600/20 border-blue-500 text-white shadow-xs'
+                        : 'bg-[#070d1e] border-[#1e2d54] text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 font-bold text-xs text-white">
+                      <span>🔒 Fixo / Individual</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Equipamento exclusivo de 1 colaborador. Requer <strong>Termo de Custódia formal</strong> assinado.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setNewAssetAllocation('compartilhado')}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      newAssetAllocation === 'compartilhado'
+                        ? 'bg-emerald-600/20 border-emerald-500 text-white shadow-xs'
+                        : 'bg-[#070d1e] border-[#1e2d54] text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-300">
+                      <span>🔄 Compartilhado / Diário</span>
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Celulares do estoque, coletores e notebooks de bancada. Opera no <strong>Balcão de Retirada Diária</strong>.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">Empresa responsável *</label>
                 <select
@@ -1323,7 +1499,11 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               </div>
 
               <div className="rounded-xl border border-blue-500/25 bg-blue-950/20 p-3 text-xs text-blue-100">
-                A vinculação a uma pessoa é feita somente em <strong>Entregar e gerar termo</strong>, após fotos, identificação e assinatura presencial.
+                {newAssetAllocation === 'fixo' ? (
+                  <>Itens <strong>Fixos</strong> são vinculados através da opção <em>Entregar e gerar termo</em> com fotos e assinatura presencial.</>
+                ) : (
+                  <>Itens <strong>Compartilhados</strong> ficam disponíveis no <em>Balcão de Retirada Diária</em> para a equipe pegar e devolver diariamente sem burocracia.</>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
