@@ -50,6 +50,7 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
   }, [assets, search]);
 
   const finishedTerms = useMemo(() => terms.filter((term) => term.status !== 'rascunho' && term.status !== 'cancelado'), [terms]);
+  const canManageTerms = ['admin', 'gerente', 'supervisor'].includes(currentEmployee.role);
 
   return (
     <div className="space-y-6">
@@ -73,7 +74,7 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
         </label>
       </div>
 
-      <section className="space-y-3">
+      {canManageTerms && <section className="space-y-3">
         <div><h2 className="text-lg font-bold text-white">Ativos para termo</h2><p className="text-xs text-slate-400">Use esta tela para entregar um ativo ou registrar a devolução.</p></div>
         {loading ? <div className="rounded-2xl border border-[#172545] bg-[#0b1428] p-8 text-center text-sm text-slate-400">Carregando ativos...</div> : <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{filteredAssets.map((asset) => {
           const activeTerm = activeTermByAsset.get(asset.id);
@@ -83,14 +84,19 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
             <div className="mt-4 border-t border-[#172545] pt-4">{activeTerm ? <div className="space-y-3"><p className="text-xs text-emerald-300">Em posse de {activeTerm.recipient_name}</p><div className="flex flex-wrap items-center gap-2"><AssetTermActions term={activeTerm} /><button onClick={() => { setAssetForTerm(asset); setReturningTerm(activeTerm); }} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white">Registrar devolução</button></div></div> : <button disabled={blocked} onClick={() => { setAssetForTerm(asset); setReturningTerm(null); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"><PackageCheck className="h-4 w-4" />Entregar e gerar termo</button>}</div>
           </article>;
         })}</div>}
-      </section>
+      </section>}
 
       <section className="space-y-3">
         <div><h2 className="text-lg font-bold text-white">Histórico de termos</h2><p className="text-xs text-slate-400">PDFs assinados e devoluções já registradas.</p></div>
         <div className="overflow-hidden rounded-2xl border border-[#172545] bg-[#0b1428]">{finishedTerms.length === 0 ? <p className="p-6 text-sm text-slate-400">Nenhum termo assinado ainda.</p> : finishedTerms.map((term) => <div key={term.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[#172545] p-4 last:border-0"><div><p className="font-semibold text-white">{term.kind === 'entrega' ? 'Entrega' : 'Devolução'} · {term.asset?.name || term.asset_snapshot?.name || 'Ativo'}</p><p className="mt-1 text-xs text-slate-400">{term.recipient_name} · {new Date(term.finalized_at || term.created_at).toLocaleString('pt-BR')}</p></div><AssetTermActions term={term} /></div>)}</div>
       </section>
 
-      <IntercompanyAssetMovements assets={assets} currentEmployee={currentEmployee} onChanged={() => void loadData()} />
+      <section className="space-y-3">
+        <div><h2 className="text-lg font-bold text-white">Acompanhamento de status</h2><p className="text-xs text-slate-400">Termos em que você é emissor, recebedor ou gerente da empresa do recebedor.</p></div>
+        <div className="overflow-hidden rounded-2xl border border-[#172545] bg-[#0b1428]">{terms.length === 0 ? <p className="p-6 text-sm text-slate-400">Nenhum termo disponível para você.</p> : terms.map((term) => <div key={`status-${term.id}`} className="flex flex-wrap items-center justify-between gap-3 border-b border-[#172545] p-4 last:border-0"><div><p className="font-semibold text-white">{term.asset?.name || term.asset_snapshot?.name || 'Ativo'} · {term.recipient_name}</p><p className="mt-1 text-xs text-slate-400">{term.kind === 'entrega' ? 'Termo de entrega' : 'Termo de devolução'} · {new Date(term.finalized_at || term.created_at).toLocaleString('pt-BR')}</p></div><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${term.status === 'devolvido' ? 'border-blue-500/30 bg-blue-500/10 text-blue-300' : term.status === 'assinado' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : term.status === 'cancelado' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-300'}`}>{term.status === 'devolvido' ? 'Devolvido' : term.status === 'assinado' ? 'Assinado / em posse' : term.status === 'cancelado' ? 'Cancelado' : 'Rascunho'}</span></div>)}</div>
+      </section>
+
+      {canManageTerms && <IntercompanyAssetMovements assets={assets} currentEmployee={currentEmployee} onChanged={() => void loadData()} />}
 
       {assetForTerm && <AssetCustodyModal asset={assetForTerm} currentEmployee={currentEmployee} employees={employees} previousTerm={returningTerm} onClose={() => { setAssetForTerm(null); setReturningTerm(null); }} onDone={() => { setAssetForTerm(null); setReturningTerm(null); void loadData(); }} />}
     </div>

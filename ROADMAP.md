@@ -27,6 +27,17 @@ Lista objetiva das proximas melhorias para deixar a intranet mais completa, cont
 - Catalogacao por categoria, setor, empresa, vigencia, versao, filtros, preview, historico e arquivamento sem apagar a trilha.
 - Documentos publicos legados foram preservados; a tela oferece migracao manual para o bucket privado, com exclusao da copia antiga somente apos upload validado.
 
+### Sessao de atualizacao - 2026-08-25
+
+- **Termos patrimoniais e movimentacoes entre empresas â€” implementacao local pronta; migrations pendentes de aplicacao no Supabase.**
+- Novo aceite obrigatorio e versionado para Termos de Uso, Politica de Seguranca e Politica de Privacidade, sem reabrir a tela durante a renovacao silenciosa do token.
+- Tela propria **Termos Patrimoniais**: entrega e devolucao individual de ativos, pessoa cadastrada ou Nome + CPF manual, assinatura presencial, fotos por tipo de ativo, PDF final com hash e opcao de visualizar/imprimir.
+- Cadastro de ativo de TI agora exige Empresa responsavel; o inventario permanece separado da tela de termos.
+- Movimentacao entre empresas: emprestimo com data de retorno, transferencia definitiva e declaracao de perda/assalto com numero do B.O.
+- Solicitar ativo de outra loja gera pedido pendente para o gerente da empresa proprietaria; somente ele ou admin pode aprovar ou recusar. Emprestimo exige retorno registrado antes de encerrar o fluxo.
+- Emissor, recebedor e gerente da empresa do recebedor recebem notificacao e veem o mesmo termo com status de assinado, devolvido, rascunho ou cancelado na tela Termos Patrimoniais.
+- Tema claro revisado para remover superficies brancas agressivas, corrigir contraste e impedir corte do modal de assinatura.
+
 1. [x] **Auditoria geral e logs administrativos** - Base funcional entregue em 2026-08-23
    - Registrar quem criou, editou, aprovou, rejeitou ou excluiu registros importantes.
    - Exibir logs recentes para o admin acompanhar alteracoes sensiveis.

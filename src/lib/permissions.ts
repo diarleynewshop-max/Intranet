@@ -141,8 +141,6 @@ function defaultViewAccess(role: EmployeeRole, view: ViewAccessKey): boolean {
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'companies':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
-    case 'asset_terms':
-      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     default:
       return true;
   }
