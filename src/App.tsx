@@ -95,6 +95,7 @@ function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [roleAccessVersion, setRoleAccessVersion] = useState(0);
   const auditedAccessTokenRef = useRef<string | null>(null);
+  const authenticatedUserIdRef = useRef<string | null>(null);
   const [theme, setTheme] = useState<AppTheme>(getSavedTheme);
 
   // PWA Install Prompt State
@@ -315,7 +316,13 @@ function App() {
         setPoliciesAccepted(false);
         setEmployees([]);
         auditedAccessTokenRef.current = null;
+        authenticatedUserIdRef.current = null;
         setLoading(false);
+        return;
+      }
+
+      // Renovacao silenciosa do token nao deve reiniciar a sessao nem reabrir o aceite.
+      if (authEvent === 'TOKEN_REFRESHED' && authenticatedUserIdRef.current === session.user.id) {
         return;
       }
 
@@ -367,8 +374,10 @@ function App() {
 
       setAuthNotice(null);
       await loadRoleAccessSettings();
+      const isSameAuthenticatedUser = authenticatedUserIdRef.current === session.user.id;
       setCurrentEmployee(active_emp);
-      setPoliciesAccepted(false);
+      if (!isSameAuthenticatedUser) setPoliciesAccepted(false);
+      authenticatedUserIdRef.current = session.user.id;
       setEditName(active_emp.name);
       setEditDept(active_emp.department);
       setEditPosition(active_emp.position || '');
@@ -687,6 +696,10 @@ function App() {
     }
   };
 
+  const handlePoliciesAccepted = useCallback(() => {
+    setPoliciesAccepted(true);
+  }, []);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#030712] flex items-center justify-center">
@@ -703,7 +716,7 @@ function App() {
   }
 
   if (!policiesAccepted) {
-    return <Suspense fallback={<ModuleLoadingSkeleton />}><PolicyAcceptanceGate currentEmployee={currentEmployee} onAccepted={() => setPoliciesAccepted(true)} /></Suspense>;
+    return <Suspense fallback={<ModuleLoadingSkeleton />}><PolicyAcceptanceGate currentEmployee={currentEmployee} onAccepted={handlePoliciesAccepted} /></Suspense>;
   }
 
   return (
