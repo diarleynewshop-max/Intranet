@@ -408,7 +408,10 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
   // Create Asset
   const handleCreateAsset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAssetTag.trim() || !newAssetName.trim()) return;
+    if (!newAssetTag.trim() || !newAssetName.trim() || !newAssetCompany) {
+      alert('Informe o patrimônio, o nome do ativo e a empresa responsável.');
+      return;
+    }
 
     setSavingAsset(true);
     try {
@@ -421,7 +424,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           brand_model: newAssetModel.trim() || null,
           serial_number: newAssetSerial.trim() || null,
           assigned_to: null,
-          company_id: newAssetCompany || null,
+          company_id: newAssetCompany,
           status: 'disponivel',
         })
         .select('*, assigned_employee:employees!assigned_to(*), company:companies(*)')
@@ -435,6 +438,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       setNewAssetName('');
       setNewAssetModel('');
       setNewAssetSerial('');
+      setNewAssetCompany('');
       alert('Ativo de TI cadastrado com sucesso!');
     } catch (err: any) {
       alert('Erro ao cadastrar ativo: ' + err.message);
@@ -1265,6 +1269,19 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 font-mono"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Empresa responsável *</label>
+                <select
+                  required
+                  value={newAssetCompany}
+                  onChange={(e) => setNewAssetCompany(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                >
+                  <option value="">Selecione a empresa</option>
+                  {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
+                </select>
               </div>
 
               <div className="rounded-xl border border-blue-500/25 bg-blue-950/20 p-3 text-xs text-blue-100">
