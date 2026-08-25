@@ -445,12 +445,14 @@ DROP POLICY IF EXISTS "asset_terms_manage" ON public.it_asset_custody_terms;
 DROP POLICY IF EXISTS "asset_terms_read" ON public.it_asset_custody_terms;
 DROP POLICY IF EXISTS "asset_terms_write" ON public.it_asset_custody_terms;
 DROP POLICY IF EXISTS "asset_terms_update" ON public.it_asset_custody_terms;
+DROP POLICY IF EXISTS "asset_terms_read_rebuilt" ON public.it_asset_custody_terms;
 CREATE POLICY "asset_terms_read_rebuilt" ON public.it_asset_custody_terms
   FOR SELECT TO authenticated USING (public.app_can_view_asset_term(id));
 
 DROP POLICY IF EXISTS "asset_evidence_manage" ON public.it_asset_term_evidence;
 DROP POLICY IF EXISTS "asset_evidence_read" ON public.it_asset_term_evidence;
 DROP POLICY IF EXISTS "asset_evidence_write" ON public.it_asset_term_evidence;
+DROP POLICY IF EXISTS "asset_evidence_read_rebuilt" ON public.it_asset_term_evidence;
 CREATE POLICY "asset_evidence_read_rebuilt" ON public.it_asset_term_evidence
   FOR SELECT TO authenticated USING (public.app_can_view_asset_term(term_id));
 
@@ -473,6 +475,7 @@ CREATE POLICY "private_asset_terms_write" ON storage.objects FOR INSERT TO authe
 );
 
 DROP POLICY IF EXISTS "asset_company_movements_read" ON public.it_asset_company_movements;
+DROP POLICY IF EXISTS "asset_company_movements_read_scoped" ON public.it_asset_company_movements;
 CREATE POLICY "asset_company_movements_read_scoped" ON public.it_asset_company_movements
   FOR SELECT TO authenticated USING (
     public.app_current_role() = 'admin'
