@@ -54,6 +54,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
 
   // OKR Modal State
   const [showOkrModal, setShowOkrModal] = useState(false);
+  const [editingOkr, setEditingOkr] = useState<ExecutiveOkr | null>(null);
   const [okrTitle, setOkrTitle] = useState('');
   const [okrCategory, setOkrCategory] = useState<ExecutiveOkr['category']>('financeiro');
   const [okrTarget, setOkrTarget] = useState('');
@@ -83,6 +84,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
 
   // Approval Modal State
   const [approvalPayment, setApprovalPayment] = useState<PaymentRequest | null>(null);
+  const [approvalMode, setApprovalMode] = useState<'aprovar' | 'recusar'>('aprovar');
   const [savedSignature, setSavedSignature] = useState<EmployeeSignature | null>(null);
   const [useSavedSignature, setUseSavedSignature] = useState(true);
   const [customSignature, setCustomSignature] = useState<string | null>(null);
@@ -178,9 +180,42 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
     }
   }, [limitCompanyId]);
 
+  const resetOkrForm = () => {
+    setEditingOkr(null);
+    setOkrTitle('');
+    setOkrCategory('financeiro');
+    setOkrTarget('');
+    setOkrCurrent('');
+    setOkrUnit('%');
+  };
+
+  const closeOkrModal = () => {
+    setShowOkrModal(false);
+    resetOkrForm();
+  };
+
+  const openCreateOkr = () => {
+    resetOkrForm();
+    setShowOkrModal(true);
+  };
+
+  const openEditOkr = (okr: ExecutiveOkr) => {
+    setEditingOkr(okr);
+    setOkrTitle(okr.title);
+    setOkrCategory(okr.category);
+    setOkrTarget(String(okr.target_value));
+    setOkrCurrent(String(okr.current_value));
+    setOkrUnit(okr.unit);
+    setShowOkrModal(true);
+  };
+
   // Create OKR
   const handleCreateOkr = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingOkr) {
+      await handleEditOkr(e);
+      return;
+    }
     if (!okrTitle.trim() || !okrTarget) return;
 
     setSavingOkr(true);
@@ -212,6 +247,68 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
       alert('Erro ao cadastrar OKR: ' + err.message);
     } finally {
       setSavingOkr(false);
+    }
+  };
+
+  const handleEditOkr = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingOkr || !okrTitle.trim() || !okrTarget) return;
+
+    setSavingOkr(true);
+    try {
+      const targetValue = parseFloat(okrTarget);
+      const currentValue = okrCurrent ? parseFloat(okrCurrent) : 0;
+      const progressPercent = targetValue > 0
+        ? Math.min(100, Math.max(0, Math.round((currentValue / targetValue) * 100)))
+        : 0;
+      const values = {
+        title: okrTitle.trim(),
+        category: okrCategory,
+        target_value: targetValue,
+        current_value: currentValue,
+        unit: okrUnit.trim() || '%',
+        progress_percent: progressPercent,
+        status: progressPercent === 100 ? 'concluido' as const : 'no_prazo' as const,
+        updated_at: new Date().toISOString(),
+      };
+
+      // Os cards de exemplo ainda nÃ£o existem no banco: ao editÃ¡-los, viram uma meta real.
+      const isExample = editingOkr.id.startsWith('okr-');
+      const { data, error } = isExample
+        ? await supabase
+            .from('executive_okrs')
+            .insert({ ...values, cycle: editingOkr.cycle })
+            .select('*, owner:employees(*), company:companies(*)')
+            .single()
+        : await supabase
+            .from('executive_okrs')
+            .update(values)
+            .eq('id', editingOkr.id)
+            .select('*, owner:employees(*), company:companies(*)')
+            .single();
+
+      if (error) throw error;
+      setOkrs((prev) => prev.map((okr) => (okr.id === editingOkr.id ? data as ExecutiveOkr : okr)));
+      closeOkrModal();
+      alert('Meta atualizada com sucesso!');
+    } catch (err: any) {
+      alert('Erro ao atualizar a meta: ' + err.message);
+    } finally {
+      setSavingOkr(false);
+    }
+  };
+
+  const handleDeleteOkr = async (okr: ExecutiveOkr) => {
+    if (!window.confirm(`Excluir a meta "${okr.title}"? Esta aÃ§Ã£o nÃ£o pode ser desfeita.`)) return;
+
+    try {
+      if (!okr.id.startsWith('okr-')) {
+        const { error } = await supabase.from('executive_okrs').delete().eq('id', okr.id);
+        if (error) throw error;
+      }
+      setOkrs((prev) => prev.filter((item) => item.id !== okr.id));
+    } catch (err: any) {
+      alert('Erro ao excluir a meta: ' + err.message);
     }
   };
 
@@ -420,6 +517,12 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
     loadData();
   };
 
+  const openApproval = (payment: PaymentRequest, mode: 'aprovar' | 'recusar') => {
+    setApprovalMode(mode);
+    setApprovalNotes('');
+    setApprovalPayment(payment);
+  };
+
   // Executive Direct Approval
   const handleDirectApprove = async () => {
     if (!approvalPayment || !currentEmployee) return;
@@ -471,6 +574,57 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
       loadData();
     } catch (err: any) {
       alert('Erro ao aprovar: ' + err.message);
+    } finally {
+      setApproving(false);
+    }
+  };
+
+  const handleDirectReject = async () => {
+    if (!approvalPayment || !currentEmployee) return;
+    if (!approvalNotes.trim()) {
+      alert('Informe o motivo da recusa.');
+      return;
+    }
+
+    setApproving(true);
+    try {
+      const { error } = await supabase
+        .from('payment_requests')
+        .update({
+          status: 'rejeitado',
+          rejection_reason: approvalNotes.trim(),
+          locked: true,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', approvalPayment.id);
+
+      if (error) throw error;
+
+      await supabase.from('payment_request_logs').insert({
+        payment_request_id: approvalPayment.id,
+        employee_id: currentEmployee.id,
+        action: 'rejeicao',
+        title: 'Orçamento recusado pela Diretoria',
+        description: `${currentEmployee.name} recusou o orçamento. Motivo: ${approvalNotes.trim()}`,
+      });
+
+      if (approvalPayment.created_by) {
+        await supabase.from('notifications').insert({
+          employee_id: approvalPayment.created_by,
+          type: 'payment',
+          title: `Orçamento recusado pela Diretoria: ${approvalPayment.title}`,
+          subtitle: `Motivo: ${approvalNotes.trim()}`,
+          target_view: 'payments',
+          read: false,
+          metadata: { payment_id: approvalPayment.id, action: 'rejected' },
+        });
+      }
+
+      alert('Orçamento recusado.');
+      setApprovalPayment(null);
+      loadData();
+    } catch (err: any) {
+      alert('Erro ao recusar: ' + err.message);
     } finally {
       setApproving(false);
     }
@@ -743,7 +897,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
 
               {canManageExecutive && (
                 <button
-                  onClick={() => setShowOkrModal(true)}
+                  onClick={openCreateOkr}
                   className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-purple-600/30 transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
@@ -819,6 +973,26 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
                         className="px-2.5 py-1 bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 rounded-lg font-bold"
                       >
                         100%
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditOkr(okr)}
+                        aria-label={`Editar meta: ${okr.title}`}
+                        title="Editar meta"
+                        className="p-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-lg text-slate-300 hover:text-purple-300 hover:border-purple-500/50"
+                      >
+                        <PenLine className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteOkr(okr)}
+                        aria-label={`Excluir meta: ${okr.title}`}
+                        title="Excluir meta"
+                        className="p-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-lg text-slate-300 hover:text-red-300 hover:border-red-500/50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -985,12 +1159,20 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
                         </span>
                       </div>
 
-                      <button
-                        onClick={() => setApprovalPayment(p)}
-                        className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <PenLine className="w-3.5 h-3.5" /> Aprovar Agora
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => openApproval(p, 'recusar')}
+                          className="px-3 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" /> Recusar
+                        </button>
+                        <button
+                          onClick={() => openApproval(p, 'aprovar')}
+                          className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <PenLine className="w-3.5 h-3.5" /> Aprovar Agora
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1368,7 +1550,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
       {showOkrModal && (
         <div
           className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
-          onClick={() => setShowOkrModal(false)}
+          onClick={closeOkrModal}
         >
           <div
             className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4"
@@ -1377,9 +1559,9 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
             <div className="flex items-center justify-between pb-3 border-b border-[#172545]">
               <h2 className="text-base font-bold text-white flex items-center gap-2 text-purple-400">
                 <Target className="w-5 h-5" />
-                Novo OKR Estratégico ({selectedCycle})
+                {editingOkr ? 'Editar meta estratégica' : `Novo OKR estratégico (${selectedCycle})`}
               </h2>
-              <button onClick={() => setShowOkrModal(false)} className="text-slate-400 hover:text-white">
+              <button onClick={closeOkrModal} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1456,7 +1638,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
               <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
-                  onClick={() => setShowOkrModal(false)}
+                  onClick={closeOkrModal}
                   className="px-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-300"
                 >
                   Cancelar
@@ -1466,7 +1648,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
                   disabled={savingOkr}
                   className="px-5 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-600/30 transition-all disabled:opacity-50"
                 >
-                  {savingOkr ? 'Salvando...' : 'Criar OKR'}
+                  {savingOkr ? 'Salvando...' : editingOkr ? 'Salvar alterações' : 'Criar OKR'}
                 </button>
               </div>
             </form>

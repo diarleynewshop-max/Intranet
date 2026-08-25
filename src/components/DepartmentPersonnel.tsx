@@ -139,6 +139,7 @@ export function DepartmentPersonnel({
   const [epiNotes, setEpiNotes] = useState('');
   const [savingEpi, setSavingEpi] = useState(false);
   const [signingEpi, setSigningEpi] = useState<DpEpiAssignment | null>(null);
+  const [epiTermsAccepted, setEpiTermsAccepted] = useState(false);
   const [viewingTermEpi, setViewingTermEpi] = useState<DpEpiAssignment | null>(null);
   const [epiFilterTab, setEpiFilterTab] = useState<'todos' | 'pendentes' | 'assinados'>('todos');
   const [epiSearch, setEpiSearch] = useState('');
@@ -614,19 +615,25 @@ export function DepartmentPersonnel({
   // 2. Sign EPI Term
   const handleSignEpi = async (signatureDataUrl: string) => {
     if (!signingEpi) return;
+    if (!epiTermsAccepted) {
+      alert('Confirme a leitura do termo antes de assinar.');
+      return;
+    }
     try {
       await supabase
         .from('dp_epi_assignments')
         .update({
           signature_url: signatureDataUrl,
           signed_at: new Date().toISOString(),
+          acceptance_text: 'Li e declaro ciência das responsabilidades e do uso correto do EPI.',
+          accepted_at: new Date().toISOString(),
         })
         .eq('id', signingEpi.id);
 
       setEpis((prev) =>
         prev.map((e) =>
           e.id === signingEpi.id
-            ? { ...e, signature_url: signatureDataUrl, signed_at: new Date().toISOString() }
+            ? { ...e, signature_url: signatureDataUrl, signed_at: new Date().toISOString(), acceptance_text: 'Li e declaro ciência das responsabilidades e do uso correto do EPI.', accepted_at: new Date().toISOString() }
             : e
         )
       );
@@ -1733,7 +1740,7 @@ export function DepartmentPersonnel({
                           <div className="flex items-center gap-2">
                             {isRecipient ? (
                               <button
-                                onClick={() => setSigningEpi(e)}
+                                onClick={() => { setEpiTermsAccepted(false); setSigningEpi(e); }}
                                 className="px-4 py-2.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-teal-600/30 flex items-center gap-1.5 transition-all animate-pulse"
                               >
                                 <PenLine className="w-4 h-4" />
@@ -2382,11 +2389,17 @@ export function DepartmentPersonnel({
               </p>
               <ul className="list-disc pl-4 space-y-1 text-slate-400">
                 <li>Utilizá-lo estritamente durante a realização das minhas atividades funcionais;</li>
-                <li>Zelar por sua guarda, higienização e adequada conservação;</li>
+                <li>Zelar por sua guarda, conservação e limpeza simples;</li>
                 <li>Comunicar imediatamente qualquer alteração, dano ou desgaste que o torne impróprio;</li>
                 <li>Devolver o equipamento quando da rescisão do contrato de trabalho ou substituição.</li>
               </ul>
+              <p className="text-slate-500">A empresa permanece responsável pelo fornecimento gratuito, higienização técnica, manutenção e substituição conforme a NR-06.</p>
             </div>
+
+            <label className="flex items-start gap-2 rounded-xl border border-[#1e2d54] p-3 text-xs text-slate-200 cursor-pointer">
+              <input type="checkbox" checked={epiTermsAccepted} onChange={(event) => setEpiTermsAccepted(event.target.checked)} className="mt-0.5" />
+              <span>Li e declaro ciência das responsabilidades acima e do uso correto do EPI.</span>
+            </label>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-2">

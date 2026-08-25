@@ -190,27 +190,30 @@ export function TermsModal({ isOpen, onClose }: ModalProps) {
         </div>
 
         <div className="p-6 overflow-y-auto space-y-4 text-sm leading-relaxed text-slate-300">
-          <p className="text-xs text-slate-400">Última atualização: 20 de Agosto de 2026</p>
+          <p className="text-xs text-slate-400">Versão 2026.08.25 — Última atualização: 25 de Agosto de 2026</p>
 
           <h3 className="text-base font-bold text-white">1. Aceitação dos Termos</h3>
           <p>
-            Ao utilizar o <strong>Órbita Intranet</strong>, você concorda com estes termos de serviço e com a nossa Política de Privacidade e LGPD.
+            O acesso ao <strong>Órbita Intranet</strong> exige aceite expresso da versão vigente destes termos, da Política de Segurança e da Política de Privacidade. O aceite é registrado por usuário, versão, data e hora.
           </p>
 
           <h3 className="text-base font-bold text-white">2. Propósito da Aplicação</h3>
           <p>
-            O <strong>Órbita Intranet</strong> é um ambiente de colaboração empresarial destinado a funcionários e gestores para consulta de comunicados oficiais, chat interno corporativo, formulários, assinaturas e sincronização de agenda corporativa com o Google Calendar.
+            O <strong>Órbita Intranet</strong> é ambiente corporativo para comunicados, colaboração, documentos, assinaturas, agenda e gestão operacional. O acesso é pessoal, revogável e destinado às atividades autorizadas pela empresa.
           </p>
 
           <h3 className="text-base font-bold text-white">3. Responsabilidades do Usuário</h3>
           <p>
-            O usuário se compromete a utilizar o sistema de forma ética, não compartilhando credenciais de acesso e mantendo o sigilo das informações empresariais contidas na plataforma.
+            O usuário deve manter suas credenciais sob sigilo, usar informações verdadeiras, respeitar colegas e proteger informações empresariais. É proibido compartilhar senha, divulgar documentos sem autorização, praticar fraude, assédio, ofensa, instalar software não autorizado ou usar o sistema para atividade ilícita.
           </p>
 
-          <h3 className="text-base font-bold text-white">4. Revogação de Acesso</h3>
+          <h3 className="text-base font-bold text-white">4. Segurança, registros e ativos</h3>
           <p>
-            O colaborador pode revogar o acesso do aplicativo à sua conta Google a qualquer momento tanto pelo painel da Intranet quanto diretamente na página de Segurança da Conta Google.
+            A empresa pode manter logs e evidências necessários à segurança, continuidade e auditoria, de forma proporcional e transparente. Perda, furto, dano ou acesso indevido deve ser comunicado imediatamente. Ativos corporativos são entregues por termo individual; não há desconto automático ou transferência do risco normal da atividade ao colaborador.
           </p>
+
+          <h3 className="text-base font-bold text-white">5. Apuração e acesso</h3>
+          <p>Violações serão apuradas antes de qualquer medida, observando a legislação, proporcionalidade e instrumentos coletivos aplicáveis. O acesso pode ser suspenso para segurança ou encerrado no desligamento.</p>
         </div>
 
         <div className="px-6 py-3 border-t border-[#172545] bg-[#070d1e] flex justify-end">

@@ -921,6 +921,8 @@ export interface DpEpiAssignment {
   status: 'em_uso' | 'devolvido' | 'danificado' | 'descartado';
   signature_url?: string | null;
   signed_at?: string | null;
+  acceptance_text?: string | null;
+  accepted_at?: string | null;
   notes?: string | null;
   created_by?: string | null;
   created_at: string;
@@ -967,9 +969,11 @@ export interface ItAsset {
   id: string;
   asset_tag: string;
   name: string;
-  type: 'notebook' | 'desktop' | 'monitor' | 'celular' | 'chip' | 'impressora' | 'rede' | 'outro';
+  type: 'notebook' | 'desktop' | 'monitor' | 'celular' | 'chip' | 'impressora' | 'rede' | 'ferramenta' | 'chave' | 'outro';
   brand_model?: string | null;
   serial_number?: string | null;
+  imei?: string | null;
+  asset_metadata?: Record<string, unknown>;
   assigned_to?: string | null;
   company_id?: string | null;
   status: 'em_uso' | 'disponivel' | 'manutencao' | 'descartado';
@@ -979,6 +983,49 @@ export interface ItAsset {
   updated_at?: string;
   assigned_employee?: Employee | null;
   company?: Company | null;
+}
+
+export interface PolicyDocument {
+  key: 'terms_of_use' | 'security_policy' | 'privacy_policy';
+  title: string;
+  version: string;
+  content: string;
+  active: boolean;
+  published_at: string;
+}
+
+export interface ItAssetCustodyTerm {
+  id: string;
+  asset_id: string;
+  kind: 'entrega' | 'devolucao';
+  status: 'rascunho' | 'assinado' | 'devolvido' | 'cancelado';
+  recipient_employee_id?: string | null;
+  recipient_name: string;
+  recipient_cpf: string;
+  issuer_employee_id: string;
+  parent_term_id?: string | null;
+  asset_snapshot: Record<string, any>;
+  accessories: string[];
+  condition_notes?: string | null;
+  declaration_confirmed: boolean;
+  signature_path?: string | null;
+  signed_at?: string | null;
+  pdf_path?: string | null;
+  pdf_hash?: string | null;
+  template_version: string;
+  created_at: string;
+  finalized_at?: string | null;
+  asset?: ItAsset | null;
+  issuer?: Employee | null;
+}
+
+export interface ItAssetTermEvidence {
+  id: string;
+  term_id: string;
+  label: string;
+  file_path: string;
+  mime_type: 'image/jpeg' | 'image/png' | 'image/webp';
+  created_at: string;
 }
 
 export interface ItSystemStatus {

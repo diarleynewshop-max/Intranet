@@ -30,6 +30,7 @@ const NotificationsModal = lazy(() => import('@/components/NotificationsModal').
 const PrivacyPolicyModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.PrivacyPolicyModal })));
 const LgpdModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.LgpdModal })));
 const TermsModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.TermsModal })));
+const PolicyAcceptanceGate = lazy(() => import('@/components/PolicyAcceptanceGate').then((m) => ({ default: m.PolicyAcceptanceGate })));
 const EmployeeAchievements = lazy(() => import('@/components/EmployeeAchievements').then((m) => ({ default: m.EmployeeAchievements })));
 const TrainingsLMS = lazy(() => import('@/components/TrainingsLMS').then((m) => ({ default: m.TrainingsLMS })));
 
@@ -89,6 +90,7 @@ function App() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [policiesAccepted, setPoliciesAccepted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [roleAccessVersion, setRoleAccessVersion] = useState(0);
@@ -310,6 +312,7 @@ function App() {
         setRoleAccessVersion((version) => version + 1);
         setCurrentEmployee(null);
         setIsAuthenticated(false);
+        setPoliciesAccepted(false);
         setEmployees([]);
         auditedAccessTokenRef.current = null;
         setLoading(false);
@@ -365,6 +368,7 @@ function App() {
       setAuthNotice(null);
       await loadRoleAccessSettings();
       setCurrentEmployee(active_emp);
+      setPoliciesAccepted(false);
       setEditName(active_emp.name);
       setEditDept(active_emp.department);
       setEditPosition(active_emp.position || '');
@@ -465,6 +469,7 @@ function App() {
     setRoleAccessVersion((version) => version + 1);
     setCurrentEmployee(null);
     setIsAuthenticated(false);
+    setPoliciesAccepted(false);
   };
 
   const handleMarkAsRead = async (id: string) => {
@@ -695,6 +700,10 @@ function App() {
 
   if (!isAuthenticated || !currentEmployee) {
     return <Login initialMessage={authNotice} />;
+  }
+
+  if (!policiesAccepted) {
+    return <Suspense fallback={<ModuleLoadingSkeleton />}><PolicyAcceptanceGate currentEmployee={currentEmployee} onAccepted={() => setPoliciesAccepted(true)} /></Suspense>;
   }
 
   return (

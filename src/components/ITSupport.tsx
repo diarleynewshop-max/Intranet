@@ -27,8 +27,10 @@ import {
   type ItTicketMessage,
   type ItAsset,
   type ItSystemStatus,
+  type ItAssetCustodyTerm,
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
+import { AssetCustodyModal, AssetTermActions } from './AssetCustodyModal';
 
 interface ITSupportProps {
   currentEmployee: Employee | null;
@@ -129,9 +131,11 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
   const [newAssetType, setNewAssetType] = useState<ItAsset['type']>('notebook');
   const [newAssetModel, setNewAssetModel] = useState('');
   const [newAssetSerial, setNewAssetSerial] = useState('');
-  const [newAssetAssignee, setNewAssetAssignee] = useState('');
   const [newAssetCompany, setNewAssetCompany] = useState('');
   const [savingAsset, setSavingAsset] = useState(false);
+  const [assetTerms, setAssetTerms] = useState<ItAssetCustodyTerm[]>([]);
+  const [custodyAsset, setCustodyAsset] = useState<ItAsset | null>(null);
+  const [returningTerm, setReturningTerm] = useState<ItAssetCustodyTerm | null>(null);
 
   // Status Page State
   const [systemStatuses, setSystemStatuses] = useState<ItSystemStatus[]>([]);
@@ -151,6 +155,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
         { data: companiesData },
         { data: assetsData },
         { data: statusData },
+        { data: termsData },
       ] = await Promise.all([
         supabase
           .from('it_tickets')
@@ -162,11 +167,13 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           .select('*, assigned_employee:employees!assigned_to(*), company:companies(*)')
           .order('created_at', { ascending: false }),
         supabase.from('it_system_status').select('*').order('category'),
+        supabase.from('it_asset_custody_terms').select('*, asset:it_assets(*), issuer:employees!issuer_employee_id(*)').order('created_at', { ascending: false }),
       ]);
 
       if (ticketsData) setTickets(ticketsData as ItTicket[]);
       if (companiesData) setCompanies(companiesData as Company[]);
       if (assetsData) setAssets(assetsData as ItAsset[]);
+      if (termsData) setAssetTerms(termsData as ItAssetCustodyTerm[]);
       if (statusData && statusData.length > 0) {
         setSystemStatuses(statusData as ItSystemStatus[]);
       } else {
@@ -413,9 +420,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           type: newAssetType,
           brand_model: newAssetModel.trim() || null,
           serial_number: newAssetSerial.trim() || null,
-          assigned_to: newAssetAssignee || null,
+          assigned_to: null,
           company_id: newAssetCompany || null,
-          status: newAssetAssignee ? 'em_uso' : 'disponivel',
+          status: 'disponivel',
         })
         .select('*, assigned_employee:employees!assigned_to(*), company:companies(*)')
         .single();
@@ -428,7 +435,6 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       setNewAssetName('');
       setNewAssetModel('');
       setNewAssetSerial('');
-      setNewAssetAssignee('');
       alert('Ativo de TI cadastrado com sucesso!');
     } catch (err: any) {
       alert('Erro ao cadastrar ativo: ' + err.message);
@@ -468,6 +474,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       );
     });
   }, [assets, assetSearch]);
+
+  const activeTermByAsset = useMemo(() => {
+    const terms = new Map<string, ItAssetCustodyTerm>();
+    assetTerms.filter((term) => term.kind === 'entrega' && term.status === 'assinado').forEach((term) => terms.set(term.asset_id, term));
+    return terms;
+  }, [assetTerms]);
 
   // Status Page counters
   const openTicketsCount = tickets.filter((t) => t.status === 'aberto' || t.status === 'em_atendimento').length;
@@ -792,7 +804,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredAssets.map((asset) => (
+            {filteredAssets.map((asset) => {
+              const activeTerm = activeTermByAsset.get(asset.id);
+              return (
               <div
                 key={asset.id}
                 className="bg-[#0b1428] border border-[#172545] rounded-2xl p-5 shadow-lg space-y-4 hover:border-blue-500/30 transition-all"
@@ -844,8 +858,14 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     </div>
                   )}
                 </div>
+                {canManageIT && (
+                  <div className="flex items-center justify-between gap-2 border-t border-[#172545] pt-3">
+                    {activeTerm ? <><span className="text-[11px] font-semibold text-emerald-300">Termo ativo: {activeTerm.recipient_name}</span><AssetTermActions term={activeTerm} /><button onClick={() => { setCustodyAsset(asset); setReturningTerm(activeTerm); }} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white">Registrar devolução</button></> : <button onClick={() => { setCustodyAsset(asset); setReturningTerm(null); }} disabled={asset.status === 'manutencao' || asset.status === 'descartado'} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Entregar e gerar termo</button>}
+                  </div>
+                )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1204,6 +1224,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     <option value="celular">Smartphone / Celular</option>
                     <option value="chip">Chip 4G / Linha</option>
                     <option value="impressora">Impressora</option>
+                    <option value="rede">Equipamento de Rede</option>
+                    <option value="ferramenta">Ferramenta</option>
+                    <option value="chave">Chave</option>
                     <option value="outro">Outro Periférico</option>
                   </select>
                 </div>
@@ -1244,22 +1267,8 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Atribuir ao Colaborador
-                </label>
-                <select
-                  value={newAssetAssignee}
-                  onChange={(e) => setNewAssetAssignee(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
-                >
-                  <option value="">Nenhum (Disponível em Estoque)</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.name} ({emp.department})
-                    </option>
-                  ))}
-                </select>
+              <div className="rounded-xl border border-blue-500/25 bg-blue-950/20 p-3 text-xs text-blue-100">
+                A vinculação a uma pessoa é feita somente em <strong>Entregar e gerar termo</strong>, após fotos, identificação e assinatura presencial.
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
@@ -1339,6 +1348,16 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             </div>
           </div>
         </div>
+      )}
+      {custodyAsset && currentEmployee && (
+        <AssetCustodyModal
+          asset={custodyAsset}
+          currentEmployee={currentEmployee}
+          employees={employees}
+          previousTerm={returningTerm}
+          onClose={() => { setCustodyAsset(null); setReturningTerm(null); }}
+          onDone={() => { setCustodyAsset(null); setReturningTerm(null); loadData(); alert('Termo assinado, armazenado e pronto para impressão em PDF.'); }}
+        />
       )}
     </div>
   );
