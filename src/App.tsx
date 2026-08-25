@@ -26,6 +26,7 @@ const Benefits = lazy(() => import('@/components/Benefits').then((m) => ({ defau
 const ExecutiveBoard = lazy(() => import('@/components/ExecutiveBoard').then((m) => ({ default: m.ExecutiveBoard })));
 const RiskManagement = lazy(() => import('@/components/RiskManagement').then((m) => ({ default: m.RiskManagement })));
 const ITSupport = lazy(() => import('@/components/ITSupport').then((m) => ({ default: m.ITSupport })));
+const AssetTerms = lazy(() => import('@/components/AssetTerms').then((m) => ({ default: m.AssetTerms })));
 const NotificationsModal = lazy(() => import('@/components/NotificationsModal').then((m) => ({ default: m.NotificationsModal })));
 const PrivacyPolicyModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.PrivacyPolicyModal })));
 const LgpdModal = lazy(() => import('@/components/LegalModals').then((m) => ({ default: m.LgpdModal })));
@@ -46,6 +47,7 @@ export type View =
   | 'executive'
   | 'gris'
   | 'it'
+  | 'asset_terms'
   | 'forms'
   | 'chat'
   | 'employees'
@@ -805,6 +807,10 @@ function App() {
 
             {view === 'it' && (
               <ITSupport currentEmployee={currentEmployee} employees={employees} />
+            )}
+
+            {view === 'asset_terms' && (
+              <AssetTerms currentEmployee={currentEmployee} employees={employees} />
             )}
 
             {view === 'forms' && <Forms currentEmployee={currentEmployee} />}

@@ -54,6 +54,7 @@ export type ViewAccessKey =
   | 'executive'
   | 'gris'
   | 'it'
+  | 'asset_terms'
   | 'forms'
   | 'chat'
   | 'employees'
@@ -73,6 +74,7 @@ export const roleAccessViewOptions: Array<{ key: ViewAccessKey; label: string; g
   { key: 'executive', label: 'Diretoria', group: 'Gestao' },
   { key: 'gris', label: 'Gestao de Riscos', group: 'Gestao' },
   { key: 'it', label: 'TI & Suporte', group: 'Operacao' },
+  { key: 'asset_terms', label: 'Termos Patrimoniais', group: 'Operacao' },
   { key: 'forms', label: 'Formularios & Arquivos', group: 'Operacao' },
   { key: 'employees', label: 'Funcionarios', group: 'Operacao' },
   { key: 'companies', label: 'Empresas & Lojas', group: 'Operacao' },
@@ -138,6 +140,8 @@ function defaultViewAccess(role: EmployeeRole, view: ViewAccessKey): boolean {
     case 'gris':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'companies':
+      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
+    case 'asset_terms':
       return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     default:
       return true;

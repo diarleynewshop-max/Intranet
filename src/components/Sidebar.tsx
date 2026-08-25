@@ -26,6 +26,7 @@ import {
   GraduationCap,
   Moon,
   Sun,
+  ClipboardSignature,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -170,6 +171,7 @@ export function Sidebar({
 
     // Operações e Tecnologia
     const operationsItems: NavItem[] = [
+      { id: 'asset_terms', label: 'Termos Patrimoniais', shortLabel: 'Termos', icon: ClipboardSignature, desc: 'Entrega, devolução e PDFs de ativos' },
       { id: 'it', label: 'TI & Suporte Técnico', shortLabel: 'TI', icon: Headphones, desc: 'Chamados e inventário de TI' },
       { id: 'forms', label: 'Formulários & Arquivos', shortLabel: 'Formulários', icon: FileText, desc: 'Repositório e assinaturas' },
       { id: 'employees', label: 'Funcionários', shortLabel: 'Equipe', icon: Users, desc: 'Diretório e organograma' },
