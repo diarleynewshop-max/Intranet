@@ -21,6 +21,10 @@ import {
   Smartphone,
   History,
   Layers,
+  ShieldCheck,
+  UserCheck,
+  ClipboardSignature,
+  PackageCheck,
 } from 'lucide-react';
 import {
   supabase,
@@ -1036,20 +1040,23 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               const activeCycle = activeCycleByAsset.get(asset.id);
               const activeTerm = activeTermByAsset.get(asset.id);
               const isShared = asset.allocation_type === 'compartilhado';
-              const hasActiveTerm = Boolean(activeCycle && activeTerm && asset.status === 'em_uso');
+              const hasActiveTerm = Boolean(activeCycle && activeCycle.status === 'em_posse' && activeTerm);
+              const holderName = activeCycle?.recipient_name || activeTerm?.recipient_name || asset.assigned_employee?.name;
 
               return (
               <div
                 key={asset.id}
                 className={`bg-[#0b1428] border rounded-2xl p-5 shadow-lg space-y-4 transition-all ${
-                  isShared
+                  hasActiveTerm
+                    ? 'border-emerald-500/40 bg-gradient-to-b from-emerald-950/10 to-[#0b1428]'
+                    : isShared
                     ? 'border-[#1e2d54] hover:border-emerald-500/40'
                     : 'border-[#172545] hover:border-blue-500/30'
                 }`}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={`p-2.5 bg-[#070d1e] rounded-xl border ${isShared ? 'border-emerald-500/30 text-emerald-400' : 'border-[#1e2d54] text-blue-400'}`}>
+                    <div className={`p-2.5 bg-[#070d1e] rounded-xl border ${hasActiveTerm ? 'border-emerald-500/40 text-emerald-400' : isShared ? 'border-emerald-500/30 text-emerald-400' : 'border-[#1e2d54] text-blue-400'}`}>
                       {asset.type === 'celular' ? <Smartphone className="w-5 h-5" /> : <Laptop className="w-5 h-5" />}
                     </div>
                     <div>
@@ -1073,7 +1080,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                         ) : (
                           <span
                             className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                              isShared
+                              hasActiveTerm
+                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                : isShared
                                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                                 : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                             }`}
@@ -1086,19 +1095,32 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     </div>
                   </div>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                      asset.status === 'em_uso'
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                      hasActiveTerm
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 flex items-center gap-1'
+                        : asset.status === 'em_uso'
                         ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                         : asset.status === 'disponivel'
                         ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
                         : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
                     }`}
                   >
-                    {asset.status === 'em_uso' ? 'Em Uso' : asset.status === 'disponivel' ? 'Disponível' : 'Manutenção'}
+                    {hasActiveTerm ? (
+                      <>
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>Em Uso (Termo Assinado)</span>
+                      </>
+                    ) : asset.status === 'em_uso' ? (
+                      'Em Uso'
+                    ) : asset.status === 'disponivel' ? (
+                      'Disponível'
+                    ) : (
+                      'Manutenção'
+                    )}
                   </span>
                 </div>
 
-                <div className="bg-[#070d1e] rounded-xl p-3 border border-[#1e2d54] space-y-1.5 text-xs">
+                <div className="bg-[#070d1e] rounded-xl p-3 border border-[#1e2d54] space-y-2 text-xs">
                   <div className="flex justify-between text-slate-400">
                     <span>Modelo:</span>
                     <span className="text-slate-200 font-medium">{asset.brand_model || 'Não informado'}</span>
@@ -1109,22 +1131,18 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                   </div>
                   <div className="flex justify-between items-center text-slate-400">
                     <span>Dono / Titular:</span>
-                    {canManageIT && !hasActiveTerm && !isShared ? (
-                      <select
-                        value={asset.assigned_to || ''}
-                        onChange={(e) => handleChangeAssetOwner(asset, e.target.value)}
-                        className="bg-[#070d1e] border border-[#1e2d54] text-xs text-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-500 max-w-[170px]"
-                      >
-                        <option value="">Sem titular / Livre</option>
-                        {employees.map((emp) => (
-                          <option key={emp.id} value={emp.id}>
-                            {emp.name} ({emp.role})
-                          </option>
-                        ))}
-                      </select>
+                    {hasActiveTerm ? (
+                      <span className="font-bold text-emerald-300 flex items-center gap-1.5">
+                        <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{holderName}</span>
+                      </span>
+                    ) : isShared ? (
+                      <span className="font-semibold text-emerald-300">
+                        Pool Diário / Rotativo
+                      </span>
                     ) : (
-                      <span className={`font-semibold ${isShared ? 'text-emerald-300' : (asset.assigned_employee ? 'text-blue-300' : 'text-slate-400')}`}>
-                        {isShared ? 'Pool Diário / Rotativo' : (asset.assigned_employee ? asset.assigned_employee.name : 'Disponível / Sem vínculo')}
+                      <span className="text-slate-400 italic text-[11px]">
+                        Disponível (Exige termo assinado)
                       </span>
                     )}
                   </div>
@@ -1158,7 +1176,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 </div>
 
                 {canManageIT && (
-                  <div className="flex items-center justify-between gap-2 border-t border-[#172545] pt-3">
+                  <div className="border-t border-[#172545] pt-3">
                     {isShared ? (
                       <div className="w-full flex items-center gap-2">
                         <button
@@ -1177,41 +1195,37 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                           🔒 Fixo
                         </button>
                       </div>
-                    ) : (
-                      hasActiveTerm ? (
-                        <>
-                          <span className="text-[11px] font-semibold text-emerald-300 truncate max-w-[130px]" title={activeCycle?.recipient_name || activeTerm?.recipient_name}>
-                            {activeCycle?.recipient_name || activeTerm?.recipient_name}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            {activeTerm && <AssetTermActions term={activeTerm} />}
-                            <button
-                              onClick={() => { setCustodyAsset(asset); setSelectedCustodyCycle(activeCycle || null); }}
-                              className="rounded-lg bg-amber-600 hover:bg-amber-500 px-3 py-2 text-xs font-bold text-white transition-all cursor-pointer"
-                            >
-                              Devolver
-                            </button>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="w-full flex items-center gap-2">
-                          <button
-                            onClick={() => { setCustodyAsset(asset); setSelectedCustodyCycle(null); }}
-                            disabled={asset.status === 'manutencao' || asset.status === 'descartado'}
-                            className="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-40 transition-all cursor-pointer"
-                          >
-                            Entregar e gerar termo
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleAssetAllocation(asset)}
-                            title="Mudar alocação para Pool Compartilhado"
-                            className="py-2 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-emerald-400 hover:text-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
-                          >
-                            🔄 Pool
-                          </button>
+                    ) : hasActiveTerm ? (
+                      <div className="w-full flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          {activeTerm && <AssetTermActions term={activeTerm} />}
                         </div>
-                      )
+                        <button
+                          onClick={() => { setCustodyAsset(asset); setSelectedCustodyCycle(activeCycle || null); }}
+                          className="rounded-xl bg-amber-600 hover:bg-amber-500 px-3.5 py-2 text-xs font-bold text-white transition-all cursor-pointer shadow-md flex items-center gap-1"
+                        >
+                          Devolver
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="w-full flex items-center gap-2">
+                        <button
+                          onClick={() => { setCustodyAsset(asset); setSelectedCustodyCycle(null); }}
+                          disabled={asset.status === 'manutencao' || asset.status === 'descartado'}
+                          className="flex-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-3.5 py-2.5 text-xs font-bold text-white disabled:opacity-40 transition-all cursor-pointer shadow-md flex items-center justify-center gap-1.5"
+                        >
+                          <ClipboardSignature className="w-4 h-4" />
+                          <span>Entregar e assinar termo</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAssetAllocation(asset)}
+                          title="Mudar alocação para Pool Compartilhado"
+                          className="py-2.5 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-emerald-400 hover:text-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+                        >
+                          🔄 Pool
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}

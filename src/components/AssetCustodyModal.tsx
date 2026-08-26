@@ -321,10 +321,14 @@ export function AssetCustodyModal({ asset, currentEmployee, employees, custodyCy
   const kind = custodyCycle ? 'devolucao' : 'entrega';
   const isReturn = kind === 'devolucao';
   const requirements = photoRequirements[asset.type];
-  const [recipientMode, setRecipientMode] = useState<'employee' | 'manual'>(custodyCycle?.recipient_employee_id ? 'employee' : 'manual');
-  const [employeeId, setEmployeeId] = useState(custodyCycle?.recipient_employee_id || '');
-  const [name, setName] = useState(custodyCycle?.recipient_name || '');
-  const [cpf, setCpf] = useState(custodyCycle?.recipient_cpf || '');
+  const initialEmpId = custodyCycle?.recipient_employee_id || asset.assigned_to || '';
+  const initialEmp = employees.find((e) => e.id === initialEmpId);
+  const [recipientMode, setRecipientMode] = useState<'employee' | 'manual'>(
+    employees.length > 0 ? 'employee' : (custodyCycle?.recipient_employee_id ? 'employee' : 'manual')
+  );
+  const [employeeId, setEmployeeId] = useState(initialEmpId);
+  const [name, setName] = useState(custodyCycle?.recipient_name || initialEmp?.name || '');
+  const [cpf, setCpf] = useState(custodyCycle?.recipient_cpf || initialEmp?.cpf || '');
   const [details, setDetails] = useState<AssetDetails>({ brand_model: asset.brand_model || '', serial_number: asset.serial_number || '', imei: asset.imei || '', serial_not_applicable: false, asset_metadata: { ...(asset.asset_metadata || {}) } });
   const [accessories, setAccessories] = useState<string[]>([]);
   const [accessoryInput, setAccessoryInput] = useState('');
