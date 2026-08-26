@@ -585,6 +585,16 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
     }
   };
 
+  // Helper: Generate Instant Órbita Meet Link
+  const handleGenerateOrbitaMeetLink = () => {
+    const randomCode = Math.random().toString(36).substring(2, 7);
+    const meetUrl = `https://meet.jit.si/orbita-agenda-${Date.now().toString(36)}-${randomCode}`;
+    setForm((prev) => ({
+      ...prev,
+      location: meetUrl,
+    }));
+  };
+
   // Create Event Form Submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1259,9 +1269,33 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                           </span>
                         </span>
                         {e.location && (
-                          <span className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-cyan-400" />
-                            {e.location}
+                          <span className="flex items-center gap-1.5 flex-wrap">
+                            {e.location.includes('http') || e.location.toLowerCase().includes('meet') ? (
+                              <Video className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+                            )}
+                            <span>
+                              {e.location.includes('meet.jit.si') ? 'Vídeo — Órbita Meet' : e.location}
+                            </span>
+                            {e.location.startsWith('http') && (
+                              <a
+                                href={
+                                  e.location.includes('meet.jit.si')
+                                    ? `${e.location}#userInfo.displayName="${encodeURIComponent(
+                                        currentEmployee?.name || 'Colaborador Órbita'
+                                      )}"`
+                                    : e.location
+                                }
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(evt) => evt.stopPropagation()}
+                                className="ml-1 px-2 py-0.5 bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white rounded-md text-[10px] font-bold border border-blue-500/40 inline-flex items-center gap-1 transition-all"
+                              >
+                                <Video className="w-3 h-3" />
+                                Entrar no Meet
+                              </a>
+                            )}
                           </span>
                         )}
                       </div>
@@ -1447,23 +1481,32 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
 
                       {/* Location / Meeting link */}
                       {ev.location && (
-                        <div className="flex items-center gap-2 text-xs text-slate-300 bg-[#0b1428] px-3.5 py-2.5 rounded-xl border border-[#172545]">
-                          {ev.location.toLowerCase().includes('meet') ||
-                          ev.location.toLowerCase().includes('zoom') ||
-                          ev.location.toLowerCase().includes('http') ? (
-                            <Video className="w-4 h-4 text-emerald-400 shrink-0" />
-                          ) : (
-                            <MapPin className="w-4 h-4 text-cyan-400 shrink-0" />
-                          )}
-                          <span className="font-medium">{ev.location}</span>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-slate-300 bg-[#0b1428] p-3 rounded-xl border border-[#172545]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {ev.location.toLowerCase().includes('meet') ||
+                            ev.location.toLowerCase().includes('zoom') ||
+                            ev.location.toLowerCase().includes('http') ? (
+                              <Video className="w-4 h-4 text-emerald-400 shrink-0" />
+                            ) : (
+                              <MapPin className="w-4 h-4 text-cyan-400 shrink-0" />
+                            )}
+                            <span className="font-medium truncate">{ev.location}</span>
+                          </div>
                           {ev.location.startsWith('http') && (
                             <a
-                              href={ev.location}
+                              href={
+                                ev.location.includes('meet.jit.si')
+                                  ? `${ev.location}#userInfo.displayName="${encodeURIComponent(
+                                      currentEmployee?.name || 'Colaborador Órbita'
+                                    )}"`
+                                  : ev.location
+                              }
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="ml-auto text-blue-400 hover:underline flex items-center gap-1 font-semibold text-[11px]"
+                              className="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/30 flex items-center justify-center gap-1.5 transition-all shrink-0 cursor-pointer"
                             >
-                              Abrir link <ExternalLink className="w-3 h-3" />
+                              <Video className="w-3.5 h-3.5" />
+                              Entrar no Órbita Meet
                             </a>
                           )}
                         </div>
@@ -1766,39 +1809,61 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                 </div>
               </div>
 
-              {/* Location or Link */}
+              {/* Location or Link with Órbita Meet 1-Click Generator */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Localização ou Link da Reunião
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Localização ou Link da Reunião
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleGenerateOrbitaMeetLink}
+                    className="text-xs px-2.5 py-1 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold shadow-md shadow-blue-600/30 flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    Gerar Órbita Meet
+                  </button>
+                </div>
                 <input
                   type="text"
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
-                  placeholder="Ex: Google Meet, Sala de Reunião 1 ou Link"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all font-mono"
+                  placeholder="Ex: https://meet.jit.si/orbita-... ou Sala Principal"
                 />
-                <div className="flex items-center gap-2 mt-1.5">
+                <div className="flex items-center gap-2 mt-2 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, location: 'Google Meet' })}
-                    className="text-[11px] px-2 py-0.5 rounded-md bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-blue-400 transition-colors"
+                    onClick={handleGenerateOrbitaMeetLink}
+                    className={`text-[11px] px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                      form.location.includes('meet.jit.si')
+                        ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
+                        : 'bg-[#070d1e] border-[#1e2d54] text-blue-400 hover:bg-blue-950/40'
+                    }`}
                   >
-                    + Google Meet
+                    <Video className="w-3 h-3" />
+                    + Órbita Meet (Vídeo)
                   </button>
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, location: 'Sala de Reunião Principal' })}
-                    className="text-[11px] px-2 py-0.5 rounded-md bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-blue-400 transition-colors"
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     + Sala Principal
                   </button>
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, location: 'Presencial - Escritório' })}
-                    className="text-[11px] px-2 py-0.5 rounded-md bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-blue-400 transition-colors"
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     + Presencial
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, location: 'Google Meet' })}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+                  >
+                    + Google Meet
                   </button>
                 </div>
               </div>
