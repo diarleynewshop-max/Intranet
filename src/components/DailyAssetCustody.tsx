@@ -127,17 +127,34 @@ export function DailyAssetCustody({
       const employeeById = new Map(employees.map((e) => [e.id, e]));
       if (currentEmployee) employeeById.set(currentEmployee.id, currentEmployee);
 
-      const assetById = new Map(assets.map((a) => [a.id, a]));
       const companyById = new Map(companies.map((c) => [c.id, c]));
+      const assetById = new Map(
+        assets.map((a) => [
+          a.id,
+          {
+            ...a,
+            company: a.company_id ? companyById.get(a.company_id) || null : null,
+            current_company: a.current_company_id ? companyById.get(a.current_company_id) || null : null,
+          },
+        ])
+      );
 
-      const enriched: ItAssetDailyCheckout[] = (data || []).map((item) => ({
-        ...item,
-        employee: employeeById.get(item.employee_id) || null,
-        issuer: employeeById.get(item.checked_out_by) || null,
-        receiver: item.checked_in_by ? employeeById.get(item.checked_in_by) || null : null,
-        asset: assetById.get(item.asset_id) || null,
-        company: item.company_id ? companyById.get(item.company_id) || null : null,
-      }));
+      const enriched: ItAssetDailyCheckout[] = (data || []).map((item) => {
+        const asset = assetById.get(item.asset_id) || null;
+        const employee = employeeById.get(item.employee_id) || null;
+        const issuer = employeeById.get(item.checked_out_by) || null;
+        const receiver = item.checked_in_by ? employeeById.get(item.checked_in_by) || null : null;
+        const company = item.company_id ? companyById.get(item.company_id) || null : (asset?.company || null);
+
+        return {
+          ...item,
+          employee,
+          issuer,
+          receiver,
+          asset,
+          company,
+        };
+      });
 
       setDailyCheckouts(enriched);
     } finally {
@@ -240,6 +257,9 @@ export function DailyAssetCustody({
       return;
     }
 
+    const recipient = employees.find((emp) => emp.id === selectedRecipientId);
+    const recipientCompany = recipient?.company_id ? companies.find((c) => c.id === recipient.company_id) : null;
+
     setSubmittingCheckout(true);
     try {
       // Ensure any fixo assets selected are automatically converted to shared
@@ -268,6 +288,38 @@ export function DailyAssetCustody({
           p_checkout_notes: checkoutNotes.trim() || null,
         });
         if (error) throw error;
+      }
+
+      // Check and send inter-company notifications to managers
+      for (const assetId of selectedAssetIds) {
+        const asset = assets.find((a) => a.id === assetId);
+        const ownerCompanyId = asset?.company_id || asset?.current_company_id;
+        if (asset && ownerCompanyId && recipient?.company_id && ownerCompanyId !== recipient.company_id) {
+          const ownerCompany = companies.find((c) => c.id === ownerCompanyId);
+          const managersToNotify = employees.filter(
+            (e) => (e.company_id === ownerCompanyId && ['admin', 'gerente', 'supervisor'].includes(e.role)) || e.role === 'admin'
+          );
+          if (managersToNotify.length > 0) {
+            const notifs = managersToNotify.map((mgr) => ({
+              employee_id: mgr.id,
+              type: 'general',
+              title: '🚨 Alerta: Retirada de Equipamento Inter-lojas',
+              subtitle: `O ativo ${asset.asset_tag} (${asset.name}) da unidade ${ownerCompany?.name || 'sua loja'} foi retirado por ${recipient.name} (${recipientCompany?.name || 'outra filial'}).`,
+              target_view: 'it_support',
+              read: false,
+              metadata: {
+                asset_id: asset.id,
+                asset_tag: asset.asset_tag,
+                asset_name: asset.name,
+                recipient_id: recipient.id,
+                recipient_name: recipient.name,
+                owner_company_id: ownerCompanyId,
+                recipient_company_id: recipient.company_id,
+              },
+            }));
+            await supabase.from('notifications').insert(notifs);
+          }
+        }
       }
 
       setShowCheckoutModal(false);
@@ -594,6 +646,9 @@ export function DailyAssetCustody({
                 {activeCheckouts.map((checkout) => {
                   const Icon = checkout.asset ? assetIcons[checkout.asset.type] || Smartphone : Smartphone;
                   const overdue = isOverdue(checkout.checked_out_at);
+                  const assetCompany = checkout.asset?.company || (checkout.asset?.company_id ? companies.find((c) => c.id === checkout.asset.company_id) : null) || checkout.company;
+                  const recipientCompany = checkout.employee?.company_id ? companies.find((c) => c.id === checkout.employee.company_id) : null;
+                  const isInterCompany = Boolean(assetCompany && recipientCompany && assetCompany.id !== recipientCompany.id);
 
                   return (
                     <article
@@ -601,14 +656,23 @@ export function DailyAssetCustody({
                       className={`bg-[#0b1428] border rounded-2xl p-5 shadow-lg space-y-4 transition-all relative ${
                         overdue
                           ? 'border-red-500/50 bg-red-950/10 shadow-red-950/20'
+                          : isInterCompany
+                          ? 'border-amber-500/40 bg-amber-950/10 hover:border-amber-500/60'
                           : 'border-[#172545] hover:border-blue-500/40'
                       }`}
                     >
-                      {overdue && (
-                        <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 bg-red-500/20 border border-red-500/30 text-red-300 text-[10px] font-bold rounded-full uppercase">
-                          <AlertTriangle className="w-3 h-3" /> Pernoite
-                        </div>
-                      )}
+                      <div className="absolute top-3 right-3 flex items-center gap-1.5 flex-wrap justify-end">
+                        {isInterCompany && (
+                          <div className="flex items-center gap-1 px-2 py-0.5 bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold rounded-full uppercase">
+                            <AlertTriangle className="w-3 h-3 text-amber-400" /> Inter-lojas
+                          </div>
+                        )}
+                        {overdue && (
+                          <div className="flex items-center gap-1 px-2 py-0.5 bg-red-500/20 border border-red-500/30 text-red-300 text-[10px] font-bold rounded-full uppercase">
+                            <AlertTriangle className="w-3 h-3" /> Pernoite
+                          </div>
+                        )}
+                      </div>
 
                       <div className="flex items-start gap-3.5">
                         <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] text-blue-400 shrink-0">
@@ -626,17 +690,37 @@ export function DailyAssetCustody({
                           <h4 className="text-sm font-bold text-white truncate mt-1">
                             {checkout.asset?.name || 'Equipamento'}
                           </h4>
+                          <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] font-medium text-slate-300 bg-[#070d1e] px-2 py-0.5 rounded-md border border-[#1e2d54] inline-flex items-center gap-1">
+                              🏢 {assetCompany?.name || 'Loja não definida'}
+                            </span>
+                          </div>
                         </div>
                       </div>
 
                       {/* Possession Info Box */}
                       <div className="bg-[#070d1e] rounded-xl p-3 border border-[#1e2d54] space-y-1.5 text-xs">
-                        <div className="flex justify-between items-center text-slate-400">
+                        <div className="flex justify-between items-start text-slate-400">
                           <span>Em posse de:</span>
-                          <span className="text-white font-bold truncate max-w-[170px]">
+                          <span className="text-white font-bold text-right truncate max-w-[190px]">
                             {checkout.employee?.name || 'Colaborador'}
+                            {recipientCompany && (
+                              <span className="text-slate-400 font-normal block text-[10px]">
+                                🏢 {recipientCompany.name}
+                              </span>
+                            )}
                           </span>
                         </div>
+
+                        {isInterCompany && (
+                          <div className="pt-1 pb-1 border-t border-[#1e2d54] text-[11px] text-amber-300 flex items-center justify-between">
+                            <span>Movimentação:</span>
+                            <span className="font-semibold text-amber-200">
+                              {assetCompany?.name} ➔ {recipientCompany?.name}
+                            </span>
+                          </div>
+                        )}
+
                         <div className="flex justify-between items-center text-slate-400">
                           <span>Horário de Retirada:</span>
                           <span className="text-blue-300 font-mono">
@@ -667,6 +751,11 @@ export function DailyAssetCustody({
                         {checkout.checkout_notes && (
                           <div className="pt-1.5 border-t border-[#1e2d54] text-slate-300 italic">
                             "{checkout.checkout_notes}"
+                          </div>
+                        )}
+                        {isInterCompany && (
+                          <div className="pt-1 text-[10px] text-amber-400/90 flex items-center gap-1 font-medium">
+                            <span>🔔 Gerente da {assetCompany?.name} notificado</span>
                           </div>
                         )}
                       </div>
@@ -782,10 +871,15 @@ export function DailyAssetCustody({
                           <Icon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <span className="font-mono text-[10px] font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20">
-                            {asset.asset_tag}
-                          </span>
-                          <h5 className="text-xs font-bold text-white truncate mt-0.5">{asset.name}</h5>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-[10px] font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20">
+                              {asset.asset_tag}
+                            </span>
+                            <span className="text-[10px] text-slate-300 bg-[#070d1e] px-1.5 py-0.5 rounded border border-[#1e2d54]">
+                              🏢 {asset.company?.name || companies.find((c) => c.id === asset.company_id)?.name || 'Sem loja'}
+                            </span>
+                          </div>
+                          <h5 className="text-xs font-bold text-white truncate mt-1">{asset.name}</h5>
                         </div>
                       </div>
 
@@ -824,7 +918,7 @@ export function DailyAssetCustody({
                               setCheckoutNotes('');
                               setShowCheckoutModal(true);
                             }}
-                            className="flex-1 py-1.5 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-bold rounded-xl transition-all text-center"
+                            className="flex-1 py-1.5 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-bold rounded-xl transition-all text-center cursor-pointer"
                           >
                             Retirar este
                           </button>
@@ -885,7 +979,7 @@ export function DailyAssetCustody({
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="bg-[#070d1e] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#172545]">
                     <tr>
-                      <th className="p-4 font-semibold">Equipamento</th>
+                      <th className="p-4 font-semibold">Equipamento & Origem</th>
                       <th className="p-4 font-semibold">Colaborador (Usuário)</th>
                       <th className="p-4 font-semibold">Retirada (Saída)</th>
                       <th className="p-4 font-semibold">Devolução (Entrada)</th>
@@ -897,6 +991,9 @@ export function DailyAssetCustody({
                     {filteredHistory.map((item) => {
                       const Icon = item.asset ? assetIcons[item.asset.type] || Smartphone : Smartphone;
                       const isStillInUse = item.status === 'em_uso';
+                      const assetComp = item.company || item.asset?.company || (item.asset?.company_id ? companies.find((c) => c.id === item.asset.company_id) : null);
+                      const empComp = item.employee?.company_id ? companies.find((c) => c.id === item.employee.company_id) : null;
+                      const isInter = Boolean(assetComp && empComp && assetComp.id !== empComp.id);
 
                       return (
                         <tr key={item.id} className="hover:bg-[#0e1a35] transition-colors">
@@ -906,9 +1003,14 @@ export function DailyAssetCustody({
                                 <Icon className="w-4 h-4" />
                               </div>
                               <div>
-                                <span className="font-mono font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20 text-[10px]">
-                                  {item.asset?.asset_tag || 'PAT-???'}
-                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-mono font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20 text-[10px]">
+                                    {item.asset?.asset_tag || 'PAT-???'}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400">
+                                    🏢 {assetComp?.name || 'Sem loja'}
+                                  </span>
+                                </div>
                                 <p className="font-bold text-white mt-0.5">{item.asset?.name || 'Equipamento'}</p>
                               </div>
                             </div>
@@ -916,7 +1018,16 @@ export function DailyAssetCustody({
 
                           <td className="p-4">
                             <div className="font-semibold text-white">{item.employee?.name || 'N/D'}</div>
-                            <span className="text-[10px] text-slate-400">{item.employee?.role || ''}</span>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                              <span className="text-[10px] text-slate-400">
+                                {item.employee?.role || ''} {empComp ? `• 🏢 ${empComp.name}` : ''}
+                              </span>
+                              {isInter && (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                  Inter-lojas
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           <td className="p-4">
@@ -1037,7 +1148,7 @@ export function DailyAssetCustody({
                   <option value="">Selecione o colaborador...</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.name} ({emp.role} {emp.company_id ? `• ${companies.find((c) => c.id === emp.company_id)?.name || ''}` : ''})
+                      {emp.name} ({emp.role} {emp.company_id ? `• 🏢 ${companies.find((c) => c.id === emp.company_id)?.name || ''}` : ''})
                     </option>
                   ))}
                 </select>
@@ -1128,6 +1239,7 @@ export function DailyAssetCustody({
                       const isSelected = selectedAssetIds.includes(asset.id);
                       const Icon = assetIcons[asset.type] || Smartphone;
                       const isShared = (asset.allocation_type || 'fixo') === 'compartilhado';
+                      const assetStoreName = asset.company?.name || companies.find((c) => c.id === asset.company_id)?.name;
 
                       return (
                         <div
@@ -1171,8 +1283,9 @@ export function DailyAssetCustody({
                                 </span>
                                 <h5 className="text-xs font-bold truncate">{asset.name}</h5>
                               </div>
-                              <p className="text-[10px] text-slate-400 mt-0.5 truncate">
-                                {asset.brand_model || 'Modelo não informado'}
+                              <p className="text-[10px] text-slate-400 mt-0.5 truncate flex items-center gap-1">
+                                <span>🏢 {assetStoreName || 'Sem loja definida'}</span>
+                                {asset.brand_model && <span>• {asset.brand_model}</span>}
                               </p>
                             </div>
                           </div>
@@ -1192,6 +1305,45 @@ export function DailyAssetCustody({
                   )}
                 </div>
               </div>
+
+              {/* Inter-Company Warning Banner in Modal */}
+              {(() => {
+                const recipient = employees.find((e) => e.id === selectedRecipientId);
+                const recipientCompany = recipient?.company_id ? companies.find((c) => c.id === recipient.company_id) : null;
+                const interCompanySelectedAssets = selectedAssetIds
+                  .map((id) => assets.find((a) => a.id === id))
+                  .filter((a): a is ItAsset => {
+                    if (!a || !recipient?.company_id) return false;
+                    const ownerCompanyId = a.company_id || a.current_company_id;
+                    return Boolean(ownerCompanyId && ownerCompanyId !== recipient.company_id);
+                  });
+
+                if (interCompanySelectedAssets.length === 0) return null;
+
+                return (
+                  <div className="p-4 bg-amber-950/30 border border-amber-500/40 rounded-2xl flex items-start gap-3 text-xs text-amber-200">
+                    <div className="p-2 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30 shrink-0 mt-0.5">
+                      <AlertTriangle className="w-5 h-5 animate-pulse" />
+                    </div>
+                    <div className="space-y-1">
+                      <h5 className="font-bold text-white text-sm">Saída Inter-lojas Detectada!</h5>
+                      <p className="text-amber-200/90 text-xs">
+                        O colaborador <strong>{recipient?.name}</strong> pertence à unidade <strong>{recipientCompany?.name || 'outra filial'}</strong>, mas está retirando item(ns) pertencente(s) a outra loja:
+                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                        {interCompanySelectedAssets.map((a) => (
+                          <span key={a.id} className="font-mono text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-md border border-amber-500/30">
+                            {a.asset_tag} (🏢 {a.company?.name || companies.find((c) => c.id === a.company_id)?.name || 'Loja Origem'})
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-amber-300/90 pt-1 flex items-center gap-1">
+                        🔔 <strong>Notificação Automática:</strong> Os gerentes da loja proprietária serão alertados no sistema em tempo real assim que você confirmar a retirada.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Step 3: Optional Notes */}
               <div>

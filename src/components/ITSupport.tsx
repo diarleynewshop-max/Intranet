@@ -550,6 +550,32 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
     }
   };
 
+  const handleChangeAssetCompany = async (asset: ItAsset, newCompanyId: string) => {
+    try {
+      const selectedCompany = companies.find((c) => c.id === newCompanyId) || null;
+      const { error } = await supabase
+        .from('it_assets')
+        .update({
+          company_id: newCompanyId || null,
+          current_company_id: newCompanyId || null,
+        })
+        .eq('id', asset.id);
+      if (error) throw error;
+
+      setAssets((prev) =>
+        prev.map((a) =>
+          a.id === asset.id
+            ? { ...a, company_id: newCompanyId || null, current_company_id: newCompanyId || null, company: selectedCompany }
+            : a
+        )
+      );
+      alert(`Loja/Empresa do ativo "${asset.name}" alterada para: ${selectedCompany ? selectedCompany.name : 'Sem loja'}`);
+    } catch (err: any) {
+      console.error('Erro ao atualizar empresa do ativo:', err);
+      alert('Erro ao atualizar empresa: ' + (err.message || 'Falha no banco de dados.'));
+    }
+  };
+
   const activeTermByAsset = useMemo(() => {
     const terms = new Map<string, ItAssetCustodyTerm>();
     assetTerms.filter((term) => term.kind === 'entrega' && term.status === 'assinado').forEach((term) => terms.set(term.asset_id, term));
@@ -1028,12 +1054,25 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       </span>
                     </div>
                   )}
-                  {asset.company && (
-                    <div className="flex justify-between text-slate-400">
-                      <span>Loja / Filial:</span>
-                      <span className="text-slate-300">{asset.company.name}</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between items-center text-slate-400">
+                    <span>Loja / Filial:</span>
+                    {canManageIT && !activeTerm ? (
+                      <select
+                        value={asset.company_id || ''}
+                        onChange={(e) => handleChangeAssetCompany(asset, e.target.value)}
+                        className="bg-[#070d1e] border border-[#1e2d54] text-xs text-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-500 max-w-[170px]"
+                      >
+                        <option value="">Sem loja definida</option>
+                        {companies.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-slate-300 font-semibold">{asset.company?.name || 'Sem loja'}</span>
+                    )}
+                  </div>
                 </div>
 
                 {canManageIT && (
