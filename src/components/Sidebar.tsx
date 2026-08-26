@@ -212,16 +212,16 @@ export function Sidebar({
       .filter((group) => group.items.length > 0);
   }, [currentEmployee?.role, isStandard]);
 
-  // Quick bottom navigation items on mobile
+  // Quick bottom navigation items on mobile: Início, Chat, Mural, Reunião, Módulos
   const primaryMobileTabs = useMemo(() => {
     const tabs: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
       { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
-      { id: 'dp', label: isStandard ? 'Ponto' : 'DP', icon: Clock },
-      { id: 'announcements', label: 'Mural', icon: Megaphone },
       { id: 'chat', label: 'Chat', icon: MessageSquare },
+      { id: 'announcements', label: 'Mural', icon: Megaphone },
+      { id: 'meetings', label: 'Reunião', icon: Video },
     ];
     return tabs.filter((tab) => canAccessView(currentEmployee?.role, tab.id as ViewAccessKey));
-  }, [currentEmployee?.role, isStandard]);
+  }, [currentEmployee?.role]);
 
   const handleNav = (v: View) => {
     setView(v);
