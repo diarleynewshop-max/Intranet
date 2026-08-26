@@ -246,13 +246,47 @@ export interface EventAttendee {
 export interface DbNotification {
   id: string;
   employee_id: string;
-  type: 'event' | 'announcement' | 'chat' | 'general' | 'payment' | 'rh' | 'dp' | 'benefit';
+  type: 'event' | 'announcement' | 'chat' | 'general' | 'payment' | 'rh' | 'dp' | 'benefit' | 'meeting';
   title: string;
   subtitle?: string | null;
   target_view: string;
   read: boolean;
   metadata?: Record<string, any> | null;
   created_at: string;
+}
+
+export interface ChatGroup {
+  id: string;
+  name: string;
+  is_direct: boolean;
+  created_by?: string | null;
+  created_at: string;
+  updated_at?: string;
+  last_message_at?: string;
+  last_message_text?: string;
+}
+
+export interface ChatGroupMember {
+  id: string;
+  group_id: string;
+  employee_id: string;
+  joined_at: string;
+  employee?: Employee | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  group_id: string;
+  sender_id: string;
+  message: string;
+  message_type?: 'text' | 'meeting_invite' | 'image' | 'file';
+  meeting_reservation_id?: string | null;
+  attachment_url?: string | null;
+  attachment_name?: string | null;
+  metadata?: Record<string, any> | null;
+  created_at: string;
+  sender?: Employee | null;
+  meeting_reservation?: PhysicalRoomReservation | null;
 }
 
 export interface EmployeeSignature {
@@ -1466,11 +1500,14 @@ export interface ExternalGuest {
 
 export interface PhysicalRoomReservation {
   id: string;
-  room_id: string;
-  company_id: string;
+  room_id?: string | null;
+  company_id?: string | null;
   organizer_id: string;
   title: string;
   description?: string | null;
+  meeting_minutes?: string | null;
+  meeting_type?: 'presencial' | 'virtual' | 'hibrida';
+  chat_group_id?: string | null;
   start_time: string;
   end_time: string;
   status: 'confirmed' | 'cancelled' | 'completed';

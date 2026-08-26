@@ -129,6 +129,7 @@ export function MeetingRooms({
     room_id: '',
     title: '',
     description: '',
+    meeting_minutes: '', // ATA Prévia / Pauta da Reunião
     date: new Date().toISOString().split('T')[0],
     start_time: '09:00',
     end_time: '10:00',
@@ -143,6 +144,12 @@ export function MeetingRooms({
     notes: '',
   });
 
+  // Modal ATA da Reunião
+  const [showMinutesModal, setShowMinutesModal] = useState(false);
+  const [editingMinutesReservation, setEditingMinutesReservation] = useState<PhysicalRoomReservation | null>(null);
+  const [minutesText, setMinutesText] = useState('');
+  const [savingMinutes, setSavingMinutes] = useState(false);
+
   // Temporary state for adding an external guest
   const [tempGuest, setTempGuest] = useState<ExternalGuest>({
     name: '',
@@ -155,6 +162,29 @@ export function MeetingRooms({
   const [submitting, setSubmitting] = useState(false);
 
   const canManage = hasPermission(currentEmployee?.role, 'manage_meeting_rooms');
+
+  // Check if an employee is currently in an active meeting or has an overlapping reservation
+  const isEmployeeBusyAtTime = useCallback(
+    (empId: string, date: string, startTime: string, endTime: string) => {
+      const targetStart = new Date(`${date}T${startTime}:00`).getTime();
+      const targetEnd = new Date(`${date}T${endTime}:00`).getTime();
+
+      return reservations.find((res) => {
+        if (res.status === 'cancelled') return false;
+        const isParticipant =
+          res.organizer_id === empId || (res.attendee_ids && res.attendee_ids.includes(empId));
+        if (!isParticipant) return false;
+        const s = new Date(res.start_time).getTime();
+        const e = new Date(res.end_time).getTime();
+        return (
+          (targetStart >= s && targetStart < e) ||
+          (targetEnd > s && targetEnd <= e) ||
+          (targetStart <= s && targetEnd >= e)
+        );
+      });
+    },
+    [reservations]
+  );
 
   // Live timer for Door Display and status calculations
   useEffect(() => {
@@ -492,6 +522,7 @@ export function MeetingRooms({
             organizer_id: currentEmployee.id,
             title: resForm.title.trim(),
             description: resForm.description.trim() || null,
+            meeting_minutes: resForm.meeting_minutes.trim() || null,
             start_time: startDateTime.toISOString(),
             end_time: endDateTime.toISOString(),
             status: 'confirmed',
@@ -650,6 +681,38 @@ export function MeetingRooms({
     }
   };
 
+  // Open ATA Modal
+  const handleOpenMinutesModal = (res: PhysicalRoomReservation) => {
+    setEditingMinutesReservation(res);
+    setMinutesText(res.meeting_minutes || '');
+    setShowMinutesModal(true);
+  };
+
+  // Save ATA da Reunião
+  const handleSaveMinutes = async () => {
+    if (!editingMinutesReservation) return;
+    setSavingMinutes(true);
+    try {
+      const { error } = await supabase
+        .from('physical_room_reservations')
+        .update({
+          meeting_minutes: minutesText.trim() || null,
+        })
+        .eq('id', editingMinutesReservation.id);
+
+      if (error) throw error;
+
+      setShowMinutesModal(false);
+      setEditingMinutesReservation(null);
+      await loadData();
+      alert('ATA da reunião salva e sincronizada com sucesso!');
+    } catch (err: any) {
+      alert('Erro ao salvar ATA: ' + err.message);
+    } finally {
+      setSavingMinutes(false);
+    }
+  };
+
   // Export to .ics (Google Calendar, Outlook, Apple Calendar)
   const handleExportICS = (res: PhysicalRoomReservation) => {
     const formatICSDate = (d: Date) =>
@@ -703,7 +766,8 @@ export function MeetingRooms({
       res.attendees_count ? `👥 *Participantes esperados:* ${res.attendees_count}` : null,
       res.virtual_room_url ? `💻 *Link Vídeo Híbrido (Órbita Meet):* ${res.virtual_room_url}` : null,
       res.requires_coffee_break ? `☕ *Coffee Break:* Solicitado` : null,
-      res.description ? `📝 *Pauta:* ${res.description}` : null,
+      res.description ? `📝 *Observações:* ${res.description}` : null,
+      res.meeting_minutes ? `\n📋 *ATA Prévia / Pauta:*\n${res.meeting_minutes}` : null,
     ]
       .filter(Boolean)
       .join('\n');
@@ -1560,6 +1624,25 @@ export function MeetingRooms({
                             {res.description}
                           </p>
                         )}
+
+                        {res.meeting_minutes && (
+                          <div className="bg-slate-950/80 p-3 rounded-xl border border-blue-900/50 text-xs max-w-2xl space-y-1.5 shadow-sm">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-blue-400 flex items-center gap-1.5 text-[11px]">
+                                <FileText className="w-3.5 h-3.5 text-blue-400" /> ATA Prévia / Pauta da Reunião:
+                              </span>
+                              <button
+                                onClick={() => handleOpenMinutesModal(res)}
+                                className="text-[10px] text-blue-300 hover:text-white font-semibold underline cursor-pointer"
+                              >
+                                Editar ATA
+                              </button>
+                            </div>
+                            <p className="text-slate-300 whitespace-pre-wrap font-mono text-[11px] pl-5 leading-relaxed">
+                              {res.meeting_minutes}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       {/* Action buttons */}
@@ -1585,6 +1668,15 @@ export function MeetingRooms({
                             Entrar no Meet
                           </a>
                         )}
+
+                        <button
+                          onClick={() => handleOpenMinutesModal(res)}
+                          className="px-2.5 py-1.5 bg-blue-950/60 hover:bg-blue-900/80 text-blue-300 text-xs font-semibold rounded-xl border border-blue-800/60 transition flex items-center gap-1 cursor-pointer"
+                          title="Visualizar ou editar ATA da reunião"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          ATA
+                        </button>
 
                         <button
                           onClick={() => handleCopyFormattedInvite(res)}
@@ -2329,9 +2421,16 @@ export function MeetingRooms({
                         (emp.name.toLowerCase().includes(attendeeSearch.toLowerCase()) ||
                           emp.role.toLowerCase().includes(attendeeSearch.toLowerCase()))
                     )
-                    .slice(0, 12)
+                    .slice(0, 15)
                     .map((emp) => {
                       const isSelected = resForm.attendee_ids.includes(emp.id);
+                      const busy = isEmployeeBusyAtTime(
+                        emp.id,
+                        resForm.date,
+                        resForm.start_time,
+                        resForm.end_time
+                      );
+
                       return (
                         <button
                           key={emp.id}
@@ -2346,6 +2445,11 @@ export function MeetingRooms({
                           <div className="flex items-center gap-2 truncate">
                             <span className="font-semibold text-white">{emp.name}</span>
                             <span className="text-slate-400 text-[10px]">({emp.role})</span>
+                            {busy && (
+                              <span className="text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30 px-1.5 py-0.5 rounded font-bold animate-pulse">
+                                🔴 Em reunião
+                              </span>
+                            )}
                           </div>
                           {isSelected ? (
                             <Check className="w-3.5 h-3.5 text-blue-400" />
@@ -2489,13 +2593,28 @@ export function MeetingRooms({
                 </div>
               </div>
 
+              {/* ATA PRÉVIA / PAUTA */}
+              <div>
+                <label className="block text-xs font-medium text-blue-300 mb-1 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-blue-400" />
+                  ATA Prévia / Pauta da Reunião (Tópicos a Tratar)
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Ex:&#10;1. Alinhamento das metas de vendas&#10;2. Apresentação do novo processo de compras&#10;3. Dúvidas e deliberações"
+                  value={resForm.meeting_minutes}
+                  onChange={(e) => setResForm({ ...resForm, meeting_minutes: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-100 font-mono focus:outline-none focus:border-blue-500 leading-relaxed"
+                />
+              </div>
+
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Pauta / Observações Gerais
+                  Observações Gerais
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Informações sobre a reunião e documentos necessários..."
+                  placeholder="Informações adicionais e orientações..."
                   value={resForm.description}
                   onChange={(e) => setResForm({ ...resForm, description: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
@@ -2519,6 +2638,88 @@ export function MeetingRooms({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: VISUALIZAR E EDITAR ATA DA REUNIÃO */}
+      {showMinutesModal && editingMinutesReservation && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-fadeIn"
+          onClick={() => setShowMinutesModal(false)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl p-6 sm:p-7 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-xl">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    ATA da Reunião & Deliberações
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    {editingMinutesReservation.title} • {new Date(editingMinutesReservation.start_time).toLocaleDateString('pt-BR')}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setShowMinutesModal(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-xs text-slate-300">
+                Registre os pontos discutidos, decisões tomadas, plano de ação e conclusões da reunião. O texto fica acessível a todos os participantes.
+              </p>
+
+              <textarea
+                rows={10}
+                value={minutesText}
+                onChange={(e) => setMinutesText(e.target.value)}
+                placeholder="Ex:&#10;ATA DE REUNIÃO - [ASSUNTO]&#10;Data: [Data]&#10;Participantes: [Lista]&#10;&#10;1. PONTOS DISCUTIDOS:&#10;- Item 1...&#10;- Item 2...&#10;&#10;2. DECISÕES E DELIBERAÇÕES:&#10;- Decidido que...&#10;&#10;3. PLANO DE AÇÃO:&#10;- [Nome]: Entregar relatório até 05/09..."
+                className="w-full p-4 bg-slate-950 border border-slate-700 rounded-xl text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500 leading-relaxed"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(minutesText);
+                  alert('Texto da ATA copiado para a área de transferência!');
+                }}
+                className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copiar Texto
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMinutesModal(false)}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
+                >
+                  Fechar
+                </button>
+                <button
+                  type="button"
+                  disabled={savingMinutes}
+                  onClick={handleSaveMinutes}
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-900/40 transition cursor-pointer"
+                >
+                  {savingMinutes ? 'Salvando...' : 'Salvar ATA'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

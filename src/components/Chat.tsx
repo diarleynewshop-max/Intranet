@@ -17,6 +17,18 @@ import {
   Filter,
   ChevronLeft,
   Video,
+  Calendar,
+  CalendarCheck,
+  Clock,
+  MapPin,
+  FileText,
+  Download,
+  AlertTriangle,
+  Coffee,
+  Laptop,
+  Check,
+  Share2,
+  ExternalLink,
 } from 'lucide-react';
 import {
   supabase,
@@ -24,6 +36,8 @@ import {
   type ChatMessage,
   type Employee,
   type ChatGroupMember,
+  type PhysicalMeetingRoom,
+  type PhysicalRoomReservation,
 } from '@/lib/supabase';
 
 interface Props {
@@ -49,6 +63,26 @@ export function Chat({
   const [newMessage, setNewMessage] = useState('');
   const [loading, setLoading] = useState(true);
 
+  // Meeting & Availability State
+  const [physicalRooms, setPhysicalRooms] = useState<PhysicalMeetingRoom[]>([]);
+  const [reservations, setReservations] = useState<PhysicalRoomReservation[]>([]);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [meetingSubmitting, setMeetingSubmitting] = useState(false);
+  const [meetingError, setMeetingError] = useState<string | null>(null);
+
+  // Schedule Meeting Form
+  const [meetingForm, setMeetingForm] = useState({
+    title: '',
+    date: new Date().toISOString().split('T')[0],
+    start_time: '15:00',
+    end_time: '16:00',
+    room_id: 'virtual', // 'virtual' or UUID of physical room
+    meeting_minutes: '', // ATA Prévia / Pauta da Reunião
+    description: '',
+    requires_coffee_break: false,
+    requires_it_support: false,
+  });
+
   // Filter & Search State
   const [activeTab, setActiveTab] = useState<'all' | 'direct' | 'group'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,7 +98,61 @@ export function Chat({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Load Groups and all memberships for the current user
+  // Helper: Export .ICS Calendar Event
+  const exportICS = (title: string, startIso: string, endIso: string, location: string, description?: string, virtualUrl?: string) => {
+    const formatICSDate = (d: Date) => d.toISOString().replace(/-|:|\.\d\d\d/g, '');
+    const start = formatICSDate(new Date(startIso));
+    const end = formatICSDate(new Date(endIso));
+    const icsContent = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Órbita Intranet//Salas de Reunião//PT',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:orbita-chat-meeting-${Date.now()}@orbita.com`,
+      `SUMMARY:${title}`,
+      `DESCRIPTION:${(description || 'Reunião agendada via Chat Órbita').replace(/\n/g, '\\n')}${
+        virtualUrl ? `\\n\\nLink Vídeo: ${virtualUrl}` : ''
+      }`,
+      `LOCATION:${location || 'Órbita Meet'}`,
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
+      'STATUS:CONFIRMED',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `reuniao-${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}.ics`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Helper: Copy Formatted Invite
+  const copyMeetingInvite = (title: string, startIso: string, endIso: string, location: string, minutes?: string, virtualUrl?: string) => {
+    const sDate = new Date(startIso);
+    const eDate = new Date(endIso);
+    const text = [
+      `📅 *REUNIÃO AGENDADA — ÓRBITA*`,
+      `📌 *Assunto:* ${title}`,
+      `🗓️ *Data:* ${sDate.toLocaleDateString('pt-BR')}`,
+      `⏰ *Horário:* ${sDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} às ${eDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
+      `📍 *Local:* ${location}`,
+      virtualUrl ? `💻 *Link Órbita Meet:* ${virtualUrl}` : null,
+      minutes ? `\n📋 *ATA Prévia / Pauta:*\n${minutes}` : null,
+    ].filter(Boolean).join('\n');
+
+    navigator.clipboard.writeText(text);
+    alert('Convite e ATA da reunião copiados com sucesso!');
+  };
+
+  // Load Groups, Memberships, Rooms & Reservations
   const loadChatData = useCallback(async () => {
     if (!currentEmployee) return;
     try {
@@ -76,25 +164,32 @@ export function Chat({
 
       const groupIds = (myMemberships || []).map((m) => m.group_id);
 
-      // If user has groups or wants to see all accessible
       let groupsQuery = supabase.from('chat_groups').select('*');
       if (groupIds.length > 0) {
         groupsQuery = groupsQuery.in('id', groupIds);
       } else {
-        // Fallback or empty
         groupsQuery = groupsQuery.eq('created_by', currentEmployee.id);
       }
 
-      const [{ data: groupsData }, { data: membersData }] = await Promise.all([
+      const [
+        { data: groupsData },
+        { data: membersData },
+        { data: roomsData },
+        { data: resData },
+      ] = await Promise.all([
         groupsQuery.order('created_at', { ascending: false }),
         supabase
           .from('chat_group_members')
           .select('*, employee:employees(*)')
           .in('group_id', groupIds.length > 0 ? groupIds : ['00000000-0000-0000-0000-000000000000']),
+        supabase.from('physical_meeting_rooms').select('*, company:companies(*)').order('name', { ascending: true }),
+        supabase.from('physical_room_reservations').select('*').neq('status', 'cancelled'),
       ]);
 
       setGroups((groupsData || []) as ChatGroup[]);
       setAllMembers((membersData || []) as ChatGroupMember[]);
+      if (roomsData) setPhysicalRooms(roomsData as PhysicalMeetingRoom[]);
+      if (resData) setReservations(resData as PhysicalRoomReservation[]);
     } catch (err) {
       console.error('Erro ao carregar dados do chat:', err);
     } finally {
@@ -128,7 +223,7 @@ export function Chat({
     loadChatData();
   }, [loadChatData]);
 
-  // Handle deep link / direct chat opening from outside (e.g. Birthday card or Employee directory)
+  // Handle deep link / direct chat opening from outside
   useEffect(() => {
     if (initialTargetEmployee && currentEmployee && !loading) {
       startDirectChat(initialTargetEmployee);
@@ -136,7 +231,7 @@ export function Chat({
     }
   }, [initialTargetEmployee, currentEmployee, loading]);
 
-  // Realtime subscription for selected group messages
+  // Realtime subscription for selected group messages & reservations
   useEffect(() => {
     if (!selectedGroupId) return;
 
@@ -163,7 +258,10 @@ export function Chat({
             id: payload.new.id,
             group_id: payload.new.group_id,
             sender_id: payload.new.sender_id,
-            content: payload.new.content,
+            message: payload.new.message || payload.new.content || '',
+            message_type: payload.new.message_type || 'text',
+            meeting_reservation_id: payload.new.meeting_reservation_id,
+            metadata: payload.new.metadata,
             attachment_url: payload.new.attachment_url,
             attachment_name: payload.new.attachment_name,
             created_at: payload.new.created_at,
@@ -188,22 +286,57 @@ export function Chat({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Check if a specific employee is currently in an active meeting
+  const getEmployeeCurrentMeeting = useCallback(
+    (employeeId: string) => {
+      const now = Date.now();
+      return reservations.find((res) => {
+        if (res.status === 'cancelled' || res.status === 'completed') return false;
+        const isParticipant =
+          res.organizer_id === employeeId || (res.attendee_ids && res.attendee_ids.includes(employeeId));
+        if (!isParticipant) return false;
+        const s = new Date(res.start_time).getTime();
+        const e = new Date(res.end_time).getTime();
+        return now >= s && now < e;
+      });
+    },
+    [reservations]
+  );
+
+  // Check for scheduling conflict for an employee at a given time
+  const checkEmployeeScheduleConflict = useCallback(
+    (employeeId: string, startIso: string, endIso: string) => {
+      const targetStart = new Date(startIso).getTime();
+      const targetEnd = new Date(endIso).getTime();
+
+      return reservations.find((res) => {
+        if (res.status === 'cancelled' || res.status === 'completed') return false;
+        const isParticipant =
+          res.organizer_id === employeeId || (res.attendee_ids && res.attendee_ids.includes(employeeId));
+        if (!isParticipant) return false;
+        const s = new Date(res.start_time).getTime();
+        const e = new Date(res.end_time).getTime();
+        return (
+          (targetStart >= s && targetStart < e) ||
+          (targetEnd > s && targetEnd <= e) ||
+          (targetStart <= s && targetEnd >= e)
+        );
+      });
+    },
+    [reservations]
+  );
+
   // Start or open a direct 1:1 chat with a specific employee
   const startDirectChat = async (targetEmployee: Employee) => {
     if (!currentEmployee) return;
 
     setSubmitting(true);
     try {
-      // Check if a direct chat between current user and target already exists
-      const targetMemberships = allMembers.filter(
-        (m) => m.employee_id === targetEmployee.id
-      );
-
+      const targetMemberships = allMembers.filter((m) => m.employee_id === targetEmployee.id);
       const myGroupIds = allMembers
         .filter((m) => m.employee_id === currentEmployee.id)
         .map((m) => m.group_id);
 
-      // Find direct group that has both members
       const existingDirectGroup = groups.find((g) => {
         if (!g.is_direct) return false;
         const isCommonGroup = myGroupIds.includes(g.id);
@@ -218,7 +351,6 @@ export function Chat({
         return;
       }
 
-      // If not found, create new direct chat
       const { data: newGroup, error: groupErr } = await supabase
         .from('chat_groups')
         .insert({
@@ -231,20 +363,15 @@ export function Chat({
 
       if (groupErr || !newGroup) throw groupErr;
 
-      // Add both members
       const memberInserts = [
         { group_id: newGroup.id, employee_id: currentEmployee.id },
         { group_id: newGroup.id, employee_id: targetEmployee.id },
       ];
 
-      // If chatting with self (notes), deduplicate
       const uniqueInserts =
-        currentEmployee.id === targetEmployee.id
-          ? [memberInserts[0]]
-          : memberInserts;
+        currentEmployee.id === targetEmployee.id ? [memberInserts[0]] : memberInserts;
 
       await supabase.from('chat_group_members').insert(uniqueInserts);
-
       await loadChatData();
       setSelectedGroupId(newGroup.id);
       setShowNewChatModal(false);
@@ -274,10 +401,7 @@ export function Chat({
 
       if (error || !group) throw error;
 
-      const allMemberIds = [
-        ...new Set([currentEmployee.id, ...selectedMembers]),
-      ];
-
+      const allMemberIds = [...new Set([currentEmployee.id, ...selectedMembers])];
       const memberRecords = allMemberIds.map((empId) => ({
         group_id: group.id,
         employee_id: empId,
@@ -312,14 +436,14 @@ export function Chat({
         .insert({
           group_id: selectedGroupId,
           sender_id: currentEmployee.id,
-          content: msgContent,
+          message: msgContent,
+          message_type: 'text',
         })
         .select('*, sender:employees(*)')
         .single();
 
       if (error) throw error;
 
-      // Local optimistic update if not received yet
       if (insertedMsg) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === insertedMsg.id)) return prev;
@@ -327,12 +451,10 @@ export function Chat({
         });
       }
 
-      // If 1:1 conversation, send notification to the other participant
+      // If 1:1 conversation, send notification
       const currentGroup = groups.find((g) => g.id === selectedGroupId);
       if (currentGroup?.is_direct) {
-        const otherMember = selectedGroupMembers.find(
-          (m) => m.employee_id !== currentEmployee.id
-        );
+        const otherMember = selectedGroupMembers.find((m) => m.employee_id !== currentEmployee.id);
         if (otherMember) {
           await supabase.from('notifications').insert({
             employee_id: otherMember.employee_id,
@@ -349,55 +471,213 @@ export function Chat({
     }
   };
 
-  const handleStartVideoCall = async () => {
-    if (!selectedGroupId || !currentEmployee) return;
-    const slug = `orbita-chat-${selectedGroupId.slice(0, 12)}`;
-    const meetingUrl = `https://meet.jit.si/${slug}#userInfo.displayName="${encodeURIComponent(currentEmployee.name)}"`;
-    const callMsg = `🎥 Iniciei uma chamada de vídeo no Órbita Meet!\nClique no link para entrar na sala: ${meetingUrl}`;
-    await handleSendMessage(undefined, callMsg);
-    window.open(meetingUrl, '_blank');
+  // Submit Schedule Meeting from Chat
+  const handleScheduleMeeting = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentEmployee || !selectedGroupId) return;
+    if (!meetingForm.title.trim()) {
+      setMeetingError('Por favor, informe o assunto da reunião.');
+      return;
+    }
+
+    const startDateTime = new Date(`${meetingForm.date}T${meetingForm.start_time}:00`);
+    const endDateTime = new Date(`${meetingForm.date}T${meetingForm.end_time}:00`);
+
+    if (endDateTime <= startDateTime) {
+      setMeetingError('O horário de término deve ser posterior ao horário de início.');
+      return;
+    }
+
+    // Determine target attendees from chat
+    const attendeeIds = selectedGroupMembers
+      .map((m) => m.employee_id)
+      .filter((id) => id !== currentEmployee.id);
+
+    // Check for conflicts for all participants
+    for (const attId of attendeeIds) {
+      const conflict = checkEmployeeScheduleConflict(attId, startDateTime.toISOString(), endDateTime.toISOString());
+      if (conflict) {
+        const emp = employees.find((e) => e.id === attId);
+        const startTimeStr = new Date(conflict.start_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const endTimeStr = new Date(conflict.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        setMeetingError(
+          `Conflito de Agenda: ${emp?.name || 'O participante'} já possui a reunião "${conflict.title}" das ${startTimeStr} às ${endTimeStr}.`
+        );
+        return;
+      }
+    }
+
+    setMeetingSubmitting(true);
+    setMeetingError(null);
+
+    try {
+      const isVirtual = meetingForm.room_id === 'virtual';
+      const selectedPhysicalRoom = isVirtual
+        ? null
+        : physicalRooms.find((r) => r.id === meetingForm.room_id) || null;
+
+      const randomCode = Math.random().toString(36).substring(2, 7);
+      const virtualRoomUrl = `https://meet.jit.si/orbita-reuniao-${Date.now().toString(36)}-${randomCode}`;
+
+      // 1. Create reservation in physical_room_reservations
+      const { data: newRes, error: resError } = await supabase
+        .from('physical_room_reservations')
+        .insert([
+          {
+            room_id: selectedPhysicalRoom ? selectedPhysicalRoom.id : null,
+            company_id: selectedPhysicalRoom ? selectedPhysicalRoom.company_id : currentEmployee.company_id,
+            organizer_id: currentEmployee.id,
+            title: meetingForm.title.trim(),
+            description: meetingForm.description.trim() || null,
+            meeting_minutes: meetingForm.meeting_minutes.trim() || null,
+            meeting_type: isVirtual ? 'virtual' : 'hibrida',
+            chat_group_id: selectedGroupId,
+            start_time: startDateTime.toISOString(),
+            end_time: endDateTime.toISOString(),
+            status: 'confirmed',
+            attendees_count: attendeeIds.length + 1,
+            attendee_ids: attendeeIds,
+            requires_it_support: meetingForm.requires_it_support,
+            requires_coffee_break: meetingForm.requires_coffee_break,
+            virtual_room_url: virtualRoomUrl,
+            check_in_status: 'pending',
+          },
+        ])
+        .select('*')
+        .single();
+
+      if (resError) throw resError;
+
+      // 2. Post the structured meeting invite message to the chat
+      const locationLabel = selectedPhysicalRoom
+        ? `${selectedPhysicalRoom.name} (${selectedPhysicalRoom.company?.name || 'Matriz'})`
+        : 'Vídeo Chamada Online — Órbita Meet';
+
+      const attendeeNames = selectedGroupMembers
+        .map((m) => employees.find((e) => e.id === m.employee_id)?.name)
+        .filter(Boolean);
+
+      const meetingMetadata = {
+        title: meetingForm.title.trim(),
+        start_time: startDateTime.toISOString(),
+        end_time: endDateTime.toISOString(),
+        location: locationLabel,
+        virtual_room_url: virtualRoomUrl,
+        meeting_minutes: meetingForm.meeting_minutes.trim() || null,
+        description: meetingForm.description.trim() || null,
+        attendee_names: attendeeNames,
+        requires_coffee_break: meetingForm.requires_coffee_break,
+        requires_it_support: meetingForm.requires_it_support,
+      };
+
+      const { data: insertedMsg, error: msgError } = await supabase
+        .from('chat_messages')
+        .insert({
+          group_id: selectedGroupId,
+          sender_id: currentEmployee.id,
+          message: `📅 Reunião Agendada: ${meetingForm.title.trim()}`,
+          message_type: 'meeting_invite',
+          meeting_reservation_id: newRes?.id || null,
+          metadata: meetingMetadata,
+        })
+        .select('*, sender:employees(*)')
+        .single();
+
+      if (msgError) throw msgError;
+
+      if (insertedMsg) {
+        setMessages((prev) => [...prev, insertedMsg as ChatMessage]);
+      }
+
+      // 3. Notifications to invitees
+      const notifInserts = attendeeIds.map((empId) => ({
+        employee_id: empId,
+        title: `📅 Reunião Agendada via Chat: ${meetingForm.title.trim()}`,
+        message: `${currentEmployee.name} marcou uma reunião com você para ${new Date(startDateTime).toLocaleDateString('pt-BR')} às ${meetingForm.start_time}.`,
+        type: 'meeting',
+        link: '/meeting-rooms',
+        read: false,
+      }));
+
+      if (notifInserts.length > 0) {
+        await supabase.from('notifications').insert(notifInserts);
+      }
+
+      setShowScheduleModal(false);
+      setMeetingForm({
+        title: '',
+        date: new Date().toISOString().split('T')[0],
+        start_time: '15:00',
+        end_time: '16:00',
+        room_id: 'virtual',
+        meeting_minutes: '',
+        description: '',
+        requires_coffee_break: false,
+        requires_it_support: false,
+      });
+
+      await loadChatData();
+      alert('Reunião agendada com sucesso! O convite, a ATA prévia e os links foram enviados no chat e sincronizados na agenda de todos os participantes.');
+    } catch (err: any) {
+      setMeetingError(err.message || 'Erro ao agendar reunião.');
+    } finally {
+      setMeetingSubmitting(false);
+    }
   };
 
+  // Delete / Clear Chat
   const handleDeleteGroup = async (groupId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('Deseja realmente excluir ou sair desta conversa?')) return;
+    if (!confirm('Deseja realmente remover esta conversa?')) return;
     try {
       await supabase.from('chat_groups').delete().eq('id', groupId);
+      setGroups((prev) => prev.filter((g) => g.id !== groupId));
       if (selectedGroupId === groupId) setSelectedGroupId(null);
-      await loadChatData();
     } catch (err: any) {
       alert('Erro ao excluir: ' + err.message);
     }
   };
 
+  // Instant Video Call
+  const handleStartVideoCall = () => {
+    const slug = `orbita-chat-${selectedGroupId?.slice(0, 8)}-${Math.random().toString(36).substring(2, 6)}`;
+    const meetUrl = `https://meet.jit.si/${slug}#userInfo.displayName="${encodeURIComponent(
+      currentEmployee?.name || 'Colaborador'
+    )}"`;
+
+    handleSendMessage(
+      undefined,
+      `📹 Iniciei uma chamada de vídeo agora! Clique no link para entrar: ${meetUrl}`
+    );
+    window.open(meetUrl, '_blank');
+  };
+
+  // Toggle member in group creation
   const toggleMember = (empId: string) => {
     setSelectedMembers((prev) =>
       prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId]
     );
   };
 
-  // Helper to get Direct Chat partner info
-  const getDirectChatPartner = (group: ChatGroup): Employee | null => {
+  // Partner for Direct 1:1 chat
+  const getDirectChatPartner = (group: ChatGroup) => {
     if (!group.is_direct) return null;
-    const groupMems = allMembers.filter((m) => m.group_id === group.id);
-    const other = groupMems.find((m) => m.employee_id !== currentEmployee?.id);
-    if (other && other.employee) return other.employee;
-    // If chatting with self
-    const self = groupMems.find((m) => m.employee_id === currentEmployee?.id);
-    return self?.employee || null;
+    const members = allMembers.filter((m) => m.group_id === group.id);
+    const otherMember = members.find((m) => m.employee_id !== currentEmployee?.id);
+    if (!otherMember) {
+      return employees.find((e) => e.id === currentEmployee?.id) || null;
+    }
+    return otherMember.employee || employees.find((e) => e.id === otherMember.employee_id) || null;
   };
 
-  // Filtered groups list for sidebar
+  // Filtered Groups
   const filteredGroups = useMemo(() => {
     return groups.filter((g) => {
-      // Tab filter
       if (activeTab === 'direct' && !g.is_direct) return false;
       if (activeTab === 'group' && g.is_direct) return false;
-
-      // Search filter
       if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
 
+      const q = searchQuery.toLowerCase();
       if (g.is_direct) {
         const partner = getDirectChatPartner(g);
         return (
@@ -421,6 +701,12 @@ export function Chat({
     if (!selectedGroup || !selectedGroup.is_direct) return null;
     return getDirectChatPartner(selectedGroup);
   }, [selectedGroup, allMembers, currentEmployee]);
+
+  // Check if current partner is currently in a meeting
+  const partnerCurrentMeeting = useMemo(() => {
+    if (!selectedPartner) return null;
+    return getEmployeeCurrentMeeting(selectedPartner.id);
+  }, [selectedPartner, getEmployeeCurrentMeeting]);
 
   // Contacts list for New Direct Chat modal
   const filteredContacts = useMemo(() => {
@@ -454,7 +740,7 @@ export function Chat({
             </span>
           </div>
           <p className="text-slate-400 text-sm mt-1">
-            Mensagens diretas privadas e canais de equipe integrados em tempo real.
+            Mensagens privadas, canais de equipe, agendamento de reuniões com ATA prévia e status de presença.
           </p>
         </div>
 
@@ -472,7 +758,7 @@ export function Chat({
 
       {/* Main Container */}
       <div className="grid lg:grid-cols-12 gap-4 h-[calc(100vh-210px)] min-h-[560px]">
-        {/* Left Sidebar: Conversations & Direct Messages (Hidden on mobile when chat is active) */}
+        {/* Left Sidebar: Conversations & Direct Messages */}
         <div
           className={`${
             selectedGroupId ? 'hidden lg:flex' : 'flex'
@@ -493,7 +779,7 @@ export function Chat({
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2 text-slate-400 hover:text-white"
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-white cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -502,103 +788,88 @@ export function Chat({
 
             {/* Filter Tabs */}
             <div className="flex items-center gap-1 bg-[#0b1428] p-1 rounded-xl border border-[#1e2d54]">
-              <button
-                onClick={() => setActiveTab('all')}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeTab === 'all'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Todas
-              </button>
-              <button
-                onClick={() => setActiveTab('direct')}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-all ${
-                  activeTab === 'direct'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <User className="w-3 h-3" />
-                Diretas (1:1)
-              </button>
-              <button
-                onClick={() => setActiveTab('group')}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-all ${
-                  activeTab === 'group'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Hash className="w-3 h-3" />
-                Grupos
-              </button>
+              {[
+                { id: 'all', label: 'Todos' },
+                { id: 'direct', label: 'Diretas' },
+                { id: 'group', label: 'Grupos' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`flex-1 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                    activeTab === tab.id
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* List of Conversations */}
-          <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+          {/* Conversations List */}
+          <div className="flex-1 overflow-y-auto divide-y divide-[#172545]/60 p-2 space-y-1">
             {loading ? (
-              <p className="text-center text-slate-500 py-12 text-xs">Carregando conversas...</p>
+              <div className="text-center text-slate-500 py-12 text-xs">
+                Carregando conversas...
+              </div>
             ) : filteredGroups.length === 0 ? (
-              <div className="text-center py-12 px-4">
-                <MessageSquare className="w-10 h-10 text-slate-600 mx-auto mb-2 opacity-40" />
-                <p className="text-xs text-slate-400 font-medium">Nenhuma conversa encontrada.</p>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Clique no botão acima para iniciar uma conversa com um colega ou criar um canal.
-                </p>
-                <button
-                  onClick={() => {
-                    setModalMode('direct');
-                    setShowNewChatModal(true);
-                  }}
-                  className="mt-4 px-3 py-1.5 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-xl text-xs font-medium hover:bg-blue-600/30 transition-colors inline-flex items-center gap-1.5"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Iniciar Conversa
-                </button>
+              <div className="text-center text-slate-500 py-12 text-xs">
+                Nenhuma conversa encontrada.
               </div>
             ) : (
               filteredGroups.map((g) => {
                 const isSelected = selectedGroupId === g.id;
-                const isDirect = !!g.is_direct;
+                const isDirect = g.is_direct;
                 const partner = isDirect ? getDirectChatPartner(g) : null;
+                const busyMeeting = partner ? getEmployeeCurrentMeeting(partner.id) : null;
 
                 return (
                   <div
                     key={g.id}
                     onClick={() => setSelectedGroupId(g.id)}
-                    className={`group relative flex items-center gap-3 p-2.5 rounded-xl cursor-pointer transition-all border ${
+                    className={`flex items-center gap-3 p-2.5 rounded-xl cursor-pointer transition-all group ${
                       isSelected
-                        ? 'bg-gradient-to-r from-blue-600/25 to-indigo-600/25 border-blue-500/50 shadow-md'
-                        : 'bg-[#070d1e]/40 border-transparent hover:bg-[#121f3f] hover:border-[#1e2d54]'
+                        ? 'bg-blue-600/20 border border-blue-500/40 text-white shadow-sm'
+                        : 'hover:bg-[#070d1e] text-slate-300 border border-transparent'
                     }`}
                   >
-                    {/* Avatar */}
-                    {isDirect ? (
-                      partner?.avatar_url ? (
-                        <div className="relative shrink-0">
+                    {/* Avatar with Status Indicator */}
+                    <div className="relative shrink-0">
+                      {isDirect ? (
+                        partner?.avatar_url ? (
                           <img
                             src={partner.avatar_url}
                             alt={partner.name}
-                            className="w-10 h-10 rounded-full object-cover border border-blue-400/40 shadow-sm"
+                            className="w-10 h-10 rounded-full object-cover border border-blue-400/40 shadow-xs"
                           />
-                          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-[#0b1428]" />
-                        </div>
-                      ) : (
-                        <div className="relative shrink-0">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shadow-sm">
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shadow-xs">
                             {partner ? partner.name.charAt(0).toUpperCase() : '?'}
                           </div>
-                          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-[#0b1428]" />
+                        )
+                      ) : (
+                        <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-xs">
+                          <Hash className="w-5 h-5" />
                         </div>
-                      )
-                    ) : (
-                      <div className="w-10 h-10 rounded-xl bg-[#070d1e] border border-[#1e2d54] flex items-center justify-center text-blue-400 shrink-0 shadow-sm group-hover:border-blue-500/40">
-                        <Hash className="w-5 h-5" />
-                      </div>
-                    )}
+                      )}
+
+                      {/* Status Dot */}
+                      {isDirect && (
+                        busyMeeting ? (
+                          <span
+                            className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-rose-500 border-2 border-[#0b1428] rounded-full shadow-xs"
+                            title={`Em reunião até ${new Date(busyMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
+                          />
+                        ) : (
+                          <span
+                            className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-[#0b1428] rounded-full shadow-xs"
+                            title="Disponível"
+                          />
+                        )
+                      )}
+                    </div>
 
                     {/* Info */}
                     <div className="flex-1 min-w-0">
@@ -614,9 +885,15 @@ export function Chat({
 
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                         {isDirect ? (
-                          <span className="truncate">
-                            {partner?.position || partner?.department || 'Colaborador'}
-                          </span>
+                          busyMeeting ? (
+                            <span className="text-rose-400 font-semibold truncate flex items-center gap-1">
+                              🔴 Em reunião até {new Date(busyMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          ) : (
+                            <span className="truncate">
+                              {partner?.position || partner?.department || 'Colaborador'}
+                            </span>
+                          )
                         ) : (
                           <span className="flex items-center gap-1 text-slate-400">
                             <Users className="w-3 h-3 text-blue-400" />
@@ -626,11 +903,11 @@ export function Chat({
                       </div>
                     </div>
 
-                    {/* Delete / Leave button on hover */}
+                    {/* Delete button */}
                     <button
                       onClick={(e) => handleDeleteGroup(g.id, e)}
                       title="Excluir conversa"
-                      className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all shrink-0"
+                      className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all shrink-0 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -641,7 +918,7 @@ export function Chat({
           </div>
         </div>
 
-        {/* Right Area: Active Chat Window (Hidden on mobile when NO chat is selected) */}
+        {/* Right Area: Active Chat Window */}
         <div
           className={`${
             !selectedGroupId ? 'hidden lg:flex' : 'flex'
@@ -654,14 +931,14 @@ export function Chat({
               </div>
               <h3 className="text-base font-bold text-white mb-1">Seu Chat Corporativo Órbita</h3>
               <p className="text-xs text-slate-400 max-w-sm leading-relaxed">
-                Selecione uma conversa ao lado ou inicie um bate-papo privado com qualquer colega de trabalho.
+                Selecione uma conversa ao lado, inicie um bate-papo privado ou marque reuniões com ATA prévia.
               </p>
               <button
                 onClick={() => {
                   setModalMode('direct');
                   setShowNewChatModal(true);
                 }}
-                className="mt-5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-600/30 transition-all flex items-center gap-2"
+                className="mt-5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Nova Mensagem Direta
@@ -672,33 +949,48 @@ export function Chat({
               {/* Chat Header */}
               <div className="p-3.5 px-4 sm:px-5 border-b border-[#172545] bg-[#070d1e] flex items-center justify-between shrink-0 shadow-sm">
                 <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  {/* Mobile Back to List Button */}
                   <button
                     type="button"
                     onClick={() => setSelectedGroupId(null)}
-                    className="lg:hidden p-1.5 -ml-1 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 transition-all shrink-0"
+                    className="lg:hidden p-1.5 -ml-1 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 transition-all shrink-0 cursor-pointer"
                     title="Voltar para a lista"
                   >
                     <ChevronLeft className="w-5 h-5 text-blue-400" />
                   </button>
 
-                  {selectedGroup.is_direct ? (
-                    selectedPartner?.avatar_url ? (
-                      <img
-                        src={selectedPartner.avatar_url}
-                        alt={selectedPartner.name}
-                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-blue-400/50 shadow-sm shrink-0"
-                      />
+                  <div className="relative shrink-0">
+                    {selectedGroup.is_direct ? (
+                      selectedPartner?.avatar_url ? (
+                        <img
+                          src={selectedPartner.avatar_url}
+                          alt={selectedPartner.name}
+                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-blue-400/50 shadow-sm"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shadow-sm">
+                          {selectedPartner ? selectedPartner.name.charAt(0).toUpperCase() : '?'}
+                        </div>
+                      )
                     ) : (
-                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shadow-sm shrink-0">
-                        {selectedPartner ? selectedPartner.name.charAt(0).toUpperCase() : '?'}
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-sm">
+                        <Hash className="w-5 h-5" />
                       </div>
-                    )
-                  ) : (
-                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-sm shrink-0">
-                      <Hash className="w-5 h-5" />
-                    </div>
-                  )}
+                    )}
+
+                    {selectedGroup.is_direct && (
+                      partnerCurrentMeeting ? (
+                        <span
+                          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-rose-500 border-2 border-[#070d1e] rounded-full shadow-xs"
+                          title="Em reunião"
+                        />
+                      ) : (
+                        <span
+                          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-[#070d1e] rounded-full shadow-xs"
+                          title="Disponível"
+                        />
+                      )
+                    )}
+                  </div>
 
                   <div className="min-w-0">
                     <h3 className="font-bold text-white text-sm flex items-center gap-1.5 sm:gap-2 truncate">
@@ -708,9 +1000,16 @@ export function Chat({
                           : selectedGroup.name}
                       </span>
                       {selectedGroup.is_direct && (
-                        <span className="hidden sm:inline-block text-[10px] font-normal px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 shrink-0">
-                          Privada
-                        </span>
+                        partnerCurrentMeeting ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0 flex items-center gap-1 animate-pulse">
+                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                            Em Reunião até {new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 shrink-0">
+                            Disponível
+                          </span>
+                        )
                       )}
                     </h3>
 
@@ -740,37 +1039,79 @@ export function Chat({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {/* Video Call Button */}
+                  {/* Agendar Reunião Button */}
                   <button
-                    onClick={handleStartVideoCall}
-                    title="Iniciar chamada de vídeo no Órbita Meet"
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 hover:text-blue-200 border border-blue-500/40 rounded-xl text-xs font-semibold transition-all shadow-sm active:scale-95"
+                    onClick={() => {
+                      setMeetingError(null);
+                      setMeetingForm((prev) => ({
+                        ...prev,
+                        title: selectedPartner ? `Alinhamento com ${selectedPartner.name}` : `Reunião ${selectedGroup.name}`,
+                      }));
+                      setShowScheduleModal(true);
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 hover:text-emerald-200 border border-emerald-500/40 rounded-xl text-xs font-semibold transition-all shadow-sm active:scale-95 cursor-pointer"
+                    title="Marcar reunião com data, hora e ATA prévia"
                   >
-                    <Video className="w-3.5 h-3.5 text-blue-400" />
-                    <span className="hidden sm:inline">Vídeo</span>
+                    <CalendarCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="hidden sm:inline">Marcar Reunião</span>
                   </button>
 
-                  {/* Delete / Clear button */}
+                  {/* Video Call Instant Button */}
+                  <button
+                    onClick={handleStartVideoCall}
+                    title="Iniciar chamada de vídeo instantânea no Órbita Meet"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 hover:text-blue-200 border border-blue-500/40 rounded-xl text-xs font-semibold transition-all shadow-sm active:scale-95 cursor-pointer"
+                  >
+                    <Video className="w-3.5 h-3.5 text-blue-400" />
+                    <span className="hidden sm:inline">Meet Rápido</span>
+                  </button>
+
+                  {/* Delete button */}
                   <button
                     onClick={(e) => handleDeleteGroup(selectedGroup.id, e)}
                     title="Excluir conversa"
-                    className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-colors"
+                    className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
+              {/* Busy Warning Banner if target user is in a meeting */}
+              {selectedGroup.is_direct && partnerCurrentMeeting && (
+                <div className="p-2.5 px-4 bg-rose-950/40 border-b border-rose-800/40 flex items-center justify-between text-xs text-rose-200">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-rose-400 shrink-0 animate-pulse" />
+                    <span>
+                      <strong>{selectedPartner?.name}</strong> está em reunião ("{partnerCurrentMeeting.title}") até às{' '}
+                      <strong>{new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</strong>.
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setMeetingError(null);
+                      setMeetingForm((prev) => ({
+                        ...prev,
+                        title: `Reunião com ${selectedPartner?.name}`,
+                        start_time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                      }));
+                      setShowScheduleModal(true);
+                    }}
+                    className="text-[11px] font-bold underline hover:text-white cursor-pointer ml-2"
+                  >
+                    Agendar para depois
+                  </button>
+                </div>
+              )}
+
               {/* Chat Messages Body */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-[#030712]/70">
                 {messages.length === 0 ? (
                   <div className="text-center text-slate-500 py-16 text-xs space-y-2">
                     <Sparkles className="w-8 h-8 text-blue-400/40 mx-auto" />
-                    <p className="font-medium text-slate-400">
-                      Nenhuma mensagem enviada ainda.
-                    </p>
+                    <p className="font-medium text-slate-400">Nenhuma mensagem enviada ainda.</p>
                     <p className="text-[11px] text-slate-500">
-                      Quebre o gelo e mande a primeira mensagem ou um emoji!
+                      Envie uma mensagem ou agende uma reunião pelo botão acima!
                     </p>
                   </div>
                 ) : (
@@ -778,6 +1119,7 @@ export function Chat({
                     const isMe = m.sender_id === currentEmployee?.id;
                     const prevMsg = messages[idx - 1];
                     const isSequence = prevMsg && prevMsg.sender_id === m.sender_id;
+                    const isMeetingInvite = m.message_type === 'meeting_invite' || Boolean(m.metadata?.start_time);
 
                     return (
                       <div
@@ -802,22 +1144,143 @@ export function Chat({
                           </div>
                         )}
 
-                        <div className={`max-w-[72%] ${isMe ? 'order-2' : ''}`}>
+                        <div className={`max-w-[85%] sm:max-w-[75%] ${isMe ? 'order-2' : ''}`}>
                           {!isMe && !isSequence && m.sender && !selectedGroup.is_direct && (
                             <p className="text-[11px] text-blue-400 font-semibold mb-1 ml-1">
                               {m.sender.name}
                             </p>
                           )}
 
-                          <div
-                            className={`px-4 py-2.5 rounded-2xl text-xs leading-relaxed break-words ${
-                              isMe
-                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-br-xs shadow-md shadow-blue-600/20 font-medium'
-                                : 'bg-[#0b1428] border border-[#1e2d54] text-slate-100 rounded-bl-xs shadow-sm'
-                            }`}
-                          >
-                            {m.content}
-                          </div>
+                          {isMeetingInvite && m.metadata ? (
+                            /* INTERACTIVE MEETING CARD */
+                            <div className="bg-gradient-to-br from-[#0c1938] via-[#09132b] to-[#060c1c] border border-blue-500/40 rounded-2xl p-4 shadow-xl space-y-3.5 text-slate-200">
+                              <div className="flex items-start justify-between gap-3 border-b border-[#1e2d54] pb-2.5">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="p-2 bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 rounded-xl">
+                                    <CalendarCheck className="w-5 h-5" />
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-400">
+                                      Convite de Reunião Marcada
+                                    </span>
+                                    <h4 className="text-sm font-bold text-white leading-tight">
+                                      {m.metadata.title}
+                                    </h4>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="space-y-1.5 text-xs text-slate-300">
+                                <div className="flex items-center gap-2 text-slate-300">
+                                  <Calendar className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                                  <span>
+                                    {new Date(m.metadata.start_time).toLocaleDateString('pt-BR', {
+                                      weekday: 'long',
+                                      day: '2-digit',
+                                      month: '2-digit',
+                                      year: 'numeric',
+                                    })}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-2 text-amber-300 font-mono font-bold">
+                                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {new Date(m.metadata.start_time).toLocaleTimeString('pt-BR', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}{' '}
+                                    às{' '}
+                                    {new Date(m.metadata.end_time).toLocaleTimeString('pt-BR', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-2 text-slate-300">
+                                  <MapPin className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                                  <span>{m.metadata.location}</span>
+                                </div>
+                              </div>
+
+                              {/* ATA PRÉVIA / PAUTA */}
+                              {m.metadata.meeting_minutes && (
+                                <div className="bg-[#070d1e] border border-[#1e2d54] rounded-xl p-3 space-y-1 text-xs">
+                                  <div className="flex items-center gap-1.5 font-bold text-blue-300 text-[11px]">
+                                    <FileText className="w-3.5 h-3.5 text-blue-400" />
+                                    <span>ATA Prévia / Pauta da Reunião:</span>
+                                  </div>
+                                  <p className="text-slate-300 text-[11px] whitespace-pre-wrap leading-relaxed pl-5">
+                                    {m.metadata.meeting_minutes}
+                                  </p>
+                                </div>
+                              )}
+
+                              {/* Action Buttons */}
+                              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#172545]">
+                                {m.metadata.virtual_room_url && (
+                                  <a
+                                    href={m.metadata.virtual_room_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex-1 py-1.5 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/30 transition-all cursor-pointer"
+                                  >
+                                    <Video className="w-3.5 h-3.5" />
+                                    Entrar no Meet
+                                  </a>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    exportICS(
+                                      m.metadata.title,
+                                      m.metadata.start_time,
+                                      m.metadata.end_time,
+                                      m.metadata.location,
+                                      m.metadata.description,
+                                      m.metadata.virtual_room_url
+                                    )
+                                  }
+                                  className="py-1.5 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
+                                  title="Salvar no Google Agenda / Outlook"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                  .ICS
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    copyMeetingInvite(
+                                      m.metadata.title,
+                                      m.metadata.start_time,
+                                      m.metadata.end_time,
+                                      m.metadata.location,
+                                      m.metadata.meeting_minutes,
+                                      m.metadata.virtual_room_url
+                                    )
+                                  }
+                                  className="py-1.5 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
+                                  title="Copiar convite com ATA"
+                                >
+                                  <Share2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            /* STANDARD MESSAGE */
+                            <div
+                              className={`px-4 py-2.5 rounded-2xl text-xs leading-relaxed break-words ${
+                                isMe
+                                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-br-xs shadow-md shadow-blue-600/20 font-medium'
+                                  : 'bg-[#0b1428] border border-[#1e2d54] text-slate-100 rounded-bl-xs shadow-sm'
+                              }`}
+                            >
+                              {m.message || m.content}
+                            </div>
+                          )}
 
                           <p
                             className={`text-[10px] text-slate-500 mt-1 flex items-center gap-1 ${
@@ -881,6 +1344,164 @@ export function Chat({
         </div>
       </div>
 
+      {/* MODAL: AGENDAR REUNIÃO DIRETO DO CHAT COM ATA PRÉVIA */}
+      {showScheduleModal && (
+        <div
+          className="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn"
+          onClick={() => setShowScheduleModal(false)}
+        >
+          <div
+            className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-lg p-6 sm:p-7 shadow-2xl space-y-4 my-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#172545] pb-3.5">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <CalendarCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white">Marcar Reunião & ATA Prévia</h3>
+                  <p className="text-xs text-slate-400">
+                    Sincroniza na agenda de todos os participantes e envia o link no chat
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowScheduleModal(false)}
+                className="p-1.5 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {meetingError && (
+              <div className="p-3 bg-rose-950/70 border border-rose-800 rounded-xl text-xs text-rose-300 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{meetingError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleScheduleMeeting} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Assunto da Reunião *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={meetingForm.title}
+                  onChange={(e) => setMeetingForm({ ...meetingForm, title: e.target.value })}
+                  placeholder="Ex: Alinhamento de Metas, Apresentação de Resultados..."
+                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Data *</label>
+                  <input
+                    type="date"
+                    required
+                    value={meetingForm.date}
+                    onChange={(e) => setMeetingForm({ ...meetingForm, date: e.target.value })}
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Início *</label>
+                  <input
+                    type="time"
+                    required
+                    value={meetingForm.start_time}
+                    onChange={(e) => setMeetingForm({ ...meetingForm, start_time: e.target.value })}
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Fim *</label>
+                  <input
+                    type="time"
+                    required
+                    value={meetingForm.end_time}
+                    onChange={(e) => setMeetingForm({ ...meetingForm, end_time: e.target.value })}
+                    className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Local / Tipo de Reunião
+                </label>
+                <select
+                  value={meetingForm.room_id}
+                  onChange={(e) => setMeetingForm({ ...meetingForm, room_id: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"
+                >
+                  <option value="virtual">🌐 Vídeo Chamada Online (Órbita Meet / Jitsi)</option>
+                  {physicalRooms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      🏢 {r.name} ({r.company?.name || 'Matriz'}) — Cap: {r.capacity} pess.
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* ATA PRÉVIA / PAUTA */}
+              <div>
+                <label className="block text-xs font-semibold text-blue-300 mb-1 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-blue-400" />
+                  ATA Prévia / Pauta da Reunião (Tópicos a Tratar)
+                </label>
+                <textarea
+                  rows={3}
+                  value={meetingForm.meeting_minutes}
+                  onChange={(e) => setMeetingForm({ ...meetingForm, meeting_minutes: e.target.value })}
+                  placeholder="Ex:&#10;1. Revisão das metas da semana&#10;2. Apresentação do cronograma de TI&#10;3. Decisão sobre novas contratações"
+                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 leading-relaxed font-mono"
+                />
+              </div>
+
+              {/* Informações dos Participantes */}
+              <div className="bg-[#070d1e] border border-[#1e2d54] rounded-xl p-3 space-y-1 text-xs">
+                <span className="text-slate-400 font-semibold">Participantes que receberão convite:</span>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {selectedGroupMembers.map((m) => {
+                    const emp = employees.find((e) => e.id === m.employee_id);
+                    return (
+                      <span
+                        key={m.id}
+                        className="px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/20 text-[11px] font-medium"
+                      >
+                        {emp?.name || 'Colaborador'}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#172545]">
+                <button
+                  type="button"
+                  onClick={() => setShowScheduleModal(false)}
+                  className="px-4 py-2 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={meetingSubmitting}
+                  className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                >
+                  <CalendarCheck className="w-4 h-4" />
+                  {meetingSubmitting ? 'Agendando...' : 'Confirmar & Enviar Convite no Chat'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Modal: Nova Conversa / Criar Grupo */}
       {showNewChatModal && (
         <div
@@ -891,7 +1512,6 @@ export function Chat({
             className="bg-[#0b1428] border border-[#172545] rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-blue-400" />
@@ -899,7 +1519,7 @@ export function Chat({
               </h2>
               <button
                 onClick={() => setShowNewChatModal(false)}
-                className="p-1.5 rounded-lg hover:bg-[#142347] text-slate-400 hover:text-white transition-colors"
+                className="p-1.5 rounded-lg hover:bg-[#142347] text-slate-400 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -909,7 +1529,7 @@ export function Chat({
             <div className="flex items-center gap-2 border-b border-[#172545] pb-2">
               <button
                 onClick={() => setModalMode('direct')}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   modalMode === 'direct'
                     ? 'bg-blue-600 text-white shadow-md'
                     : 'text-slate-400 hover:bg-[#121f3f] hover:text-slate-200'
@@ -920,7 +1540,7 @@ export function Chat({
               </button>
               <button
                 onClick={() => setModalMode('group')}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   modalMode === 'group'
                     ? 'bg-blue-600 text-white shadow-md'
                     : 'text-slate-400 hover:bg-[#121f3f] hover:text-slate-200'
@@ -938,7 +1558,6 @@ export function Chat({
                   Selecione um colega de trabalho para iniciar uma conversa privada individual:
                 </p>
 
-                {/* Contact search */}
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
@@ -950,47 +1569,63 @@ export function Chat({
                   />
                 </div>
 
-                {/* Contacts List */}
                 <div className="max-h-60 overflow-y-auto space-y-1.5 rounded-xl border border-[#1e2d54] bg-[#070d1e] p-2">
                   {filteredContacts.length === 0 ? (
                     <p className="text-center text-slate-500 py-6 text-xs">
                       Nenhum colega encontrado com esse nome.
                     </p>
                   ) : (
-                    filteredContacts.map((emp) => (
-                      <div
-                        key={emp.id}
-                        onClick={() => startDirectChat(emp)}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-[#121f3f] border border-transparent hover:border-[#1e2d54] cursor-pointer transition-all group"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          {emp.avatar_url ? (
-                            <img
-                              src={emp.avatar_url}
-                              alt={emp.name}
-                              className="w-9 h-9 rounded-full object-cover border border-blue-400/40 shrink-0"
-                            />
-                          ) : (
-                            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                              {emp.name.charAt(0).toUpperCase()}
+                    filteredContacts.map((emp) => {
+                      const busy = getEmployeeCurrentMeeting(emp.id);
+
+                      return (
+                        <div
+                          key={emp.id}
+                          onClick={() => startDirectChat(emp)}
+                          className="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-[#121f3f] border border-transparent hover:border-[#1e2d54] cursor-pointer transition-all group"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="relative shrink-0">
+                              {emp.avatar_url ? (
+                                <img
+                                  src={emp.avatar_url}
+                                  alt={emp.name}
+                                  className="w-9 h-9 rounded-full object-cover border border-blue-400/40"
+                                />
+                              ) : (
+                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-xs font-bold">
+                                  {emp.name.charAt(0).toUpperCase()}
+                                </div>
+                              )}
+                              {busy ? (
+                                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-rose-500 border-2 border-[#070d1e] rounded-full" />
+                              ) : (
+                                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-[#070d1e] rounded-full" />
+                              )}
                             </div>
-                          )}
 
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-white group-hover:text-blue-300 truncate">
-                              {emp.name}
-                            </p>
-                            <p className="text-[11px] text-slate-400 truncate">
-                              {emp.position || emp.department} {emp.department && `• ${emp.department}`}
-                            </p>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white group-hover:text-blue-300 truncate">
+                                {emp.name}
+                              </p>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                {emp.position || emp.department} {emp.department && `• ${emp.department}`}
+                              </p>
+                            </div>
                           </div>
-                        </div>
 
-                        <span className="text-[11px] text-blue-400 font-semibold px-2.5 py-1 rounded-lg bg-blue-600/10 border border-blue-500/20 group-hover:bg-blue-600 group-hover:text-white transition-all shrink-0">
-                          Conversar
-                        </span>
-                      </div>
-                    ))
+                          {busy ? (
+                            <span className="text-[10px] text-rose-400 font-bold px-2 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/20 shrink-0">
+                              Em reunião
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-blue-400 font-semibold px-2.5 py-1 rounded-lg bg-blue-600/10 border border-blue-500/20 group-hover:bg-blue-600 group-hover:text-white transition-all shrink-0">
+                              Conversar
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -1057,7 +1692,7 @@ export function Chat({
                   <button
                     type="button"
                     onClick={() => setShowNewChatModal(false)}
-                    className="px-4 py-2 rounded-xl border border-[#1e2d54] text-slate-300 text-xs font-medium hover:bg-[#121f3f] transition-all"
+                    className="px-4 py-2 rounded-xl border border-[#1e2d54] text-slate-300 text-xs font-medium hover:bg-[#121f3f] transition-all cursor-pointer"
                   >
                     Cancelar
                   </button>
