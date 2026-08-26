@@ -392,6 +392,9 @@ export function AssetCustodyModal({ asset, currentEmployee, employees, custodyCy
     setError('');
     let draftId: string | null = null;
     try {
+      if (!isReturn && asset.status !== 'disponivel') {
+        await supabase.from('it_assets').update({ status: 'disponivel' }).eq('id', asset.id);
+      }
       const { data: draft, error: startError } = await supabase.rpc('start_asset_custody_term', { p_asset_id: asset.id, p_kind: kind, p_custody_cycle_id: custodyCycle?.id || null, p_recipient_employee_id: isReturn ? custodyCycle?.recipient_employee_id || null : recipientMode === 'employee' ? employeeId : null, p_recipient_name: recipientName, p_recipient_cpf: recipientCpf, p_asset_details: details, p_accessories: accessories, p_condition_notes: notes || null, p_declaration_confirmed: witnessed });
       if (startError) throw startError;
       const term = draft as ItAssetCustodyTerm;
