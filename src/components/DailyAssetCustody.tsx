@@ -167,6 +167,38 @@ export function DailyAssetCustody({
     );
   }, [sharedAssets, activeCheckouts]);
 
+  // Available Stock Assets in Base (Status === 'disponivel', not assigned to term, not checked out)
+  const availableStockAssets = useMemo(() => {
+    const inUseAssetIds = new Set(activeCheckouts.map((c) => c.asset_id));
+    return assets.filter(
+      (a) => a.status === 'disponivel' && !a.assigned_to && !inUseAssetIds.has(a.id)
+    );
+  }, [assets, activeCheckouts]);
+
+  // Available Fixo Assets (for quick suggestion/conversion)
+  const availableFixoAssets = useMemo(() => {
+    return availableStockAssets.filter((a) => (a.allocation_type || 'fixo') === 'fixo');
+  }, [availableStockAssets]);
+
+  // Handle converting fixo assets to shared pool
+  const handleConvertFixoToShared = async () => {
+    if (availableFixoAssets.length === 0) return;
+    try {
+      const ids = availableFixoAssets.map((a) => a.id);
+      const { error } = await supabase
+        .from('it_assets')
+        .update({ allocation_type: 'compartilhado' })
+        .in('id', ids);
+      if (error) throw error;
+      onRefreshData?.();
+      await loadCheckouts();
+      alert(`${ids.length} equipamento(s) foram convertidos para o Pool Compartilhado com sucesso!`);
+    } catch (err: any) {
+      console.error('Erro ao converter ativos:', err);
+      alert('Erro ao converter equipamentos: ' + (err.message || 'Falha no banco de dados.'));
+    }
+  };
+
   // Check if checkout is overdue / overnight (checked out before today or more than 10 hours ago)
   const isOverdue = (checkedOutAtStr: string) => {
     const date = new Date(checkedOutAtStr);
@@ -210,6 +242,18 @@ export function DailyAssetCustody({
 
     setSubmittingCheckout(true);
     try {
+      // Ensure any fixo assets selected are automatically converted to shared
+      const fixoIdsToConvert = selectedAssetIds.filter((id) => {
+        const a = assets.find((item) => item.id === id);
+        return a && (a.allocation_type || 'fixo') === 'fixo';
+      });
+      if (fixoIdsToConvert.length > 0) {
+        await supabase
+          .from('it_assets')
+          .update({ allocation_type: 'compartilhado' })
+          .in('id', fixoIdsToConvert);
+      }
+
       if (selectedAssetIds.length === 1) {
         const { error } = await supabase.rpc('checkout_daily_asset', {
           p_asset_id: selectedAssetIds[0],
@@ -301,18 +345,28 @@ export function DailyAssetCustody({
     }
   };
 
-  // Filtered available assets in checkout modal
+  // Scope filter inside the checkout modal ('todos' | 'compartilhado' | 'fixo')
+  const [modalAssetFilter, setModalAssetFilter] = useState<'todos' | 'compartilhado' | 'fixo'>('todos');
+
+  // Filtered available assets in checkout modal (showing shared + all available stock assets)
   const filteredModalAvailableAssets = useMemo(() => {
+    let baseList = availableStockAssets;
+    if (modalAssetFilter === 'compartilhado') {
+      baseList = availableSharedAssets;
+    } else if (modalAssetFilter === 'fixo') {
+      baseList = availableFixoAssets;
+    }
+
     const q = assetSearchQuery.trim().toLowerCase();
-    if (!q) return availableSharedAssets;
-    return availableSharedAssets.filter(
+    if (!q) return baseList;
+    return baseList.filter(
       (a) =>
         a.asset_tag.toLowerCase().includes(q) ||
         a.name.toLowerCase().includes(q) ||
         (a.brand_model && a.brand_model.toLowerCase().includes(q)) ||
         (a.serial_number && a.serial_number.toLowerCase().includes(q))
     );
-  }, [availableSharedAssets, assetSearchQuery]);
+  }, [availableStockAssets, availableSharedAssets, availableFixoAssets, modalAssetFilter, assetSearchQuery]);
 
   // History filtering
   const filteredHistory = useMemo(() => {
@@ -385,9 +439,12 @@ export function DailyAssetCustody({
               )}
 
               <button
-                onClick={() => setShowCheckoutModal(true)}
-                disabled={availableSharedAssets.length === 0}
-                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={() => {
+                  setAssetSearchQuery('');
+                  setModalAssetFilter('todos');
+                  setShowCheckoutModal(true);
+                }}
+                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 transition-all active:scale-95 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Registrar Retirada (Check-out)
@@ -662,8 +719,50 @@ export function DailyAssetCustody({
             </div>
 
             {availableSharedAssets.length === 0 ? (
-              <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 text-center text-slate-400 text-xs">
-                Nenhum equipamento compartilhado disponível na base no momento.
+              <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-6 text-center text-slate-400 text-xs space-y-4">
+                {availableFixoAssets.length > 0 ? (
+                  <div className="max-w-xl mx-auto p-4 bg-gradient-to-r from-blue-950/40 via-[#0b1428] to-emerald-950/30 border border-blue-500/30 rounded-2xl text-left space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="p-2 bg-blue-500/10 rounded-xl text-blue-400 border border-blue-500/20 shrink-0">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-white">
+                          Encontramos {availableFixoAssets.length} equipamento(s) disponível(is) no estoque (cadastrados como Fixos)
+                        </h4>
+                        <p className="text-xs text-slate-300 mt-1">
+                          Esses itens estão livres para uso imediato. Você pode retirá-los diretamente pelo botão <strong>Registrar Retirada</strong> ou convertê-los agora para o Pool Compartilhado.
+                        </p>
+                      </div>
+                    </div>
+                    {canManageIT && (
+                      <div className="flex items-center gap-3 pt-2">
+                        <button
+                          onClick={handleConvertFixoToShared}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Layers className="w-3.5 h-3.5" />
+                          Converter {availableFixoAssets.length} item(ns) para Pool Compartilhado
+                        </button>
+                        <button
+                          onClick={() => {
+                            setAssetSearchQuery('');
+                            setModalAssetFilter('todos');
+                            setShowCheckoutModal(true);
+                          }}
+                          className="px-4 py-2 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-200 font-semibold text-xs rounded-xl transition-all"
+                        >
+                          Retirar Agora
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <p className="font-semibold text-slate-300">Nenhum equipamento compartilhado disponível na base no momento.</p>
+                    <p className="text-slate-500 text-[11px] mt-1">Cadastre novos equipamentos na aba Ativos de TI ou aguarde a devolução dos itens em uso.</p>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -946,20 +1045,63 @@ export function DailyAssetCustody({
 
               {/* Step 2: Asset Multi-Select */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-2">
                   <label className="block text-xs font-semibold text-slate-300">
                     2. Selecione os aparelhos disponíveis ({selectedAssetIds.length} selecionado(s)) *
                   </label>
                   <span className="text-[11px] text-emerald-400 font-medium">
-                    {availableSharedAssets.length} na base
+                    {availableStockAssets.length} disponível(is) no total
                   </span>
                 </div>
+
+                {/* Filter Pills */}
+                {availableStockAssets.length > 0 && (
+                  <div className="flex items-center gap-1.5 mb-2 overflow-x-auto pb-1">
+                    <button
+                      type="button"
+                      onClick={() => setModalAssetFilter('todos')}
+                      className={`px-2.5 py-1 text-[11px] rounded-lg font-medium transition-all ${
+                        modalAssetFilter === 'todos'
+                          ? 'bg-blue-600 text-white shadow-xs'
+                          : 'bg-[#070d1e] text-slate-400 hover:text-slate-200 border border-[#1e2d54]'
+                      }`}
+                    >
+                      Todos ({availableStockAssets.length})
+                    </button>
+                    {availableSharedAssets.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setModalAssetFilter('compartilhado')}
+                        className={`px-2.5 py-1 text-[11px] rounded-lg font-medium transition-all ${
+                          modalAssetFilter === 'compartilhado'
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-[#070d1e] text-slate-400 hover:text-slate-200 border border-[#1e2d54]'
+                        }`}
+                      >
+                        🔄 Pool ({availableSharedAssets.length})
+                      </button>
+                    )}
+                    {availableFixoAssets.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setModalAssetFilter('fixo')}
+                        className={`px-2.5 py-1 text-[11px] rounded-lg font-medium transition-all ${
+                          modalAssetFilter === 'fixo'
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'bg-[#070d1e] text-slate-400 hover:text-slate-200 border border-[#1e2d54]'
+                        }`}
+                      >
+                        📦 Estoque Fixo ({availableFixoAssets.length})
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 <div className="relative mb-2">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="Filtrar por patrimônio ou modelo..."
+                    placeholder="Filtrar por patrimônio, nome ou modelo..."
                     value={assetSearchQuery}
                     onChange={(e) => setAssetSearchQuery(e.target.value)}
                     className="w-full pl-9 pr-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
@@ -968,13 +1110,24 @@ export function DailyAssetCustody({
 
                 <div className="max-h-56 overflow-y-auto space-y-2 p-1 border border-[#1e2d54] rounded-2xl bg-[#070d1e]">
                   {filteredModalAvailableAssets.length === 0 ? (
-                    <p className="p-4 text-center text-xs text-slate-500">
-                      Nenhum equipamento disponível encontrado.
-                    </p>
+                    <div className="p-5 text-center text-xs text-slate-400 space-y-1">
+                      {availableStockAssets.length === 0 ? (
+                        <>
+                          <AlertCircle className="w-6 h-6 text-amber-400 mx-auto mb-1 opacity-80" />
+                          <p className="font-semibold text-slate-200">Nenhum equipamento disponível no momento.</p>
+                          <p className="text-[11px] text-slate-500">
+                            Verifique se os itens cadastrados estão com status <strong>"Disponível"</strong> na aba Ativos de TI.
+                          </p>
+                        </>
+                      ) : (
+                        <p>Nenhum equipamento encontrado com o filtro pesquisado.</p>
+                      )}
+                    </div>
                   ) : (
                     filteredModalAvailableAssets.map((asset) => {
                       const isSelected = selectedAssetIds.includes(asset.id);
                       const Icon = assetIcons[asset.type] || Smartphone;
+                      const isShared = (asset.allocation_type || 'fixo') === 'compartilhado';
 
                       return (
                         <div
@@ -1003,9 +1156,18 @@ export function DailyAssetCustody({
                               <Icon className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-mono text-[10px] font-bold text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20">
                                   {asset.asset_tag}
+                                </span>
+                                <span
+                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                    isShared
+                                      ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30'
+                                      : 'bg-indigo-500/10 text-indigo-300 border border-indigo-500/30'
+                                  }`}
+                                >
+                                  {isShared ? '🔄 Pool' : '📦 Estoque Fixo'}
                                 </span>
                                 <h5 className="text-xs font-bold truncate">{asset.name}</h5>
                               </div>
@@ -1016,7 +1178,7 @@ export function DailyAssetCustody({
                           </div>
 
                           <div
-                            className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
+                            className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all shrink-0 ${
                               isSelected
                                 ? 'bg-blue-600 border-blue-400 text-white'
                                 : 'border-slate-600 bg-[#070d1e]'

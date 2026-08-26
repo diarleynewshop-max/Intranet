@@ -530,6 +530,26 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
     });
   }, [assets, assetSearch, filterAllocation]);
 
+  const handleToggleAssetAllocation = async (asset: ItAsset) => {
+    const currentAllocation = asset.allocation_type || 'fixo';
+    const nextAllocation = currentAllocation === 'compartilhado' ? 'fixo' : 'compartilhado';
+    try {
+      const { error } = await supabase
+        .from('it_assets')
+        .update({ allocation_type: nextAllocation })
+        .eq('id', asset.id);
+      if (error) throw error;
+
+      setAssets((prev) =>
+        prev.map((a) => (a.id === asset.id ? { ...a, allocation_type: nextAllocation } : a))
+      );
+      alert(`Alocação de "${asset.name}" alterada para: ${nextAllocation === 'compartilhado' ? '🔄 Compartilhado (Pool Operacional)' : '🔒 Fixo (Termo Formal)'}`);
+    } catch (err: any) {
+      console.error('Erro ao alternar alocação do ativo:', err);
+      alert('Erro ao alterar alocação: ' + (err.message || 'Falha no banco de dados.'));
+    }
+  };
+
   const activeTermByAsset = useMemo(() => {
     const terms = new Map<string, ItAssetCustodyTerm>();
     assetTerms.filter((term) => term.kind === 'entrega' && term.status === 'assinado').forEach((term) => terms.set(term.asset_id, term));
@@ -944,15 +964,30 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                         <span className="text-[11px] font-mono font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
                           {asset.asset_tag}
                         </span>
-                        <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                            isShared
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
-                          }`}
-                        >
-                          {isShared ? '🔄 Compartilhado' : '🔒 Fixo'}
-                        </span>
+                        {canManageIT && !activeTerm ? (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAssetAllocation(asset)}
+                            title="Clique para alternar entre Fixo e Compartilhado (Pool)"
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded transition-all cursor-pointer hover:scale-105 active:scale-95 ${
+                              isShared
+                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
+                                : 'bg-blue-500/15 text-blue-300 border border-blue-500/30 hover:bg-blue-500/25'
+                            }`}
+                          >
+                            {isShared ? '🔄 Compartilhado' : '🔒 Fixo'}
+                          </button>
+                        ) : (
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                              isShared
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+                            }`}
+                          >
+                            {isShared ? '🔄 Compartilhado' : '🔒 Fixo'}
+                          </span>
+                        )}
                       </div>
                       <h4 className="text-sm font-bold text-white mt-1">{asset.name}</h4>
                     </div>
@@ -1004,13 +1039,23 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 {canManageIT && (
                   <div className="flex items-center justify-between gap-2 border-t border-[#172545] pt-3">
                     {isShared ? (
-                      <button
-                        onClick={() => setActiveTab('controle_diario')}
-                        className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-bold rounded-xl transition-all"
-                      >
-                        <Smartphone className="w-3.5 h-3.5" />
-                        Ir para Retirada & Devolução
-                      </button>
+                      <div className="w-full flex items-center gap-2">
+                        <button
+                          onClick={() => setActiveTab('controle_diario')}
+                          className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                        >
+                          <Smartphone className="w-3.5 h-3.5" />
+                          Ir para Retirada & Devolução
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAssetAllocation(asset)}
+                          title="Mudar alocação para Fixo"
+                          className="py-2 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-400 hover:text-white rounded-xl text-xs font-medium transition-all cursor-pointer"
+                        >
+                          🔒 Fixo
+                        </button>
+                      </div>
                     ) : (
                       activeTerm ? (
                         <>
@@ -1028,13 +1073,23 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                           </div>
                         </>
                       ) : (
-                        <button
-                          onClick={() => { setCustodyAsset(asset); setReturningTerm(null); }}
-                          disabled={asset.status === 'manutencao' || asset.status === 'descartado'}
-                          className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40"
-                        >
-                          Entregar e gerar termo
-                        </button>
+                        <div className="w-full flex items-center gap-2">
+                          <button
+                            onClick={() => { setCustodyAsset(asset); setReturningTerm(null); }}
+                            disabled={asset.status === 'manutencao' || asset.status === 'descartado'}
+                            className="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-40 transition-all cursor-pointer"
+                          >
+                            Entregar e gerar termo
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAssetAllocation(asset)}
+                            title="Mudar alocação para Pool Compartilhado"
+                            className="py-2 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-emerald-400 hover:text-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+                          >
+                            🔄 Pool
+                          </button>
+                        </div>
                       )
                     )}
                   </div>
