@@ -480,15 +480,168 @@ export function AssetCustodyModal({ asset, currentEmployee, employees, custodyCy
   </div></main><footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-[#172545] bg-[#0b1428] p-4 sm:px-6"><button type="button" onClick={onClose} className="rounded-xl border border-[#1e2d54] px-4 py-2.5 text-sm text-slate-300 hover:bg-[#121f3f] cursor-pointer">Cancelar</button><button type="button" disabled={saving} onClick={() => void save()} className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50 transition-all cursor-pointer shadow-lg"><ShieldCheck className="h-4 w-4" />{saving ? 'Gerando PDF oficial e arquivando...' : isReturn ? 'Assinar Devolução e Arquivar' : 'Assinar Entrega e Arquivar Termo'}</button></footer></div></div>;
 }
 
-async function openTermPdf(term: ItAssetCustodyTerm, print = false, download = false) {
+export async function openOrRegenerateTermPdf(term: ItAssetCustodyTerm, print = false, download = false) {
+  try {
+    // Se tiver assinatura salva, regenerar com o novo layout perfeito
+    if (term.signature_path) {
+      const { data: sigBlob } = await supabase.storage.from('private-asset-terms').download(term.signature_path);
+      if (sigBlob) {
+        const signatureDataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.readAsDataURL(sigBlob);
+        });
+
+        // Buscar fotos de evidências se houver
+        const evidences: Array<{ label: string; file: File }> = [];
+        const { data: evidenceRecords } = await supabase
+          .from('it_asset_custody_evidences')
+          .select('*')
+          .eq('custody_term_id', term.id);
+
+        if (evidenceRecords && evidenceRecords.length > 0) {
+          for (const ev of evidenceRecords) {
+            const { data: evBlob } = await supabase.storage.from('private-asset-terms').download(ev.storage_path);
+            if (evBlob) {
+              evidences.push({
+                label: ev.evidence_label || 'Evidência',
+                file: new File([evBlob], `${ev.evidence_label || 'foto'}.jpg`, { type: ev.mime_type || 'image/jpeg' }),
+              });
+            }
+          }
+        }
+
+        const snapshot = term.asset_snapshot || {};
+        const asset: ItAsset = term.asset || {
+          id: term.asset_id,
+          asset_tag: snapshot.asset_tag || 'PAT-001',
+          name: snapshot.name || 'Equipamento',
+          type: snapshot.type || 'notebook',
+          brand_model: snapshot.brand_model || '',
+          serial_number: snapshot.serial_number || '',
+          imei: snapshot.imei || '',
+          status: 'em_uso',
+          allocation_type: 'fixo',
+          created_at: term.created_at,
+        };
+
+        let issuer: Employee = term.issuer || {
+          id: term.issuer_employee_id,
+          name: 'Responsável TI',
+          role: 'admin',
+          email: '',
+          department: 'TI',
+          created_at: term.created_at,
+          status: 'ativo',
+        };
+
+        if (!term.issuer && term.issuer_employee_id) {
+          const { data: emp } = await supabase.from('employees').select('*').eq('id', term.issuer_employee_id).single();
+          if (emp) issuer = emp as Employee;
+        }
+
+        const details: AssetDetails = {
+          brand_model: snapshot.brand_model || asset.brand_model || '',
+          serial_number: snapshot.serial_number || asset.serial_number || '',
+          imei: snapshot.imei || asset.imei || '',
+          serial_not_applicable: Boolean(snapshot.serial_not_applicable),
+          asset_metadata: snapshot.asset_metadata || {},
+        };
+
+        const newPdf = await createArchivedPdf({
+          termId: term.id,
+          asset,
+          kind: term.kind,
+          recipientName: term.recipient_name,
+          recipientCpf: term.recipient_cpf,
+          issuer,
+          details,
+          accessories: term.accessories || [],
+          notes: term.condition_notes || '',
+          signature: signatureDataUrl,
+          photos: evidences,
+        });
+
+        const pdfPath = term.pdf_path || `${term.id}/termo-${term.kind}.pdf`;
+        await supabase.storage.from('private-asset-terms').upload(pdfPath, newPdf, {
+          contentType: 'application/pdf',
+          upsert: true,
+        });
+
+        const { data: urlData } = await supabase.storage.from('private-asset-terms').createSignedUrl(pdfPath, 60);
+        if (urlData?.signedUrl) {
+          if (download) {
+            const anchor = document.createElement('a');
+            anchor.href = urlData.signedUrl;
+            anchor.download = `termo-${term.id}.pdf`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            return;
+          }
+          const tab = window.open(urlData.signedUrl, '_blank', 'noopener,noreferrer');
+          if (print && tab) window.setTimeout(() => tab.print(), 1800);
+          return;
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Tentando abrir PDF original após erro na regeneração:', err);
+  }
+
+  // Fallback para abrir o PDF existente
   if (!term.pdf_path) return;
   const { data, error } = await supabase.storage.from('private-asset-terms').createSignedUrl(term.pdf_path, 60);
-  if (error || !data?.signedUrl) { alert('Nao foi possivel abrir o PDF arquivado.'); return; }
+  if (error || !data?.signedUrl) { alert('Não foi possível abrir o PDF arquivado.'); return; }
   if (download) { const anchor = document.createElement('a'); anchor.href = data.signedUrl; anchor.download = `termo-${term.id}.pdf`; document.body.appendChild(anchor); anchor.click(); anchor.remove(); return; }
   const tab = window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   if (print && tab) window.setTimeout(() => tab.print(), 1800);
 }
 
 export function AssetTermActions({ term, compact = false }: { term: ItAssetCustodyTerm; compact?: boolean }) {
-  return <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void openTermPdf(term)} className="flex items-center gap-1.5 rounded-lg border border-[#1e2d54] px-2.5 py-2 text-xs font-semibold text-blue-300"><FileText className="h-3.5 w-3.5" />{compact ? '' : 'Visualizar'}</button><button type="button" onClick={() => void openTermPdf(term, true)} className="flex items-center gap-1.5 rounded-lg border border-[#1e2d54] px-2.5 py-2 text-xs font-semibold text-blue-300"><Printer className="h-3.5 w-3.5" />{compact ? '' : 'Imprimir'}</button><button type="button" onClick={() => void openTermPdf(term, false, true)} className="flex items-center gap-1.5 rounded-lg border border-[#1e2d54] px-2.5 py-2 text-xs font-semibold text-blue-300"><Download className="h-3.5 w-3.5" />{compact ? '' : 'Salvar PDF'}</button></div>;
+  const [loading, setLoading] = useState(false);
+
+  const handleAction = async (print = false, download = false) => {
+    setLoading(true);
+    try {
+      await openOrRegenerateTermPdf(term, print, download);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap gap-2 items-center">
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => void handleAction(false, false)}
+        title="Visualizar termo com layout e margens corrigidos"
+        className="flex items-center gap-1.5 rounded-lg border border-[#1e2d54] bg-[#070d1e] hover:bg-[#121f3f] px-2.5 py-1.5 text-xs font-semibold text-blue-300 disabled:opacity-50 transition-all cursor-pointer"
+      >
+        <FileText className="h-3.5 w-3.5" />
+        {compact ? '' : loading ? 'Gerando...' : 'Visualizar'}
+      </button>
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => void handleAction(true, false)}
+        title="Imprimir termo oficial"
+        className="flex items-center gap-1.5 rounded-lg border border-[#1e2d54] bg-[#070d1e] hover:bg-[#121f3f] px-2.5 py-1.5 text-xs font-semibold text-blue-300 disabled:opacity-50 transition-all cursor-pointer"
+      >
+        <Printer className="h-3.5 w-3.5" />
+        {compact ? '' : 'Imprimir'}
+      </button>
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => void handleAction(false, true)}
+        title="Baixar PDF atualizado"
+        className="flex items-center gap-1.5 rounded-lg border border-[#1e2d54] bg-[#070d1e] hover:bg-[#121f3f] px-2.5 py-1.5 text-xs font-semibold text-blue-300 disabled:opacity-50 transition-all cursor-pointer"
+      >
+        <Download className="h-3.5 w-3.5" />
+        {compact ? '' : 'Salvar PDF'}
+      </button>
+    </div>
+  );
 }
