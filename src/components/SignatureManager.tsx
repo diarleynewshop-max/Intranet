@@ -97,6 +97,7 @@ export function SignatureManager({ currentEmployee }: Props) {
           onSave={handleSave}
           onCancel={() => setShowPad(false)}
           initialData={signature?.signature_data}
+          initialName={currentEmployee?.name}
         />
       ) : (
         <div className="space-y-3">

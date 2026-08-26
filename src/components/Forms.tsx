@@ -1472,7 +1472,12 @@ function Sign({
               </button>
             )}
             <div className="rounded-xl border border-slate-200 p-3">
-              <SignaturePad onSave={setSignature} onCancel={onClose} initialData={saved?.signature_data} />
+              <SignaturePad
+                onSave={setSignature}
+                onCancel={onClose}
+                initialData={saved?.signature_data}
+                initialName={currentEmployee?.name}
+              />
             </div>
           </div>
         ) : (

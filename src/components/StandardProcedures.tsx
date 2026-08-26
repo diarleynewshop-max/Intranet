@@ -1013,6 +1013,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                 <SignaturePad
                   onSave={(dataUrl) => handleConfirmSignature(dataUrl)}
                   onCancel={() => setSigningPop(null)}
+                  initialName={currentEmployee?.name}
                 />
               </div>
             </div>

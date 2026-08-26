@@ -2258,6 +2258,7 @@ function PaymentApprovalModal({
                       alert('Assinatura capturada! Agora clique em "Confirmar Aprovação".');
                     }}
                     onCancel={() => setCustomSignatureData(null)}
+                    initialName={currentEmployee?.name}
                   />
                   {customSignatureData && (
                     <div className="p-2 bg-emerald-950/40 border border-emerald-800 rounded-xl text-xs text-emerald-300 flex items-center gap-2">

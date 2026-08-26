@@ -1406,6 +1406,7 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
                 <SignaturePad
                   onSave={(data) => setCustomSignature(data)}
                   onCancel={() => setCustomSignature(null)}
+                  initialName={currentEmployee?.name}
                 />
               )}
 

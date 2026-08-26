@@ -2406,7 +2406,11 @@ export function DepartmentPersonnel({
                 Desenhe sua assinatura digital abaixo: <span className="text-teal-400">*</span>
               </label>
               <div className="bg-[#070d1e] p-3 rounded-2xl border border-[#1e2d54]">
-                <SignaturePad onSave={handleSignEpi} onCancel={() => setSigningEpi(null)} />
+                <SignaturePad
+                  onSave={handleSignEpi}
+                  onCancel={() => setSigningEpi(null)}
+                  initialName={currentEmployee?.name}
+                />
               </div>
             </div>
           </div>
