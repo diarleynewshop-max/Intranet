@@ -318,51 +318,51 @@ export function TaskCenter({ currentEmployee, setView }: TaskCenterProps) {
   };
 
   return (
-    <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl">
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+    <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-3.5 sm:p-5 shadow-xl">
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 sm:p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
             <ClipboardList className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="font-semibold text-slate-200 text-sm">Minhas Pendencias</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="font-bold text-slate-200 text-xs sm:text-sm">Minhas Pendências</h2>
+            <p className="text-[10px] sm:text-xs text-slate-400">
               {loading ? 'Atualizando...' : total > 0 ? `${total} item${total === 1 ? '' : 's'} para resolver` : 'Nada pendente agora'}
             </p>
           </div>
         </div>
         {total > 0 && (
-          <span className="text-[11px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-700/50 rounded-full px-2 py-1">
-            Real time
+          <span className="text-[10px] sm:text-[11px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-700/50 rounded-full px-2 py-0.5">
+            Ao Vivo
           </span>
         )}
       </div>
 
       {total === 0 ? (
-        <div className="rounded-xl bg-[#070d1e] border border-[#172545] p-4 text-center">
-          <CheckCircle2 className="w-7 h-7 text-emerald-400 mx-auto mb-2" />
-          <p className="text-xs text-slate-400">Sem tarefas abertas para seu usuario.</p>
+        <div className="rounded-xl bg-[#070d1e] border border-[#172545] p-3 text-center">
+          <CheckCircle2 className="w-6 h-6 text-emerald-400 mx-auto mb-1.5" />
+          <p className="text-[11px] sm:text-xs text-slate-400">Sem tarefas abertas para seu usuário.</p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-1.5 sm:space-y-2">
           {derivedTasks.map((task) => {
             const Icon = task.icon;
             return (
               <button
                 key={task.id}
                 onClick={() => setView(task.target_view)}
-                className="w-full flex items-center justify-between gap-3 p-3 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-amber-500/40 text-left transition-all"
+                className="w-full flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-amber-500/40 text-left transition-all cursor-pointer group"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-700/40 shrink-0">
-                    <Icon className="w-4 h-4" />
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <div className="p-1.5 sm:p-2 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-700/40 shrink-0 group-hover:bg-amber-500/20 transition-colors">
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-white truncate">{task.title}</p>
-                    <p className="text-[11px] text-slate-400 truncate">{task.subtitle}</p>
+                    <p className="text-[11px] sm:text-xs font-bold text-white truncate">{task.title}</p>
+                    <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">{task.subtitle}</p>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0 group-hover:translate-x-0.5 transition-transform" />
               </button>
             );
           })}
@@ -372,7 +372,7 @@ export function TaskCenter({ currentEmployee, setView }: TaskCenterProps) {
             return (
               <div
                 key={task.id}
-                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#070d1e] border border-[#172545]"
+                className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl bg-[#070d1e] border border-[#172545]"
               >
                 <button
                   type="button"

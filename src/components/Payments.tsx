@@ -252,73 +252,81 @@ export function Payments({ currentEmployee, employees, initialSelectedId }: Paym
       </div>
 
       {/* Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#0b1428] rounded-2xl p-5 border border-[#172545] shadow-xl relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Orçamentos em Aberto
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl p-2.5 sm:p-5 border border-[#172545] shadow-xl relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">
+              Em Aberto
             </span>
-            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              <Clock className="w-4 h-4" />
+            <div className="p-1 sm:p-2 rounded-lg sm:rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 shrink-0">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <p className="text-2xl font-extrabold text-white mt-3">
-            {formatMoney(metrics.pendingApprovalValue)}
-          </p>
-          <p className="text-xs text-amber-400/90 mt-1 font-medium">
-            {metrics.pendingApprovalCount} aguardando aprovação
-          </p>
+          <div>
+            <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-3 truncate">
+              {formatMoney(metrics.pendingApprovalValue)}
+            </p>
+            <p className="text-[10px] sm:text-xs text-amber-400/90 mt-0.5 font-medium truncate">
+              {metrics.pendingApprovalCount} aguardando aprovação
+            </p>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl p-5 border border-[#172545] shadow-xl relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Orçamentos Aprovados
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl p-2.5 sm:p-5 border border-[#172545] shadow-xl relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">
+              Aprovados
             </span>
-            <div className="p-2 rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/30">
-              <CreditCard className="w-4 h-4" />
+            <div className="p-1 sm:p-2 rounded-lg sm:rounded-xl bg-blue-500/20 text-blue-400 border border-blue-500/30 shrink-0">
+              <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <p className="text-2xl font-extrabold text-white mt-3">
-            {formatMoney(metrics.pendingPaymentValue)}
-          </p>
-          <p className="text-xs text-blue-400/90 mt-1 font-medium">
-            {metrics.pendingPaymentCount} aguardando pagamento
-          </p>
+          <div>
+            <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-3 truncate">
+              {formatMoney(metrics.pendingPaymentValue)}
+            </p>
+            <p className="text-[10px] sm:text-xs text-blue-400/90 mt-0.5 font-medium truncate">
+              {metrics.pendingPaymentCount} aguardando pagamento
+            </p>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl p-5 border border-[#172545] shadow-xl relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Total Pago & Liquidado
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl p-2.5 sm:p-5 border border-[#172545] shadow-xl relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">
+              Pago & Liquidado
             </span>
-            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              <CheckCircle2 className="w-4 h-4" />
+            <div className="p-1 sm:p-2 rounded-lg sm:rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <p className="text-2xl font-extrabold text-white mt-3">
-            {formatMoney(metrics.paidValue)}
-          </p>
-          <p className="text-xs text-emerald-400/90 mt-1 font-medium">
-            {metrics.paidCount} comprovante(s) emitidos
-          </p>
+          <div>
+            <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-3 truncate">
+              {formatMoney(metrics.paidValue)}
+            </p>
+            <p className="text-[10px] sm:text-xs text-emerald-400/90 mt-0.5 font-medium truncate">
+              {metrics.paidCount} comprovante(s)
+            </p>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl p-5 border border-[#172545] shadow-xl relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Total Geral Registrado
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl p-2.5 sm:p-5 border border-[#172545] shadow-xl relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">
+              Total Geral
             </span>
-            <div className="p-2 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30">
-              <Receipt className="w-4 h-4" />
+            <div className="p-1 sm:p-2 rounded-lg sm:rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 shrink-0">
+              <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <p className="text-2xl font-extrabold text-white mt-3">
-            {metrics.totalCount}
-          </p>
-          <p className="text-xs text-purple-400/90 mt-1 font-medium">
-            Orçamentos no sistema
-          </p>
+          <div>
+            <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-3">
+              {metrics.totalCount}
+            </p>
+            <p className="text-[10px] sm:text-xs text-purple-400/90 mt-0.5 font-medium truncate">
+              Orçamentos no sistema
+            </p>
+          </div>
         </div>
       </div>
 

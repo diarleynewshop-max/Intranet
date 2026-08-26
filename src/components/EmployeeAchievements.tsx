@@ -129,34 +129,34 @@ export function EmployeeAchievements({ currentEmployee, onNavigateToTrainings }:
       </div>
 
       {/* Stats Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-1">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-            Cursos Concluídos
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-0.5 sm:space-y-1">
+          <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">
+            Concluídos
           </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-amber-300">{completedEnrollments.length}</span>
-            <span className="text-xs text-slate-400">treinamentos</span>
+          <div className="flex items-baseline gap-1 sm:gap-2">
+            <span className="text-lg sm:text-2xl font-bold text-amber-300">{completedEnrollments.length}</span>
+            <span className="text-[10px] sm:text-xs text-slate-400 truncate">cursos</span>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-1">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-            Horas de Capacitação
+        <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-0.5 sm:space-y-1">
+          <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">
+            Horas
           </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-blue-400">{totalHours > 0 ? totalHours : completedEnrollments.length}h</span>
-            <span className="text-xs text-slate-400">acumuladas</span>
+          <div className="flex items-baseline gap-1 sm:gap-2">
+            <span className="text-lg sm:text-2xl font-bold text-blue-400">{totalHours > 0 ? totalHours : completedEnrollments.length}h</span>
+            <span className="text-[10px] sm:text-xs text-slate-400 truncate">estudo</span>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-1">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-            Certificados Válidos
+        <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-0.5 sm:space-y-1">
+          <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">
+            Certificados
           </span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-emerald-400">{completedEnrollments.length}</span>
-            <span className="text-xs text-slate-400">autenticados</span>
+          <div className="flex items-baseline gap-1 sm:gap-2">
+            <span className="text-lg sm:text-2xl font-bold text-emerald-400">{completedEnrollments.length}</span>
+            <span className="text-[10px] sm:text-xs text-slate-400 truncate">válidos</span>
           </div>
         </div>
       </div>

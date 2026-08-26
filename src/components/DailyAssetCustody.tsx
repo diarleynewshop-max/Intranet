@@ -508,59 +508,67 @@ export function DailyAssetCustody({
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Disponíveis na Base
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">
+              Disponíveis
             </span>
-            <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
-              <CheckCircle2 className="w-5 h-5" />
+            <div className="p-1 sm:p-2 bg-emerald-500/10 rounded-lg sm:rounded-xl text-emerald-400 border border-emerald-500/20 shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white mt-3">{availableSharedAssets.length}</p>
-          <span className="text-xs text-emerald-400/80 mt-1 block">Prontos para retirada imediata</span>
+          <div>
+            <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{availableSharedAssets.length}</p>
+            <span className="text-[10px] sm:text-xs text-emerald-400/80 mt-0.5 sm:mt-1 block truncate">Prontos na base</span>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Em Operação no Turno
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">
+              Em Turno
             </span>
-            <div className="p-2 bg-blue-500/10 rounded-xl text-blue-400 border border-blue-500/20">
-              <Smartphone className="w-5 h-5" />
+            <div className="p-1 sm:p-2 bg-blue-500/10 rounded-lg sm:rounded-xl text-blue-400 border border-blue-500/20 shrink-0">
+              <Smartphone className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white mt-3">{activeCheckouts.length}</p>
-          <span className="text-xs text-blue-400/80 mt-1 block">Com a equipe neste momento</span>
+          <div>
+            <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{activeCheckouts.length}</p>
+            <span className="text-[10px] sm:text-xs text-blue-400/80 mt-0.5 sm:mt-1 block truncate">Com equipe agora</span>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-              Alerta de Pernoite / Atraso
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">
+              Atraso / Pernoite
             </span>
-            <div className={`p-2 rounded-xl border ${overdueCheckouts.length > 0 ? 'bg-red-500/20 text-red-400 border-red-500/40 animate-pulse' : 'bg-slate-800/40 text-slate-500 border-slate-700'}`}>
-              <AlertTriangle className="w-5 h-5" />
+            <div className={`p-1 sm:p-2 rounded-lg sm:rounded-xl border shrink-0 ${overdueCheckouts.length > 0 ? 'bg-red-500/20 text-red-400 border-red-500/40 animate-pulse' : 'bg-slate-800/40 text-slate-500 border-slate-700'}`}>
+              <AlertTriangle className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className={`text-3xl font-extrabold mt-3 ${overdueCheckouts.length > 0 ? 'text-red-400' : 'text-slate-400'}`}>
-            {overdueCheckouts.length}
-          </p>
-          <span className="text-xs text-slate-400 mt-1 block">Não devolvidos no fim do dia</span>
+          <div>
+            <p className={`text-xl sm:text-3xl font-extrabold mt-1 sm:mt-3 ${overdueCheckouts.length > 0 ? 'text-red-400' : 'text-slate-400'}`}>
+              {overdueCheckouts.length}
+            </p>
+            <span className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 block truncate">Pendentes devolução</span>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">
               Devoluções Hoje
             </span>
-            <div className="p-2 bg-indigo-500/10 rounded-xl text-indigo-400 border border-indigo-500/20">
-              <Clock className="w-5 h-5" />
+            <div className="p-1 sm:p-2 bg-indigo-500/10 rounded-lg sm:rounded-xl text-indigo-400 border border-indigo-500/20 shrink-0">
+              <Clock className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white mt-3">{returnedTodayCount}</p>
-          <span className="text-xs text-slate-400 mt-1 block">Aparelhos recebidos com sucesso</span>
+          <div>
+            <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{returnedTodayCount}</p>
+            <span className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 block truncate">Recebidos hoje</span>
+          </div>
         </div>
       </div>
 

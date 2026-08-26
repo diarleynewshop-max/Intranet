@@ -142,7 +142,7 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Campaign Banner at the top */}
       <CampaignBanner currentEmployee={currentEmployee} />
 
@@ -150,60 +150,60 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
       {urgentOrPinned && (
         <div
           onClick={() => setView('announcements')}
-          className={`p-4 rounded-2xl border flex items-center justify-between gap-4 cursor-pointer transition-all hover:scale-[1.005] ${
+          className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border flex items-center justify-between gap-3 sm:gap-4 cursor-pointer transition-all hover:scale-[1.005] ${
             urgentOrPinned.priority === 'urgente'
               ? 'bg-red-950/40 border-red-500/40 text-red-200'
               : 'bg-blue-950/40 border-blue-500/40 text-blue-200'
           }`}
         >
-          <div className="flex items-center gap-3">
-            <div className={`p-2 rounded-xl ${
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className={`p-1.5 sm:p-2 rounded-xl shrink-0 ${
               urgentOrPinned.priority === 'urgente' ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'
             }`}>
-              {urgentOrPinned.priority === 'urgente' ? <AlertTriangle className="w-5 h-5" /> : <Pin className="w-5 h-5" />}
+              {urgentOrPinned.priority === 'urgente' ? <AlertTriangle className="w-4 h-4 sm:w-5 sm:h-5" /> : <Pin className="w-4 h-4 sm:w-5 sm:h-5" />}
             </div>
-            <div>
-              <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+            <div className="min-w-0">
+              <span className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
                 urgentOrPinned.priority === 'urgente' ? 'bg-red-500/20 text-red-300' : 'bg-blue-500/20 text-blue-300'
               }`}>
                 {urgentOrPinned.priority === 'urgente' ? 'Comunicado Urgente' : 'Destaque'}
               </span>
-              <h4 className="font-bold text-white text-sm mt-0.5">{urgentOrPinned.title}</h4>
+              <h4 className="font-bold text-white text-xs sm:text-sm mt-0.5 truncate">{urgentOrPinned.title}</h4>
             </div>
           </div>
-          <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
         </div>
       )}
 
       {/* Hero Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-950 via-[#0b1428] to-indigo-950 border border-[#172545] p-6 sm:p-8">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-blue-950 via-[#0b1428] to-indigo-950 border border-[#172545] p-4 sm:p-7">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium mb-3">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[11px] sm:text-xs font-medium mb-2">
+              <Sparkles className="w-3 h-3" />
               <span>Painel Geral Órbita</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            <h1 className="text-xl sm:text-3xl font-bold text-white tracking-tight">
               Olá, {currentEmployee?.name ? currentEmployee.name.split(' ')[0] : 'Colaborador'}!
             </h1>
-            <p className="text-slate-400 text-sm mt-1 max-w-xl">
-              Plataforma unificada para RH, DP, benefícios, comunicação e governança corporativa.
+            <p className="text-slate-400 text-xs sm:text-sm mt-0.5 max-w-xl">
+              Plataforma unificada para RH, DP, benefícios, comunicação e governança.
             </p>
           </div>
 
           <div className="flex gap-2">
             <button
               onClick={() => setView('dp')}
-              className="px-4 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/30 transition-all shrink-0 flex items-center gap-1.5"
+              className="px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-amber-600/30 transition-all shrink-0 flex items-center gap-1.5 cursor-pointer"
             >
-              <Palmtree className="w-4 h-4" />
+              <Palmtree className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               Férias & DP
             </button>
             <button
               onClick={() => setView('announcements')}
-              className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all shrink-0 flex items-center gap-1.5"
+              className="px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all shrink-0 flex items-center gap-1.5 cursor-pointer"
             >
-              <Megaphone className="w-4 h-4" />
+              <Megaphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               Ver Mural
             </button>
           </div>
@@ -211,20 +211,20 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         {stats.map((s) => {
           const Icon = s.icon;
           return (
             <button
               key={s.label}
               onClick={() => setView(s.view)}
-              className="bg-[#0b1428] rounded-2xl p-5 border border-[#172545] hover:border-blue-500/40 hover:shadow-xl hover:shadow-blue-900/10 hover:-translate-y-0.5 transition-all text-left group"
+              className="bg-[#0b1428] rounded-xl sm:rounded-2xl p-3 sm:p-5 border border-[#172545] hover:border-blue-500/40 hover:shadow-xl hover:shadow-blue-900/10 hover:-translate-y-0.5 transition-all text-left group cursor-pointer"
             >
-              <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${s.color} flex items-center justify-center mb-3 shadow-lg shadow-black/40`}>
-                <Icon className="w-5 h-5 text-white" />
+              <div className={`w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl bg-gradient-to-br ${s.color} flex items-center justify-center mb-2 sm:mb-3 shadow-lg shadow-black/40`}>
+                <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               </div>
-              <p className="text-3xl font-extrabold text-white tracking-tight">{s.value}</p>
-              <p className="text-xs font-medium text-slate-400 mt-1">{s.label}</p>
+              <p className="text-xl sm:text-3xl font-extrabold text-white tracking-tight">{s.value}</p>
+              <p className="text-[11px] sm:text-xs font-medium text-slate-400 mt-0.5 sm:mt-1 truncate">{s.label}</p>
             </button>
           );
         })}
@@ -252,10 +252,10 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
 
       {/* Quick Actions */}
       <div>
-        <h2 className="text-base font-semibold text-slate-200 mb-3 flex items-center gap-2">
+        <h2 className="text-xs sm:text-base font-bold text-slate-200 mb-2.5 flex items-center gap-2">
           Ações & Setores Rápidos
         </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
           {quickActions.map((a) => {
             const Icon = a.icon;
             const notifCount = unreadCountsByView[a.view] || 0;
@@ -264,25 +264,25 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
               <button
                 key={a.label}
                 onClick={() => setView(a.view)}
-                className="flex items-center justify-between gap-3 px-4 py-3.5 bg-[#0b1428] rounded-xl border border-[#172545] hover:border-blue-500/50 hover:bg-[#121f3f] transition-all text-left group relative"
+                className="flex items-center justify-between gap-2 px-2.5 py-2.5 sm:px-4 sm:py-3.5 bg-[#0b1428] rounded-xl border border-[#172545] hover:border-blue-500/50 hover:bg-[#121f3f] transition-all text-left group relative cursor-pointer"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="p-2 rounded-lg bg-[#070d1e] text-blue-400 group-hover:text-white group-hover:bg-blue-600 transition-colors relative shrink-0">
-                    <Icon className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                  <div className="p-1.5 sm:p-2 rounded-lg bg-[#070d1e] text-blue-400 group-hover:text-white group-hover:bg-blue-600 transition-colors relative shrink-0">
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                     {notifCount > 0 && (
-                      <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                      <span className="absolute -top-1 -right-1 flex h-2 w-2">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border border-[#070d1e]"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500 border border-[#070d1e]"></span>
                       </span>
                     )}
                   </div>
-                  <span className="text-xs font-semibold text-slate-200 group-hover:text-white truncate">
+                  <span className="text-[11px] sm:text-xs font-semibold text-slate-200 group-hover:text-white truncate">
                     {a.label}
                   </span>
                 </div>
 
                 {notifCount > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-500 text-white font-extrabold shadow-sm shrink-0">
+                  <span className="text-[9px] sm:text-[10px] px-1.5 py-0.2 rounded-full bg-red-500 text-white font-extrabold shadow-sm shrink-0">
                     {notifCount}
                   </span>
                 )}

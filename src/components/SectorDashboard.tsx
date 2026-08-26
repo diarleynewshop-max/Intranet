@@ -183,96 +183,115 @@ export function SectorDashboard({ currentEmployee, employees, companies, setView
   const ActiveIcon = active.icon;
 
   return (
-    <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-violet-500/10 border border-violet-500/30 text-violet-300">
-            <TrendingUp className="w-4 h-4" />
+    <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-3.5 sm:p-5 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+        <div className="flex items-center justify-between sm:justify-start gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 sm:p-2 rounded-xl bg-violet-500/10 border border-violet-500/30 text-violet-300">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="font-bold text-slate-200 text-xs sm:text-sm">Dashboard por Setor</h2>
+              <p className="text-[10px] sm:text-xs text-slate-400">KPIs consolidados da operação</p>
+            </div>
           </div>
-          <div>
-            <h2 className="font-semibold text-slate-200 text-sm">Dashboard por setor</h2>
-            <p className="text-xs text-slate-500">KPIs separados por area para leitura rapida da operacao.</p>
-          </div>
+
+          {/* Quick Access Button to Active Sector on Mobile */}
+          <button
+            type="button"
+            onClick={() => setView(active.view)}
+            className="sm:hidden flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/40 text-violet-300 text-[11px] font-semibold transition-all active:scale-95"
+          >
+            <span>Abrir {active.label}</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        {/* Filter controls */}
+        <div className="flex items-center gap-1.5 flex-wrap">
           <select
             value={period}
             onChange={(event) => setPeriod(event.target.value as '30' | '90' | 'all')}
-            className="h-8 px-2 rounded-lg bg-[#070d1e] border border-[#172545] text-xs text-slate-200 focus:outline-none focus:border-violet-500"
+            className="h-7 sm:h-8 px-2 rounded-lg bg-[#070d1e] border border-[#172545] text-[11px] sm:text-xs text-slate-200 focus:outline-none focus:border-violet-500"
           >
             <option value="30">30 dias</option>
             <option value="90">90 dias</option>
-            <option value="all">Todo periodo</option>
+            <option value="all">Todo período</option>
           </select>
           <select
             value={companyFilter}
             onChange={(event) => setCompanyFilter(event.target.value)}
-            className="h-8 max-w-[180px] px-2 rounded-lg bg-[#070d1e] border border-[#172545] text-xs text-slate-200 focus:outline-none focus:border-violet-500"
+            className="h-7 sm:h-8 max-w-[130px] sm:max-w-[180px] px-2 rounded-lg bg-[#070d1e] border border-[#172545] text-[11px] sm:text-xs text-slate-200 focus:outline-none focus:border-violet-500 truncate"
           >
-            <option value="todos">Todas empresas</option>
+            <option value="todos">Todas lojas</option>
             {companies.map((company) => (
               <option key={company.id} value={company.id}>
                 {company.name}
               </option>
             ))}
           </select>
-          <div className="flex gap-2 overflow-x-auto pb-1 custom-scrollbar">
-            {sectors.map((sector) => (
-              <button
-                key={sector.key}
-                onClick={() => setActiveSector(sector.key)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold shrink-0 transition-all ${
-                  activeSector === sector.key
-                    ? 'bg-violet-600 text-white border-violet-500'
-                    : 'bg-[#070d1e] text-slate-400 border-[#172545] hover:text-white'
-                }`}
-              >
-                {sector.label}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[220px_1fr] gap-4">
+      {/* Sector Selection Grid - Fits all buttons on mobile without dragging! */}
+      <div className="grid grid-cols-5 gap-1 sm:gap-2 mb-3">
+        {sectors.map((sector) => (
+          <button
+            key={sector.key}
+            onClick={() => setActiveSector(sector.key)}
+            className={`py-1.5 px-1 rounded-lg border text-[11px] sm:text-xs font-bold transition-all text-center truncate ${
+              activeSector === sector.key
+                ? 'bg-violet-600 text-white border-violet-500 shadow-sm'
+                : 'bg-[#070d1e] text-slate-400 border-[#172545] hover:text-white'
+            }`}
+            title={sector.label}
+          >
+            {sector.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Main Grid: On desktop shows sector banner, on mobile shows compact 2x2 grid */}
+      <div className="grid lg:grid-cols-[200px_1fr] gap-2.5 sm:gap-4">
         <button
           type="button"
           onClick={() => setView(active.view)}
-          className="flex items-center justify-between gap-3 p-4 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-violet-500/40 text-left transition-all"
+          className="hidden lg:flex items-center justify-between gap-3 p-4 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-violet-500/40 text-left transition-all group cursor-pointer"
         >
           <div>
-            <div className="w-11 h-11 rounded-xl bg-violet-500/10 border border-violet-700/40 text-violet-300 flex items-center justify-center mb-3">
+            <div className="w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-700/40 text-violet-300 flex items-center justify-center mb-2.5">
               <ActiveIcon className="w-5 h-5" />
             </div>
-            <p className="text-sm font-bold text-white">{active.label}</p>
-            <p className="text-xs text-slate-500 mt-1">{loading ? 'Atualizando...' : 'Abrir modulo do setor'}</p>
+            <p className="text-sm font-bold text-white group-hover:text-violet-300 transition-colors">{active.label}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">{loading ? 'Atualizando...' : 'Abrir módulo do setor'}</p>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0 group-hover:translate-x-0.5 transition-transform" />
         </button>
 
-        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        {/* 2x2 grid on mobile, 4 columns on desktop */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           {active.metrics.map((metric) => (
-            <div key={metric.label} className="rounded-xl bg-[#070d1e] border border-[#172545] p-4 min-h-[96px]">
-              <p className={`text-2xl font-black tracking-tight ${metric.tone}`}>{metric.value}</p>
-              <p className="text-xs text-slate-400 mt-2">{metric.label}</p>
+            <div key={metric.label} className="rounded-xl bg-[#070d1e] border border-[#172545] p-2.5 sm:p-3.5 flex flex-col justify-between">
+              <p className={`text-base sm:text-2xl font-black tracking-tight ${metric.tone}`}>{metric.value}</p>
+              <p className="text-[10px] sm:text-xs text-slate-400 mt-1 truncate">{metric.label}</p>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="grid sm:grid-cols-3 gap-3 mt-4">
-        <div className="rounded-xl bg-[#070d1e] border border-[#172545] p-3 flex items-center gap-3">
-          <Users className="w-4 h-4 text-blue-300" />
-          <span className="text-xs text-slate-400">{employees.length} colaboradores na base</span>
+      {/* Footer Info: Compact 1-line strip */}
+      <div className="flex items-center justify-between gap-2 flex-wrap text-[10px] sm:text-xs text-slate-400 pt-2.5 mt-2.5 border-t border-[#172545]/60">
+        <div className="flex items-center gap-1.5">
+          <Users className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+          <span>{employees.length} colaboradores</span>
         </div>
-        <div className="rounded-xl bg-[#070d1e] border border-[#172545] p-3 flex items-center gap-3">
-          <Building2 className="w-4 h-4 text-emerald-300" />
-          <span className="text-xs text-slate-400">{new Set(employees.map((employee) => employee.company_id).filter(Boolean)).size} empresa(s)/filial(is)</span>
+        <div className="flex items-center gap-1.5">
+          <Building2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span>{new Set(employees.map((employee) => employee.company_id).filter(Boolean)).size} unidades</span>
         </div>
-        <div className="rounded-xl bg-[#070d1e] border border-[#172545] p-3 flex items-center gap-3">
-          <HeartPulse className="w-4 h-4 text-pink-300" />
-          <span className="text-xs text-slate-400">Indicadores respeitam permissoes e RLS</span>
+        <div className="hidden sm:flex items-center gap-1.5 text-slate-500">
+          <HeartPulse className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+          <span>RLS ativo</span>
         </div>
       </div>
     </div>

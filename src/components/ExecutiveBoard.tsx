@@ -765,58 +765,58 @@ export function ExecutiveBoard({ currentEmployee, employees }: ExecutiveBoardPro
         /* TAB 1: VISÃO GERAL & ORÇAMENTOS */
         <div className="space-y-6">
           {/* 3 Real-time Budget Metric Cards (Requisito 6) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
             {/* Card 1: Orçamentos em Aberto */}
-            <div className="bg-[#0b1428] rounded-2xl border border-amber-500/30 p-6 shadow-xl relative overflow-hidden">
+            <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-amber-500/30 p-3.5 sm:p-6 shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <Clock className="w-4 h-4" /> Orçamentos em Aberto
+                <span className="text-[10px] sm:text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5 truncate">
+                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Em Aberto
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
-                  {openBudgetRequests.length} solicitações
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] sm:text-xs font-bold shrink-0">
+                  {openBudgetRequests.length}
                 </span>
               </div>
-              <p className="text-3xl font-black text-white mt-3">
+              <p className="text-xl sm:text-3xl font-black text-white mt-1.5 sm:mt-3">
                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(openBudgetAmount)}
               </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Aguardando aprovação / assinatura
+              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 truncate">
+                Aguardando aprovação
               </p>
             </div>
 
             {/* Card 2: Orçamentos Aprovados */}
-            <div className="bg-[#0b1428] rounded-2xl border border-blue-500/30 p-6 shadow-xl relative overflow-hidden">
+            <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-blue-500/30 p-3.5 sm:p-6 shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4" /> Orçamentos Aprovados
+                <span className="text-[10px] sm:text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5 truncate">
+                  <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Aprovados
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold">
-                  {approvedBudgetRequests.length} prontos
+                <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[10px] sm:text-xs font-bold shrink-0">
+                  {approvedBudgetRequests.length}
                 </span>
               </div>
-              <p className="text-3xl font-black text-white mt-3">
+              <p className="text-xl sm:text-3xl font-black text-white mt-1.5 sm:mt-3">
                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(approvedBudgetAmount)}
               </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Aguardando liquidação / pagamento
+              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 truncate">
+                Aguardando pagamento
               </p>
             </div>
 
             {/* Card 3: Valor Pago */}
-            <div className="bg-[#0b1428] rounded-2xl border border-emerald-500/30 p-6 shadow-xl relative overflow-hidden">
+            <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-emerald-500/30 p-3.5 sm:p-6 shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> Valor Total Pago
+                <span className="text-[10px] sm:text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5 truncate">
+                  <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> Total Pago
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
-                  {paidBudgetRequests.length} liquidados
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] sm:text-xs font-bold shrink-0">
+                  {paidBudgetRequests.length}
                 </span>
               </div>
-              <p className="text-3xl font-black text-emerald-400 mt-3">
+              <p className="text-xl sm:text-3xl font-black text-emerald-400 mt-1.5 sm:mt-3">
                 {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(paidBudgetAmount)}
               </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Total liquidado com comprovante
+              <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 truncate">
+                Total liquidado
               </p>
             </div>
           </div>

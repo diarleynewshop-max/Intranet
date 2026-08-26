@@ -695,79 +695,87 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Chamados em Aberto</span>
-            <div className="p-2 bg-amber-500/10 rounded-xl text-amber-400 border border-amber-500/20">
-              <Clock className="w-5 h-5" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Chamados Abertos</span>
+            <div className="p-1 sm:p-2 bg-amber-500/10 rounded-lg sm:rounded-xl text-amber-400 border border-amber-500/20 shrink-0">
+              <Clock className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white mt-3">{openTicketsCount}</p>
-          <span className="text-xs text-amber-400/80 mt-1 block">Aguardando atendimento técnico</span>
+          <div>
+            <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{openTicketsCount}</p>
+            <span className="text-[10px] sm:text-xs text-amber-400/80 mt-0.5 sm:mt-1 block truncate">Aguardando atendimento</span>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Chamados Críticos</span>
-            <div className="p-2 bg-red-500/10 rounded-xl text-red-400 border border-red-500/20">
-              <AlertTriangle className="w-5 h-5" />
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Chamados Críticos</span>
+            <div className="p-1 sm:p-2 bg-red-500/10 rounded-xl text-red-400 border border-red-500/20 shrink-0">
+              <AlertTriangle className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white mt-3">{criticalTicketsCount}</p>
-          <span className="text-xs text-red-400/80 mt-1 block">Alta prioridade / Urgência</span>
+          <div>
+            <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{criticalTicketsCount}</p>
+            <span className="text-[10px] sm:text-xs text-red-400/80 mt-0.5 sm:mt-1 block truncate">Alta prioridade / Urgência</span>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Ativos em Uso</span>
-            <div className="p-2 bg-blue-500/10 rounded-xl text-blue-400 border border-blue-500/20">
-              <Laptop className="w-5 h-5" />
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Ativos em Uso</span>
+            <div className="p-1 sm:p-2 bg-blue-500/10 rounded-xl text-blue-400 border border-blue-500/20 shrink-0">
+              <Laptop className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white mt-3">{inUseAssetsCount}</p>
-          <span className="text-xs text-slate-400 mt-1 block">Dispositivos distribuídos</span>
+          <div>
+            <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{inUseAssetsCount}</p>
+            <span className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 block truncate">Dispositivos distribuídos</span>
+          </div>
         </div>
 
-        <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Status Geral</span>
-            <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
-              <Activity className="w-5 h-5" />
+        <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Status Geral</span>
+            <div className="p-1 sm:p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20 shrink-0">
+              <Activity className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
-          <div className="flex items-center gap-2 mt-3">
-            <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
-            <p className="text-2xl font-bold text-emerald-400">100% Operacional</p>
+          <div>
+            <div className="flex items-center gap-1.5 mt-1 sm:mt-3">
+              <span className="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-emerald-500 animate-ping" />
+              <p className="text-sm sm:text-2xl font-bold text-emerald-400 truncate">100% Operacional</p>
+            </div>
+            <span className="text-[10px] sm:text-xs text-emerald-400/80 mt-0.5 sm:mt-1 block truncate">Serviços online</span>
           </div>
-          <span className="text-xs text-emerald-400/80 mt-1 block">Todos os serviços online</span>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-[#172545] pb-2 overflow-x-auto no-scrollbar flex-nowrap">
+      <div className="flex items-center gap-1.5 sm:gap-2 border-b border-[#172545] pb-2 overflow-x-auto no-scrollbar flex-nowrap sm:flex-wrap">
         <button
           onClick={() => setActiveTab('chamados')}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
+          className={`pb-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 shrink-0 ${
             activeTab === 'chamados'
               ? 'border-blue-500 text-blue-400'
               : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Headphones className="w-4 h-4" />
-          <span>Fila de Chamados & Helpdesk</span>
+          <Headphones className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <span>Chamados</span>
           {openTicketsCount > 0 ? (
-            <span className="flex items-center gap-1 ml-1.5">
+            <span className="flex items-center gap-1 ml-1">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
               </span>
-              <span className="px-2 py-0.5 text-xs bg-red-500 text-white font-extrabold rounded-full shadow-sm">
+              <span className="px-1.5 py-0.2 text-[10px] sm:text-xs bg-red-500 text-white font-extrabold rounded-full shadow-sm">
                 {openTicketsCount}
               </span>
             </span>
           ) : (
-            <span className="ml-1.5 px-2 py-0.5 text-xs bg-[#172545] rounded-full text-slate-300">
+            <span className="ml-1 px-1.5 py-0.2 text-[10px] sm:text-xs bg-[#172545] rounded-full text-slate-300">
               {tickets.length}
             </span>
           )}
@@ -775,44 +783,44 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
         <button
           onClick={() => setActiveTab('controle_diario')}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
+          className={`pb-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 shrink-0 ${
             activeTab === 'controle_diario'
               ? 'border-blue-500 text-blue-400'
               : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Smartphone className="w-4 h-4 text-emerald-400" />
-          <span>Controle Diário (Retirada & Devolução)</span>
-          <span className="ml-1.5 px-2 py-0.5 text-xs bg-emerald-500/20 text-emerald-300 font-bold rounded-full border border-emerald-500/30">
+          <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
+          <span>Controle Diário</span>
+          <span className="ml-1 px-1.5 py-0.2 text-[10px] sm:text-xs bg-emerald-500/20 text-emerald-300 font-bold rounded-full border border-emerald-500/30">
             Pool
           </span>
         </button>
 
         <button
           onClick={() => setActiveTab('ativos')}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
+          className={`pb-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 shrink-0 ${
             activeTab === 'ativos'
               ? 'border-blue-500 text-blue-400'
               : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          <HardDrive className="w-4 h-4" />
-          Inventário de Ativos de TI
-          <span className="ml-1.5 px-2 py-0.5 text-xs bg-[#172545] rounded-full text-slate-300">
+          <HardDrive className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <span>Inventário Ativos</span>
+          <span className="ml-1 px-1.5 py-0.2 text-[10px] sm:text-xs bg-[#172545] rounded-full text-slate-300">
             {assets.length}
           </span>
         </button>
 
         <button
           onClick={() => setActiveTab('status_page')}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 transition-all flex items-center gap-2 ${
+          className={`pb-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 shrink-0 ${
             activeTab === 'status_page'
               ? 'border-blue-500 text-blue-400'
               : 'border-transparent text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Server className="w-4 h-4" />
-          Status Page dos Sistemas
+          <Server className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <span>Status Page</span>
         </button>
       </div>
 

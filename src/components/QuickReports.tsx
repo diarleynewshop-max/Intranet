@@ -234,20 +234,20 @@ export function QuickReports({ currentEmployee, employees, companies }: QuickRep
   if (reports.length === 0) return null;
 
   return (
-    <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl">
-      <div className="flex items-center justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
+    <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-3.5 sm:p-5 shadow-xl">
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="p-1.5 sm:p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
             <FileSpreadsheet className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="font-semibold text-slate-200 text-sm">Relatorios rapidos</h2>
-            <p className="text-xs text-slate-500">Exportacao CSV pronta para Excel conforme seu acesso.</p>
+            <h2 className="font-bold text-slate-200 text-xs sm:text-sm">Relatórios Rápidos</h2>
+            <p className="text-[10px] sm:text-xs text-slate-400">Exportação CSV pronta para Excel</p>
           </div>
         </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3">
         {reports.map((report) => {
           const Icon = report.icon;
           const busy = exportingId === report.id;
@@ -256,21 +256,21 @@ export function QuickReports({ currentEmployee, employees, companies }: QuickRep
               key={report.id}
               onClick={() => runReport(report)}
               disabled={Boolean(exportingId)}
-              className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-cyan-500/40 hover:bg-[#101e3d]/50 transition-all text-left disabled:opacity-50"
+              className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-xl bg-[#070d1e] border border-[#172545] hover:border-cyan-500/40 hover:bg-[#101e3d]/50 transition-all text-left disabled:opacity-50 cursor-pointer group"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-700/40 shrink-0">
-                  <Icon className="w-4 h-4" />
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <div className="p-1.5 sm:p-2 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-700/40 shrink-0 group-hover:bg-cyan-500/20 transition-colors">
+                  <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-white truncate">{report.label}</p>
-                  <p className="text-[11px] text-slate-400 truncate">{report.description}</p>
+                  <p className="text-[11px] sm:text-xs font-bold text-white truncate">{report.label}</p>
+                  <p className="text-[9px] sm:text-[11px] text-slate-400 truncate">{report.description}</p>
                 </div>
               </div>
               {busy ? (
-                <span className="w-4 h-4 rounded-full border-2 border-cyan-300/30 border-t-cyan-300 animate-spin shrink-0" />
+                <span className="w-3.5 h-3.5 rounded-full border-2 border-cyan-300/30 border-t-cyan-300 animate-spin shrink-0" />
               ) : (
-                <Download className="w-4 h-4 text-slate-500 shrink-0" />
+                <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500 shrink-0 group-hover:text-cyan-300 transition-colors" />
               )}
             </button>
           );

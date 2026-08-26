@@ -1874,41 +1874,49 @@ export function MeetingRooms({
       {/* TAB 4: METRICS & REPORTS */}
       {activeTab === 'metrics' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-              <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                <span>Reuniões Hoje</span>
-                <CalendarCheck className="w-4 h-4 text-blue-400" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col justify-between">
+              <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-xs font-medium gap-1">
+                <span className="truncate">Reuniões Hoje</span>
+                <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 shrink-0" />
               </div>
-              <p className="text-2xl font-extrabold text-white mt-2">{metrics.confirmedCount}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Agendamentos confirmados para hoje</p>
+              <div>
+                <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-2">{metrics.confirmedCount}</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Confirmados hoje</p>
+              </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-              <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                <span>Horas de Uso</span>
-                <Clock className="w-4 h-4 text-emerald-400" />
+            <div className="bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col justify-between">
+              <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-xs font-medium gap-1">
+                <span className="truncate">Horas de Uso</span>
+                <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
               </div>
-              <p className="text-2xl font-extrabold text-white mt-2">{metrics.totalHours}h</p>
-              <p className="text-[11px] text-slate-500 mt-1">Tempo total reservado nas salas hoje</p>
+              <div>
+                <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-2">{metrics.totalHours}h</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Tempo total reservado</p>
+              </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-              <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                <span>Pedidos de Coffee Break</span>
-                <Coffee className="w-4 h-4 text-amber-400" />
+            <div className="bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col justify-between">
+              <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-xs font-medium gap-1">
+                <span className="truncate">Coffee Break</span>
+                <Coffee className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
               </div>
-              <p className="text-2xl font-extrabold text-white mt-2">{metrics.coffeeCount}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Solicitações encaminhadas para a copa</p>
+              <div>
+                <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-2">{metrics.coffeeCount}</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Pedidos para a copa</p>
+              </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-              <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
-                <span>Reuniões Híbridas (Meet)</span>
-                <Video className="w-4 h-4 text-indigo-400" />
+            <div className="bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col justify-between">
+              <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-xs font-medium gap-1">
+                <span className="truncate">Híbridas (Meet)</span>
+                <Video className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400 shrink-0" />
               </div>
-              <p className="text-2xl font-extrabold text-white mt-2">{metrics.hybridCount}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Com link integrado de videoconferência</p>
+              <div>
+                <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-2">{metrics.hybridCount}</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Link videoconferência</p>
+              </div>
             </div>
           </div>
 

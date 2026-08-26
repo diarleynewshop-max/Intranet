@@ -122,32 +122,31 @@ export function BirthdayWidget({
   ];
 
   return (
-    <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-2">
+    <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-3.5 sm:p-5 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center text-white shadow-md shadow-pink-500/20">
-            <Cake className="w-5 h-5" />
+          <div className="p-1.5 sm:p-2 rounded-xl bg-pink-500/10 border border-pink-500/30 text-pink-400">
+            <Cake className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="font-bold text-white text-sm flex items-center gap-2">
-              Aniversariantes de {monthNames[currentMonth - 1]}
+            <h2 className="font-bold text-slate-200 text-xs sm:text-sm flex items-center gap-1.5">
+              Aniversariantes do Mês
               {todayCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-400 border border-pink-500/30 text-[10px] font-bold animate-pulse">
-                  🎉 {todayCount} Hoje!
+                <span className="px-1.5 py-0.2 rounded-full bg-pink-500/20 text-pink-300 text-[10px] font-bold border border-pink-500/30 animate-pulse">
+                  🎉 {todayCount} hoje!
                 </span>
               )}
             </h2>
-            <p className="text-[11px] text-slate-400">Celebre e felicite seus colegas de equipe</p>
+            <p className="text-[10px] sm:text-xs text-slate-400">Celebre e felicite seus colegas de equipe</p>
           </div>
         </div>
 
         {/* Filter controls */}
-        <div className="flex items-center gap-2">
-          <div className="flex bg-[#070d1e] p-0.5 rounded-xl border border-[#1e2d54]">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex bg-[#070d1e] p-0.5 rounded-lg border border-[#1e2d54]">
             <button
               onClick={() => setFilterMode('mes')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                 filterMode === 'mes'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
@@ -157,7 +156,7 @@ export function BirthdayWidget({
             </button>
             <button
               onClick={() => setFilterMode('hoje')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                 filterMode === 'hoje'
                   ? 'bg-pink-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
@@ -171,9 +170,9 @@ export function BirthdayWidget({
             <select
               value={selectedCompanyId}
               onChange={(e) => setSelectedCompanyId(e.target.value)}
-              className="bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-2.5 py-1 focus:outline-none focus:border-blue-500"
+              className="bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-[11px] sm:text-xs rounded-lg px-2 py-1 focus:outline-none focus:border-blue-500 max-w-[130px] sm:max-w-[160px] truncate"
             >
-              <option value="todos">Todas as Lojas</option>
+              <option value="todos">Todas Lojas</option>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -186,40 +185,40 @@ export function BirthdayWidget({
 
       {/* Birthday List */}
       {birthdayEmployees.length === 0 ? (
-        <div className="py-8 text-center bg-[#070d1e] rounded-xl border border-[#1e2d54]/60">
-          <Gift className="w-8 h-8 text-slate-600 mx-auto mb-2 opacity-50" />
-          <p className="text-xs text-slate-400">
+        <div className="py-6 text-center bg-[#070d1e] rounded-xl border border-[#1e2d54]/60">
+          <Gift className="w-6 h-6 text-slate-600 mx-auto mb-1.5 opacity-50" />
+          <p className="text-[11px] sm:text-xs text-slate-400">
             {filterMode === 'hoje'
               ? 'Nenhum aniversariante no dia de hoje.'
-              : 'Nenhum aniversariante encontrado neste mês para o filtro selecionado.'}
+              : 'Nenhum aniversariante encontrado neste mês.'}
           </p>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 gap-3 max-h-72 overflow-y-auto pr-1">
+        <div className="grid sm:grid-cols-2 gap-2 sm:gap-3 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
           {birthdayEmployees.map((emp) => {
             const isMe = currentEmployee?.id === emp.id;
             return (
               <div
                 key={emp.id}
-                className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-all ${
+                className={`p-2.5 sm:p-3 rounded-xl border flex items-center justify-between gap-2.5 transition-all ${
                   emp.isToday
                     ? 'bg-gradient-to-r from-pink-950/40 via-[#0b1428] to-purple-950/30 border-pink-500/40 shadow-lg shadow-pink-950/20'
                     : 'bg-[#070d1e] border-[#172545] hover:border-blue-500/30'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="relative shrink-0">
                     {emp.avatar_url ? (
                       <img
                         src={emp.avatar_url}
                         alt={emp.name}
-                        className={`w-10 h-10 rounded-full object-cover border-2 ${
+                        className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover border-2 ${
                           emp.isToday ? 'border-pink-500 ring-2 ring-pink-500/30' : 'border-blue-500/50'
                         }`}
                       />
                     ) : (
                       <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs text-white ${
+                        className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-bold text-xs text-white ${
                           emp.isToday
                             ? 'bg-gradient-to-br from-pink-500 to-rose-600'
                             : 'bg-gradient-to-br from-blue-600 to-indigo-700'
@@ -229,12 +228,11 @@ export function BirthdayWidget({
                       </div>
                     )}
                     {emp.isToday && (
-                      <span className="absolute -top-1 -right-1 text-xs" title="Aniversariante do dia!">
+                      <span className="absolute -top-1 -right-1 text-[10px]" title="Aniversariante do dia!">
                         👑
                       </span>
                     )}
                   </div>
-
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-100 text-xs truncate flex items-center gap-1.5">
                       {emp.name} {isMe && <span className="text-[10px] text-blue-400 font-normal">(Você)</span>}
