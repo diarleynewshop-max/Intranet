@@ -217,10 +217,20 @@ async function createArchivedPdf(args: {
   };
 
   const title = args.kind === 'entrega' ? 'TERMO DE RESPONSABILIDADE E CUSTODIA DE EQUIPAMENTO' : 'TERMO DE DEVOLUCAO E CONFERENCIA DE ATIVO';
-  const page = pdf.addPage([595, 842]);
-  drawHeader(page, title, 1);
+  let currentPageNumber = 1;
+  let page = pdf.addPage([595, 842]);
+  drawHeader(page, title, currentPageNumber);
 
   let y = 735;
+
+  const ensureSpace = (neededHeight: number) => {
+    if (y - neededHeight < 60) {
+      currentPageNumber++;
+      page = pdf.addPage([595, 842]);
+      drawHeader(page, title, currentPageNumber);
+      y = 735;
+    }
+  };
 
   // Preambulo Juridico
   const preambulo = args.kind === 'entrega'
@@ -230,6 +240,7 @@ async function createArchivedPdf(args: {
   y = drawWrapped(page, preambulo, 35, y, 525, 7.5, regular, ink, 2.5) - 4;
 
   // 1. Dados do Ativo e Acessorios
+  ensureSpace(70);
   y = drawSection(page, '1. IDENTIFICACAO DO EQUIPAMENTO E ACESSORIOS', y);
   const metadata = args.details.asset_metadata;
   const extra = args.asset.type === 'chip'
@@ -261,6 +272,7 @@ async function createArchivedPdf(args: {
   ) - 6;
 
   // 2. Clausulas de Respaldo Juridico
+  ensureSpace(90);
   y = drawSection(page, '2. CONDICOES DE USO, RESPONSABILIDADE E RESPALDO LEGAL (CLT & CODIGO CIVIL)', y);
 
   const clauses = args.kind === 'entrega'
@@ -280,36 +292,39 @@ async function createArchivedPdf(args: {
       ];
 
   clauses.forEach((clause) => {
+    ensureSpace(25);
     y = drawWrapped(page, clause, 43, y, 515, 6.8, regular, ink, 2) - 1.5;
   });
 
   // 3. Declaracao de Pleno Conhecimento
-  y = drawWrapped(page, 'Declaro que recebi o equipamento em perfeitas condicoes e todas as informacoes necessarias para o pleno conhecimento e cumprimento das obrigacoes assumidas. Por ser expressao da verdade, firmo o presente Termo de Responsabilidade.', 43, y - 2, 515, 7, bold, ink, 2) - 8;
+  ensureSpace(40);
+  y = drawWrapped(page, 'Declaro que recebi o equipamento em perfeitas condicoes e todas as informacoes necessarias para o pleno conhecimento e cumprimento das obrigacoes assumidas. Por ser expressao da verdade, firmo o presente Termo de Responsabilidade.', 43, y - 2, 515, 7, bold, ink, 2) - 12;
 
   // 4. Assinaturas
   const signatureImage = await pdf.embedPng(await dataUrlToBlob(args.signature).arrayBuffer());
-  const sigY = Math.max(y - 12, 115);
+  ensureSpace(145);
+  const sigTop = y;
 
-  page.drawText(sanitizePdfText('Assinatura do(a) Responsavel / Titular'), { x: 45, y: sigY + 46, size: 7.5, font: bold, color: ink });
-  page.drawImage(signatureImage, { x: 50, y: sigY, width: 165, height: 42 });
-  page.drawLine({ start: { x: 45, y: sigY - 4 }, end: { x: 250, y: sigY - 4 }, thickness: 0.7, color: ink });
-  page.drawText(sanitizePdfText(args.recipientName), { x: 45, y: sigY - 14, size: 7.5, font: bold, color: ink });
-  page.drawText(sanitizePdfText(`CPF: ${formatCpf(args.recipientCpf)}`), { x: 45, y: sigY - 24, size: 7, font: regular, color: ink });
+  page.drawText(sanitizePdfText('Assinatura do(a) Responsavel / Titular'), { x: 45, y: sigTop, size: 7.5, font: bold, color: ink });
+  page.drawImage(signatureImage, { x: 50, y: sigTop - 46, width: 165, height: 42 });
+  page.drawLine({ start: { x: 45, y: sigTop - 50 }, end: { x: 250, y: sigTop - 50 }, thickness: 0.7, color: ink });
+  page.drawText(sanitizePdfText(args.recipientName), { x: 45, y: sigTop - 62, size: 7.5, font: bold, color: ink });
+  page.drawText(sanitizePdfText(`CPF: ${formatCpf(args.recipientCpf)}`), { x: 45, y: sigTop - 74, size: 7, font: regular, color: ink });
 
-  page.drawText(sanitizePdfText(args.kind === 'entrega' ? 'Responsavel pela Entrega / TI' : 'Conferente da Devolucao / TI'), { x: 315, y: sigY + 46, size: 7.5, font: bold, color: ink });
-  page.drawLine({ start: { x: 315, y: sigY - 4 }, end: { x: 525, y: sigY - 4 }, thickness: 0.7, color: ink });
-  page.drawText(sanitizePdfText(args.issuer.name), { x: 315, y: sigY - 14, size: 7.5, font: bold, color: ink });
-  page.drawText(sanitizePdfText(`Cargo: ${args.issuer.role} | Data/Hora: ${generatedAt}`), { x: 315, y: sigY - 24, size: 7, font: regular, color: ink });
+  page.drawText(sanitizePdfText(args.kind === 'entrega' ? 'Responsavel pela Entrega / TI' : 'Conferente da Devolucao / TI'), { x: 315, y: sigTop, size: 7.5, font: bold, color: ink });
+  page.drawLine({ start: { x: 315, y: sigTop - 50 }, end: { x: 525, y: sigTop - 50 }, thickness: 0.7, color: ink });
+  page.drawText(sanitizePdfText(args.issuer.name), { x: 315, y: sigTop - 62, size: 7.5, font: bold, color: ink });
+  page.drawText(sanitizePdfText(`Cargo: ${args.issuer.role} | Data/Hora: ${generatedAt}`), { x: 315, y: sigTop - 74, size: 7, font: regular, color: ink });
 
   // Carimbo de Autenticidade Digital
-  page.drawRectangle({ x: 35, y: 44, width: 525, height: 22, color: light, borderColor: line, borderWidth: 0.5 });
-  page.drawText(sanitizePdfText(`AUTENTICACAO DIGITAL: Termo assinado eletronicamente com validade juridica conforme MP nº 2.200-2/2001 e Codigo Civil. Hash SHA-256 gerado no ato.`), { x: 42, y: 52, size: 6, font: regular, color: muted });
+  page.drawRectangle({ x: 35, y: sigTop - 108, width: 525, height: 22, color: light, borderColor: line, borderWidth: 0.5 });
+  page.drawText(sanitizePdfText(`AUTENTICACAO DIGITAL: Termo assinado eletronicamente com validade juridica conforme MP nº 2.200-2/2001 e Codigo Civil. Hash SHA-256 gerado no ato.`), { x: 42, y: sigTop - 100, size: 6, font: regular, color: muted });
 
   // Paginas de Evidencias Fotograficas (se houver)
   for (let start = 0; start < args.photos.length; start += 4) {
-    const pageNumber = Math.floor(start / 4) + 2;
+    currentPageNumber++;
     const photoPage = pdf.addPage([595, 842]);
-    drawHeader(photoPage, 'EVIDENCIAS FOTOGRAFICAS DO EQUIPAMENTO', pageNumber);
+    drawHeader(photoPage, 'EVIDENCIAS FOTOGRAFICAS DO EQUIPAMENTO', currentPageNumber);
     const slice = args.photos.slice(start, start + 4);
     for (let index = 0; index < slice.length; index += 1) {
       const photo = slice[index];
