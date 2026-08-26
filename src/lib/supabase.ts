@@ -320,7 +320,7 @@ export interface FormDoc {
   signed_by: string | null;
   signed_at: string | null;
   visibility?: string | null;
-  kind?: 'document' | 'formulario';
+  kind?: 'document' | 'formulario' | 'topico';
   category?: string;
   department?: string | null;
   company_id?: string | null;
@@ -332,12 +332,41 @@ export interface FormDoc {
   file_hash?: string | null;
   version?: number;
   expires_at?: string | null;
+  due_date?: string | null;
+  template_file_url?: string | null;
+  template_file_name?: string | null;
+  template_storage_path?: string | null;
+  template_file_size?: number | null;
+  target_companies?: string[];
+  target_departments?: string[];
   requires_signature?: boolean;
   form_schema?: FormField[];
   archived_at?: string | null;
   author?: Employee | null;
   signer?: Employee | null;
   recipients?: FormRecipient[];
+  submissions?: FormTopicSubmission[];
+}
+
+export interface FormTopicSubmission {
+  id: string;
+  form_id: string;
+  employee_id: string;
+  company_id?: string | null;
+  submitted_file_url: string;
+  submitted_file_name: string;
+  submitted_storage_path?: string | null;
+  file_size?: number | null;
+  notes?: string | null;
+  status: 'enviado' | 'aprovado' | 'necessita_ajuste' | 'rejeitado';
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  feedback?: string | null;
+  created_at: string;
+  updated_at?: string;
+  employee?: Employee | null;
+  company?: Company | null;
+  reviewer?: Employee | null;
 }
 
 export type FormFieldType = 'texto' | 'texto_longo' | 'data' | 'selecao' | 'checkbox';
@@ -1249,6 +1278,11 @@ export interface GrisStandardProcedure {
   version: string;
   document_url: string;
   summary?: string | null;
+  content?: string | null;
+  min_role_level?: 'todos' | 'operador' | 'supervisor' | 'gerente' | 'admin' | string | null;
+  target_companies?: string[];
+  target_positions?: string[];
+  attachments?: Array<{ name: string; url: string; type?: string; size?: number }>;
   is_mandatory: boolean;
   created_by?: string | null;
   created_at: string;
@@ -1263,6 +1297,9 @@ export interface GrisProcedureAcknowledgment {
   employee_id: string;
   acknowledged_at: string;
   signature_url?: string | null;
+  signature_data?: string | null;
+  signed_at?: string | null;
+  employee?: Employee | null;
 }
 
 // --- Comunicação: Kudos & Reconhecimento ---
@@ -1307,15 +1344,20 @@ export type TrainingCategory =
   | 'institucional'
   | 'operacional';
 
-export type TrainingContentType = 'multimidia' | 'video' | 'audio' | 'texto';
+export type TrainingContentType = 'multimidia' | 'video' | 'audio' | 'texto' | 'slide';
 
 export interface RhTrainingLesson {
   id: string;
   title: string;
-  type: 'video' | 'audio' | 'texto';
+  type: 'video' | 'audio' | 'texto' | 'slide' | 'documento';
   content: string; // URL do vídeo/áudio ou texto/manual detalhado
   duration_minutes: number;
   summary?: string;
+  slide_pages?: string[]; // Imagens ou páginas do slide
+  slide_text_pages?: string[]; // Conteúdo em texto por página
+  attachment_url?: string | null;
+  attachment_name?: string | null;
+  min_watch_seconds?: number;
 }
 
 export interface RhTrainingQuizQuestion {
@@ -1339,6 +1381,11 @@ export interface RhTraining {
   duration_minutes: number;
   min_role_level?: 'todos' | 'operador' | 'supervisor' | 'gerente' | 'admin' | string | null;
   target_role?: string | null;
+  target_roles?: string[];
+  target_positions?: string[];
+  target_companies?: string[];
+  is_mandatory?: boolean;
+  attachments?: Array<{ name: string; url: string; type?: string; size?: number }>;
   lessons?: RhTrainingLesson[];
   quiz?: RhTrainingQuizQuestion[];
   passing_score_percent?: number;

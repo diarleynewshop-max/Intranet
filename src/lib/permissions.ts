@@ -52,6 +52,7 @@ export type ViewAccessKey =
   | 'announcements'
   | 'calendar'
   | 'trainings'
+  | 'pops'
   | 'rh'
   | 'dp'
   | 'benefits'
@@ -74,6 +75,7 @@ export const roleAccessViewOptions: Array<{ key: ViewAccessKey; label: string; g
   { key: 'dp', label: 'Meu Ponto & DP', group: 'Autoatendimento' },
   { key: 'benefits', label: 'Beneficios & Reembolsos', group: 'Autoatendimento' },
   { key: 'trainings', label: 'Cursos & Certificados', group: 'Autoatendimento' },
+  { key: 'pops', label: 'POPs & Manuais Operacionais', group: 'Autoatendimento' },
   { key: 'rh', label: 'RH / Vagas', group: 'Autoatendimento' },
   { key: 'payments', label: 'Minhas Solicitacoes / Pagamentos', group: 'Financeiro' },
   { key: 'executive', label: 'Diretoria', group: 'Gestao' },
@@ -193,7 +195,7 @@ export function hasPermission(role: EmployeeRole | undefined | null, action: Res
     case 'manage_offboarding':
       return roleHierarchyScore[role] >= roleHierarchyScore.gerente;
     case 'manage_trainings':
-      return false; // Apenas ADMIN pode criar, editar ou excluir cursos
+      return roleHierarchyScore[role] >= roleHierarchyScore.supervisor;
     case 'manage_dp':
     case 'manage_vacations':
     case 'manage_payslips':

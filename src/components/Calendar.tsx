@@ -20,12 +20,20 @@ import {
   Calendar as CalendarIcon,
   Video,
   ExternalLink,
+  Palmtree,
+  Sun,
+  Stethoscope,
+  HeartPulse,
+  Filter,
+  Sparkles,
 } from 'lucide-react';
 import {
   supabase,
   type CompanyEvent,
   type Employee,
   type EventAttendee,
+  type DpVacationRequest,
+  type MedicalCertificate,
 } from '@/lib/supabase';
 
 interface Props {
@@ -116,8 +124,13 @@ export function Calendar({
   onOpenVideoRoom,
 }: Props) {
   const [events, setEvents] = useState<CompanyEvent[]>([]);
+  const [vacations, setVacations] = useState<DpVacationRequest[]>([]);
+  const [medicalCerts, setMedicalCerts] = useState<MedicalCertificate[]>([]);
   const [attendeesMap, setAttendeesMap] = useState<Record<string, EventAttendee[]>>({});
   const [loading, setLoading] = useState(true);
+
+  // Filter state
+  const [typeFilter, setTypeFilter] = useState<'all' | 'meeting' | 'vacation' | 'medical'>('all');
 
   // View state
   const [currentDate, setCurrentDate] = useState(() => new Date());
@@ -127,6 +140,8 @@ export function Calendar({
   // Selected Date / Event Details Modal
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CompanyEvent | null>(null);
+  const [selectedVacation, setSelectedVacation] = useState<DpVacationRequest | null>(null);
+  const [selectedMedical, setSelectedMedical] = useState<MedicalCertificate | null>(null);
   const [modalMessage, setModalMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
   const [rsvpLoadingEventId, setRsvpLoadingEventId] = useState<string | null>(null);
 
@@ -151,15 +166,34 @@ export function Calendar({
   const [syncMessage, setSyncMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
   const tokenClientRef = useRef<any>(null);
 
-  // Load Events & Attendees
+  // Load Events, Vacations, Medical Certificates & Attendees
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('events').select('*').order('start_time', { ascending: true });
-      if (error) {
-        console.error('Erro ao buscar eventos:', error.message);
+      const [eventsRes, vacRes, medRes] = await Promise.all([
+        supabase.from('events').select('*').order('start_time', { ascending: true }),
+        supabase
+          .from('dp_vacation_requests')
+          .select('*, employee:employees(*), approver:employees!approved_by(*)')
+          .in('status', ['aprovado_gestor', 'aprovado_dp', 'pendente'])
+          .order('start_date', { ascending: true }),
+        supabase
+          .from('medical_certificates')
+          .select('*, employee:employees(*), reviewer:employees!reviewed_by(*)')
+          .order('start_date', { ascending: true }),
+      ]);
+
+      if (eventsRes.error) {
+        console.error('Erro ao buscar eventos:', eventsRes.error.message);
       }
-      const allEvents = (data || []) as CompanyEvent[];
+      const allEvents = (eventsRes.data || []) as CompanyEvent[];
+
+      if (vacRes.data) {
+        setVacations(vacRes.data as DpVacationRequest[]);
+      }
+      if (medRes.data) {
+        setMedicalCerts(medRes.data as MedicalCertificate[]);
+      }
 
       // Filter visible events: created by current user OR user is attendee
       let visibleEvents = allEvents;
@@ -842,46 +876,158 @@ export function Calendar({
     return days;
   }, [currentDate]);
 
-  // Filter events
-  const filteredEvents = useMemo(() => {
-    return events.filter((e) => {
+  // Unified Calendar Item representation
+  const unifiedItems = useMemo(() => {
+    const list: Array<{
+      id: string;
+      sourceType: 'meeting' | 'vacation' | 'medical';
+      title: string;
+      subtitle?: string;
+      description?: string | null;
+      location?: string | null;
+      startTime: string;
+      endTime?: string | null;
+      timeStr: string;
+      startDateKey: string;
+      endDateKey?: string;
+      employeeName?: string;
+      employeeAvatar?: string | null;
+      employeeRole?: string | null;
+      employeeDept?: string | null;
+      statusBadge?: string;
+      colorScheme: 'blue' | 'emerald' | 'rose' | 'amber' | 'purple';
+      originalEvent?: CompanyEvent;
+      originalVacation?: DpVacationRequest;
+      originalMedical?: MedicalCertificate;
+    }> = [];
+
+    // 1. Reuniões & Eventos Corporativos
+    if (typeFilter === 'all' || typeFilter === 'meeting') {
+      events.forEach((e) => {
+        list.push({
+          id: e.id,
+          sourceType: 'meeting',
+          title: e.title,
+          subtitle: e.location ? `Local: ${e.location}` : 'Reunião Corporativa',
+          description: e.description,
+          location: e.location,
+          startTime: e.start_time,
+          endTime: e.end_time,
+          timeStr: formatTimeString(e.start_time),
+          startDateKey: getLocalDateKey(new Date(e.start_time)),
+          endDateKey: e.end_time ? getLocalDateKey(new Date(e.end_time)) : undefined,
+          colorScheme: 'blue',
+          originalEvent: e,
+        });
+      });
+    }
+
+    // 2. Férias de Funcionários
+    if (typeFilter === 'all' || typeFilter === 'vacation') {
+      vacations.forEach((v) => {
+        const empName = v.employee?.name || 'Colaborador';
+        list.push({
+          id: `vac-${v.id}`,
+          sourceType: 'vacation',
+          title: `🌴 Férias: ${empName}`,
+          subtitle: `${v.days_count} dia(s) · ${v.status === 'aprovado_dp' ? 'Aprovado DP' : v.status === 'aprovado_gestor' ? 'Aprovado Gestor' : 'Pendente'}`,
+          description: `Período de ${v.start_date} a ${v.end_date} (${v.days_count} dias). ${v.sell_days ? 'Com abono pecuniário (venda 10 dias).' : ''} ${v.advance_thirteenth ? 'Com adiantamento de 13º.' : ''} ${v.reason ? `Observações: ${v.reason}` : ''}`,
+          startTime: `${v.start_date}T08:00:00`,
+          endTime: `${v.end_date}T18:00:00`,
+          timeStr: 'Dia Todo',
+          startDateKey: v.start_date,
+          endDateKey: v.end_date,
+          employeeName: empName,
+          employeeAvatar: v.employee?.avatar_url,
+          employeeRole: v.employee?.position || v.employee?.role,
+          employeeDept: v.employee?.department,
+          statusBadge: v.status,
+          colorScheme: 'emerald',
+          originalVacation: v,
+        });
+      });
+    }
+
+    // 3. Atestados Médicos
+    if (typeFilter === 'all' || typeFilter === 'medical') {
+      medicalCerts.forEach((m) => {
+        const empName = m.employee?.name || 'Colaborador';
+        const startD = new Date(`${m.start_date}T00:00:00`);
+        const endD = new Date(startD);
+        endD.setDate(endD.getDate() + Math.max(1, m.days_off) - 1);
+        const endDateStr = getLocalDateKey(endD);
+
+        list.push({
+          id: `med-${m.id}`,
+          sourceType: 'medical',
+          title: `🩺 Atestado: ${empName}`,
+          subtitle: `${m.days_off} dia(s) de licença · ${m.status === 'homologado' ? 'Homologado' : 'Pendente DP'}`,
+          description: `Atestado médico de ${m.days_off} dia(s) a partir de ${m.start_date}.${m.cid ? ` CID: ${m.cid}.` : ''}${m.doctor_name ? ` Médico: ${m.doctor_name} (${m.doctor_crm || 'CRM'}).` : ''}${m.notes ? ` Obs: ${m.notes}` : ''}`,
+          startTime: `${m.start_date}T08:00:00`,
+          endTime: `${endDateStr}T18:00:00`,
+          timeStr: `${m.days_off} dia(s)`,
+          startDateKey: m.start_date,
+          endDateKey: endDateStr,
+          employeeName: empName,
+          employeeAvatar: m.employee?.avatar_url,
+          employeeRole: m.employee?.position || m.employee?.role,
+          employeeDept: m.employee?.department,
+          statusBadge: m.status,
+          colorScheme: 'rose',
+          originalMedical: m,
+        });
+      });
+    }
+
+    return list;
+  }, [events, vacations, medicalCerts, typeFilter]);
+
+  // Filtered unified items by search
+  const filteredUnifiedItems = useMemo(() => {
+    return unifiedItems.filter((item) => {
       if (!search.trim()) return true;
       const term = search.toLowerCase();
       return (
-        e.title.toLowerCase().includes(term) ||
-        (e.description && e.description.toLowerCase().includes(term)) ||
-        (e.location && e.location.toLowerCase().includes(term))
+        item.title.toLowerCase().includes(term) ||
+        (item.subtitle && item.subtitle.toLowerCase().includes(term)) ||
+        (item.description && item.description.toLowerCase().includes(term)) ||
+        (item.location && item.location.toLowerCase().includes(term)) ||
+        (item.employeeName && item.employeeName.toLowerCase().includes(term))
       );
     });
-  }, [events, search]);
+  }, [unifiedItems, search]);
 
-  // Events indexed by date key (YYYY-MM-DD) - Suporta eventos de múltiplos dias (atestados, afastamentos, férias)
-  const eventsByDate = useMemo(() => {
-    const map: Record<string, CompanyEvent[]> = {};
-    filteredEvents.forEach((e) => {
-      const startD = new Date(e.start_time);
-      const endD = e.end_time ? new Date(e.end_time) : startD;
+  // Unified items indexed by date key (YYYY-MM-DD)
+  const unifiedItemsByDate = useMemo(() => {
+    const map: Record<string, typeof unifiedItems> = {};
+    filteredUnifiedItems.forEach((item) => {
+      const [sy, sm, sd] = item.startDateKey.split('-').map(Number);
+      const start = new Date(sy, sm - 1, sd);
 
-      const curr = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate());
-      const end = new Date(endD.getFullYear(), endD.getMonth(), endD.getDate());
+      let end = start;
+      if (item.endDateKey) {
+        const [ey, em, ed] = item.endDateKey.split('-').map(Number);
+        end = new Date(ey, em - 1, ed);
+      }
 
+      const curr = new Date(start);
       while (curr <= end) {
         const key = getLocalDateKey(curr);
         if (!map[key]) map[key] = [];
-        if (!map[key].some((ev) => ev.id === e.id)) {
-          map[key].push(e);
+        if (!map[key].some((it) => it.id === item.id)) {
+          map[key].push(item);
         }
         curr.setDate(curr.getDate() + 1);
       }
     });
     return map;
-  }, [filteredEvents]);
+  }, [filteredUnifiedItems]);
 
-  // Events for selected date
-  const selectedDateEvents = useMemo(() => {
+  // Items for selected date
+  const selectedDateItems = useMemo(() => {
     if (!selectedDateKey) return [];
-    return eventsByDate[selectedDateKey] || [];
-  }, [selectedDateKey, eventsByDate]);
+    return unifiedItemsByDate[selectedDateKey] || [];
+  }, [selectedDateKey, unifiedItemsByDate]);
 
   // Month navigation
   const handlePrevMonth = () => {
@@ -921,7 +1067,7 @@ export function Calendar({
             <div>
               <h1 className="text-2xl font-bold text-white tracking-tight">Agenda Corporativa</h1>
               <p className="text-slate-400 text-xs mt-0.5">
-                Google Calendar Dark UI • Convites com lista de funcionários, notificações e confirmação de presença.
+                Eventos corporativos, reuniões, férias de equipe e atestados integrados em um só lugar.
               </p>
             </div>
           </div>
@@ -985,58 +1131,60 @@ export function Calendar({
         </div>
       </div>
 
-      {/* Google Sync Bar & Search */}
-      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
-        {/* Search */}
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar por título, local ou pauta..."
-            className="w-full pl-9 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
-          />
-        </div>
-
-        {/* Google Status */}
-        <div className="flex items-center gap-3 w-full md:w-auto justify-between md:justify-end">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#070d1e] border border-[#1e2d54] flex items-center justify-center">
-              <GoogleIcon className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-white">Google Agenda</p>
-              {googleConnected ? (
-                <p className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
-                  <Check className="w-3 h-3" />
-                  Sincronizado {googleEmail ? `(${googleEmail})` : ''}
-                </p>
-              ) : (
-                <p className="text-[11px] text-slate-400">Não conectado</p>
-              )}
-            </div>
-          </div>
-
-          <div>
-            {googleConnected ? (
-              <button
-                onClick={handleDisconnectGoogle}
-                className="text-[11px] px-3 py-1.5 rounded-lg border border-red-900/50 text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer"
-              >
-                Desconectar
-              </button>
-            ) : (
-              <button
-                onClick={handleConnectGoogle}
-                className="flex items-center gap-1.5 text-[11px] px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium transition-all shadow cursor-pointer"
-              >
-                <GoogleIcon className="w-3.5 h-3.5" />
-                Conectar Conta Google
-              </button>
-            )}
-          </div>
-        </div>
+      {/* Filter Toolbar: Event Types (Reuniões, Férias, Atestados) */}
+      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-3 shadow-xl flex items-center gap-2 overflow-x-auto">
+        <span className="text-xs text-slate-400 font-semibold flex items-center gap-1.5 px-2 shrink-0">
+          <Filter className="w-3.5 h-3.5 text-blue-400" />
+          Filtrar Agenda:
+        </span>
+        <button
+          type="button"
+          onClick={() => setTypeFilter('all')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+            typeFilter === 'all'
+              ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30'
+              : 'bg-[#070d1e] text-slate-300 hover:text-white hover:bg-[#121f3f] border border-[#1e2d54]'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Todos ({events.length + vacations.length + medicalCerts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTypeFilter('meeting')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+            typeFilter === 'meeting'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
+              : 'bg-[#070d1e] text-slate-300 hover:text-white hover:bg-[#121f3f] border border-[#1e2d54]'
+          }`}
+        >
+          <Video className="w-3.5 h-3.5 text-indigo-400" />
+          Reuniões & Eventos ({events.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTypeFilter('vacation')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+            typeFilter === 'vacation'
+              ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/30'
+              : 'bg-[#070d1e] text-slate-300 hover:text-white hover:bg-[#121f3f] border border-[#1e2d54]'
+          }`}
+        >
+          <Palmtree className="w-3.5 h-3.5 text-emerald-400" />
+          Férias de Colaboradores ({vacations.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTypeFilter('medical')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+            typeFilter === 'medical'
+              ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30'
+              : 'bg-[#070d1e] text-slate-300 hover:text-white hover:bg-[#121f3f] border border-[#1e2d54]'
+          }`}
+        >
+          <HeartPulse className="w-3.5 h-3.5 text-rose-400" />
+          Atestados Médicos ({medicalCerts.length})
+        </button>
       </div>
 
       {/* Sync Message Alert */}
@@ -1098,7 +1246,7 @@ export function Calendar({
         </div>
 
         <div className="text-xs text-slate-400 font-medium hidden sm:block">
-          {events.length} evento(s) agendado(s)
+          {filteredUnifiedItems.length} item(ns) no filtro atual
         </div>
       </div>
 
@@ -1122,7 +1270,7 @@ export function Calendar({
           {/* Day Cells Grid */}
           <div className="grid grid-cols-7 divide-x divide-y divide-[#172545] bg-[#070d1e]">
             {calendarGrid.map((day) => {
-              const dayEvents = eventsByDate[day.dateKey] || [];
+              const dayItems = unifiedItemsByDate[day.dateKey] || [];
               const isSelected = selectedDateKey === day.dateKey;
 
               return (
@@ -1131,8 +1279,15 @@ export function Calendar({
                   onClick={() => {
                     setSelectedDateKey(day.dateKey);
                     setModalMessage(null);
-                    if (dayEvents.length === 1) {
-                      setSelectedEvent(dayEvents[0]);
+                    if (dayItems.length === 1) {
+                      const first = dayItems[0];
+                      if (first.sourceType === 'meeting' && first.originalEvent) {
+                        setSelectedEvent(first.originalEvent);
+                      } else if (first.sourceType === 'vacation' && first.originalVacation) {
+                        setSelectedVacation(first.originalVacation);
+                      } else if (first.sourceType === 'medical' && first.originalMedical) {
+                        setSelectedMedical(first.originalMedical);
+                      }
                     }
                   }}
                   className={`min-h-[110px] sm:min-h-[125px] p-1.5 sm:p-2 flex flex-col justify-between transition-all cursor-pointer group relative ${
@@ -1172,57 +1327,52 @@ export function Calendar({
 
                   {/* Event Pills List */}
                   <div className="flex-1 space-y-1 overflow-hidden">
-                    {dayEvents.slice(0, 3).map((ev) => {
-                      const startTimeStr = formatTimeString(ev.start_time);
-                      const isCreator = currentEmployee?.id === ev.created_by;
-                      const myAttendance = (attendeesMap[ev.id] || []).find(
-                        (a) => a.employee_id === currentEmployee?.id
-                      );
-                      const isAccepted =
-                        isCreator || !myAttendance || myAttendance.status === 'accepted';
-                      const isMedical = ev.title.includes('🩺') || ev.title.toLowerCase().includes('atestado') || ev.title.toLowerCase().includes('afastamento');
-                      const isVacation = ev.title.includes('🌴') || ev.title.toLowerCase().includes('férias');
+                    {dayItems.slice(0, 3).map((item) => {
+                      const isMedical = item.sourceType === 'medical';
+                      const isVacation = item.sourceType === 'vacation';
 
                       const pillStyle = isMedical
-                        ? 'bg-rose-950/70 border-rose-700/60 text-rose-200 hover:bg-rose-900/80 font-semibold shadow-xs'
+                        ? 'bg-rose-950/80 border-rose-700/60 text-rose-200 hover:bg-rose-900 font-semibold shadow-xs'
                         : isVacation
-                        ? 'bg-amber-950/70 border-amber-700/60 text-amber-200 hover:bg-amber-900/80 font-semibold shadow-xs'
-                        : isAccepted
-                        ? 'bg-blue-950/60 border-blue-800/60 text-blue-200 hover:bg-blue-900/80'
-                        : 'bg-amber-950/50 border-amber-800/50 text-amber-200 hover:bg-amber-900/70';
+                        ? 'bg-emerald-950/80 border-emerald-700/60 text-emerald-200 hover:bg-emerald-900 font-semibold shadow-xs'
+                        : 'bg-indigo-950/70 border-indigo-700/60 text-indigo-200 hover:bg-indigo-900 font-semibold shadow-xs';
 
                       const dotColor = isMedical
                         ? 'bg-rose-400 animate-pulse'
                         : isVacation
-                        ? 'bg-amber-400'
-                        : isAccepted
-                        ? 'bg-blue-400'
-                        : 'bg-amber-400';
+                        ? 'bg-emerald-400'
+                        : 'bg-indigo-400';
 
                       return (
                         <div
-                          key={ev.id}
+                          key={item.id}
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedDateKey(day.dateKey);
-                            setSelectedEvent(ev);
                             setModalMessage(null);
+                            if (item.sourceType === 'meeting' && item.originalEvent) {
+                              setSelectedEvent(item.originalEvent);
+                            } else if (item.sourceType === 'vacation' && item.originalVacation) {
+                              setSelectedVacation(item.originalVacation);
+                            } else if (item.sourceType === 'medical' && item.originalMedical) {
+                              setSelectedMedical(item.originalMedical);
+                            }
                           }}
                           className={`text-[11px] font-medium px-1.5 py-0.5 rounded-md truncate transition-all flex items-center gap-1 border ${pillStyle}`}
-                          title={`${startTimeStr} ${ev.title}`}
+                          title={`${item.timeStr} - ${item.title}`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`}
                           />
-                          <span className="text-[10px] opacity-80 shrink-0">{startTimeStr}</span>
-                          <span className="truncate">{ev.title}</span>
+                          <span className="text-[10px] opacity-80 shrink-0">{item.timeStr}</span>
+                          <span className="truncate">{item.title}</span>
                         </div>
                       );
                     })}
 
-                    {dayEvents.length > 3 && (
+                    {dayItems.length > 3 && (
                       <p className="text-[10px] text-blue-400 font-semibold pl-1 hover:underline">
-                        +{dayEvents.length - 3} mais
+                        +{dayItems.length - 3} mais
                       </p>
                     )}
                   </div>
@@ -1234,142 +1384,101 @@ export function Calendar({
       ) : (
         /* List View */
         <div className="space-y-4">
-          {filteredEvents.length === 0 ? (
+          {filteredUnifiedItems.length === 0 ? (
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
               <CalendarDays className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
-              <p className="text-slate-400 text-sm">Nenhum evento encontrado para os filtros atuais.</p>
+              <p className="text-slate-400 text-sm">Nenhum registro encontrado para os filtros atuais.</p>
             </div>
           ) : (
-            filteredEvents.map((e) => {
-              const d = new Date(e.start_time);
-              const attendees = attendeesMap[e.id] || [];
-              const isSynced = Boolean(e.google_event_id);
-              const myAttendance = attendees.find((a) => a.employee_id === currentEmployee?.id);
+            filteredUnifiedItems.map((item) => {
+              const [y, m, d] = item.startDateKey.split('-').map(Number);
+              const dateObj = new Date(y, m - 1, d);
+              const isMedical = item.sourceType === 'medical';
+              const isVacation = item.sourceType === 'vacation';
 
               return (
                 <div
-                  key={e.id}
+                  key={item.id}
                   onClick={() => {
-                    setSelectedDateKey(getLocalDateKey(d));
-                    setSelectedEvent(e);
+                    setSelectedDateKey(item.startDateKey);
                     setModalMessage(null);
+                    if (item.sourceType === 'meeting' && item.originalEvent) {
+                      setSelectedEvent(item.originalEvent);
+                    } else if (item.sourceType === 'vacation' && item.originalVacation) {
+                      setSelectedVacation(item.originalVacation);
+                    } else if (item.sourceType === 'medical' && item.originalMedical) {
+                      setSelectedMedical(item.originalMedical);
+                    }
                   }}
-                  className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 shadow-xl hover:border-blue-500/40 transition-all cursor-pointer group"
+                  className={`bg-[#0b1428] rounded-2xl border p-4 shadow-xl transition-all cursor-pointer group ${
+                    isMedical
+                      ? 'border-rose-900/40 hover:border-rose-500/60'
+                      : isVacation
+                      ? 'border-emerald-900/40 hover:border-emerald-500/60'
+                      : 'border-[#172545] hover:border-blue-500/40'
+                  }`}
                 >
                   <div className="flex items-start gap-4">
-                    <div className="w-14 h-14 rounded-xl bg-gradient-to-b from-blue-600 to-indigo-700 flex flex-col items-center justify-center shrink-0 text-white shadow-lg border border-blue-400/30">
+                    <div
+                      className={`w-14 h-14 rounded-xl flex flex-col items-center justify-center shrink-0 text-white shadow-lg border ${
+                        isMedical
+                          ? 'bg-gradient-to-b from-rose-600 to-red-700 border-rose-400/30'
+                          : isVacation
+                          ? 'bg-gradient-to-b from-emerald-600 to-teal-700 border-emerald-400/30'
+                          : 'bg-gradient-to-b from-blue-600 to-indigo-700 border-blue-400/30'
+                      }`}
+                    >
                       <span className="text-[10px] font-bold uppercase opacity-90">
-                        {d.toLocaleDateString('pt-BR', { month: 'short' })}
+                        {dateObj.toLocaleDateString('pt-BR', { month: 'short' })}
                       </span>
-                      <span className="text-xl font-extrabold leading-none">{d.getDate()}</span>
+                      <span className="text-xl font-extrabold leading-none">{dateObj.getDate()}</span>
                     </div>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-bold text-white text-base group-hover:text-blue-300 transition-colors">
-                          {e.title}
+                          {item.title}
                         </h3>
-                        {isSynced && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 bg-emerald-950/50 border border-emerald-800/40 px-2 py-0.5 rounded-full">
-                            <Check className="w-3 h-3" />
-                            No Google Agenda
-                          </span>
-                        )}
-                        {myAttendance && (
+                        {item.statusBadge && (
                           <span
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                              myAttendance.status === 'accepted'
-                                ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/50'
-                                : myAttendance.status === 'declined'
-                                ? 'bg-red-950/60 text-red-400 border-red-800/50'
-                                : 'bg-amber-950/60 text-amber-400 border-amber-800/50'
+                              isMedical
+                                ? 'bg-rose-950/60 text-rose-300 border-rose-800/50'
+                                : isVacation
+                                ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
+                                : 'bg-blue-950/60 text-blue-300 border-blue-800/50'
                             }`}
                           >
-                            {myAttendance.status === 'accepted'
-                              ? 'Presença Confirmada'
-                              : myAttendance.status === 'declined'
-                              ? 'Recusado'
-                              : 'Convite Pendente'}
+                            {item.statusBadge}
                           </span>
                         )}
                       </div>
 
-                      {e.description && (
-                        <p className="text-xs text-slate-400 mt-1 line-clamp-2">{e.description}</p>
+                      {item.description && (
+                        <p className="text-xs text-slate-400 mt-1 line-clamp-2">{item.description}</p>
                       )}
 
                       <div className="flex items-center gap-4 mt-2 text-xs text-slate-400 flex-wrap">
                         <span className="flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-blue-400" />
-                          {formatTimeString(e.start_time)}
-                          {e.end_time && ` — ${formatTimeString(e.end_time)}`}
-                          <span className="text-slate-500 font-medium">
-                            ({formatDuration(e.start_time, e.end_time)})
-                          </span>
+                          {item.timeStr}
+                          {item.endDateKey && item.endDateKey !== item.startDateKey && (
+                            <span> · até {new Date(item.endDateKey + 'T00:00:00').toLocaleDateString('pt-BR')}</span>
+                          )}
                         </span>
-                        {e.location && (
-                          <span className="flex items-center gap-1.5 flex-wrap">
-                            {e.location.includes('http') || e.location.toLowerCase().includes('meet') ? (
-                              <Video className="w-3.5 h-3.5 text-emerald-400" />
-                            ) : (
-                              <MapPin className="w-3.5 h-3.5 text-cyan-400" />
-                            )}
-                            <span>
-                              {e.location.includes('meet.jit.si') ? 'Vídeo — Órbita Meet' : e.location}
-                            </span>
-                            {e.location.startsWith('http') && (
-                              <button
-                                type="button"
-                                onClick={(evt) => {
-                                  evt.stopPropagation();
-                                  if (onOpenVideoRoom && e.location) {
-                                    onOpenVideoRoom(e.location, e.title);
-                                  } else {
-                                    window.open(e.location, '_blank');
-                                  }
-                                }}
-                                className="ml-1 px-2 py-0.5 bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white rounded-md text-[10px] font-bold border border-blue-500/40 inline-flex items-center gap-1 transition-all cursor-pointer"
-                              >
-                                <Video className="w-3 h-3" />
-                                Entrar no Meet
-                              </button>
-                            )}
+                        {item.location && (
+                          <span className="flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+                            <span>{item.location}</span>
+                          </span>
+                        )}
+                        {item.employeeName && (
+                          <span className="flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-slate-400" />
+                            <span>{item.employeeName} ({item.employeeDept || 'Geral'})</span>
                           </span>
                         )}
                       </div>
-
-                      {attendees.length > 0 && (
-                        <div className="flex items-center gap-2 mt-3 pt-2 border-t border-[#172545]">
-                          <Users className="w-3.5 h-3.5 text-slate-400" />
-                          <div className="flex -space-x-2">
-                            {attendees.slice(0, 6).map(
-                              (a) =>
-                                a.employee && (
-                                  a.employee.avatar_url ? (
-                                    <img
-                                      key={a.id}
-                                      src={a.employee.avatar_url}
-                                      alt={a.employee.name}
-                                      className="w-6 h-6 rounded-full object-cover border-2 border-[#0b1428]"
-                                      title={`${a.employee.name} (${a.status})`}
-                                    />
-                                  ) : (
-                                    <div
-                                      key={a.id}
-                                      className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white text-[10px] font-bold border-2 border-[#0b1428]"
-                                      title={`${a.employee.name} (${a.status})`}
-                                    >
-                                      {a.employee.name.charAt(0).toUpperCase()}
-                                    </div>
-                                  )
-                                )
-                            )}
-                          </div>
-                          <span className="text-xs text-slate-400 font-medium">
-                            {attendees.length} participante(s)
-                          </span>
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -1404,7 +1513,7 @@ export function Calendar({
                     {formatDateString(selectedDateKey)}
                   </h2>
                   <p className="text-xs text-slate-400">
-                    {selectedDateEvents.length} compromisso(s) agendado(s)
+                    {selectedDateItems.length} compromisso(s) e registro(s) nesta data
                   </p>
                 </div>
               </div>
@@ -1421,6 +1530,8 @@ export function Calendar({
                   onClick={() => {
                     setSelectedDateKey(null);
                     setSelectedEvent(null);
+                    setSelectedVacation(null);
+                    setSelectedMedical(null);
                     setModalMessage(null);
                   }}
                   className="p-2 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white transition-colors cursor-pointer"
@@ -1460,16 +1571,132 @@ export function Calendar({
               </div>
             )}
 
-            {/* Events on this Date */}
-            {selectedDateEvents.length === 0 ? (
+            {/* Items on this Date */}
+            {selectedDateItems.length === 0 ? (
               <div className="p-8 text-center bg-[#070d1e] rounded-2xl border border-[#172545]">
                 <CalendarDays className="w-10 h-10 text-slate-600 mx-auto mb-2 opacity-40" />
-                <p className="text-slate-300 text-sm font-semibold">Nenhum evento para esta data.</p>
+                <p className="text-slate-300 text-sm font-semibold">Nenhum evento ou registro para esta data.</p>
                 <p className="text-slate-500 text-xs mt-1">Clique em "Novo Evento" para agendar uma reunião.</p>
               </div>
             ) : (
               <div className="space-y-4">
-                {selectedDateEvents.map((ev) => {
+                {selectedDateItems.map((item) => {
+                  // Férias de Colaborador
+                  if (item.sourceType === 'vacation' && item.originalVacation) {
+                    const vac = item.originalVacation;
+                    return (
+                      <div
+                        key={item.id}
+                        className="bg-[#070d1e] rounded-2xl border border-emerald-900/50 p-5 space-y-3 shadow-lg"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-700/60 flex items-center justify-center text-emerald-400">
+                              <Palmtree className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h3 className="text-base font-bold text-white">
+                                  Férias: {vac.employee?.name || 'Colaborador'}
+                                </h3>
+                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/60">
+                                  {vac.status === 'aprovado_dp'
+                                    ? 'Aprovado DP'
+                                    : vac.status === 'aprovado_gestor'
+                                    ? 'Aprovado Gestor'
+                                    : 'Pendente'}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-400 mt-0.5">
+                                {vac.employee?.position || vac.employee?.role || 'Cargo'} • {vac.employee?.department || 'Departamento'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-[#0b1428] p-3 rounded-xl border border-[#172545] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                          <div>
+                            <span className="text-slate-500 block text-[11px]">Período de Férias:</span>
+                            <span className="font-semibold text-emerald-300">
+                              {new Date(vac.start_date + 'T00:00:00').toLocaleDateString('pt-BR')} até {new Date(vac.end_date + 'T00:00:00').toLocaleDateString('pt-BR')} ({vac.days_count} dias)
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500 block text-[11px]">Opções Selecionadas:</span>
+                            <span>
+                              {vac.sell_days ? '✅ Venda de 10 dias ' : 'Sem abono pecuniário '}
+                              {vac.advance_thirteenth ? '• 13º Adiantado' : ''}
+                            </span>
+                          </div>
+                        </div>
+
+                        {vac.reason && (
+                          <p className="text-xs text-slate-400 italic bg-[#0b1428] p-2.5 rounded-xl border border-[#172545]">
+                            "{vac.reason}"
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  // Atestado Médico
+                  if (item.sourceType === 'medical' && item.originalMedical) {
+                    const med = item.originalMedical;
+                    return (
+                      <div
+                        key={item.id}
+                        className="bg-[#070d1e] rounded-2xl border border-rose-900/50 p-5 space-y-3 shadow-lg"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-rose-950/80 border border-rose-700/60 flex items-center justify-center text-rose-400">
+                              <HeartPulse className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h3 className="text-base font-bold text-white">
+                                  Atestado: {med.employee?.name || 'Colaborador'}
+                                </h3>
+                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-950 text-rose-300 border border-rose-700/60">
+                                  {med.status === 'homologado' ? 'Homologado' : 'Pendente DP'}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-400 mt-0.5">
+                                {med.employee?.position || med.employee?.role || 'Cargo'} • {med.employee?.department || 'Departamento'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-[#0b1428] p-3 rounded-xl border border-[#172545] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                          <div>
+                            <span className="text-slate-500 block text-[11px]">Afastamento:</span>
+                            <span className="font-semibold text-rose-300">
+                              {med.days_off} dia(s) a partir de {new Date(med.start_date + 'T00:00:00').toLocaleDateString('pt-BR')}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500 block text-[11px]">Informações Clínicas:</span>
+                            <span>
+                              {med.doctor_name ? `Dr(a). ${med.doctor_name} (${med.doctor_crm || 'CRM'})` : 'Profissional não especificado'}
+                              {med.cid ? ` • CID: ${med.cid}` : ''}
+                            </span>
+                          </div>
+                        </div>
+
+                        {med.notes && (
+                          <p className="text-xs text-slate-400 italic bg-[#0b1428] p-2.5 rounded-xl border border-[#172545]">
+                            "{med.notes}"
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  // Reunião Corporativa / Evento
+                  const ev = item.originalEvent;
+                  if (!ev) return null;
+
                   const attendees = attendeesMap[ev.id] || [];
                   const creator = employees.find((e) => e.id === ev.created_by);
                   const isCreator = currentEmployee?.id === ev.created_by;
@@ -1710,7 +1937,7 @@ export function Calendar({
                               type="button"
                               onClick={() => handleRsvp(ev.id, 'declined')}
                               disabled={isRsvpLoading || myAttendance?.status === 'declined'}
-                              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                                 myAttendance?.status === 'declined'
                                   ? 'bg-red-600/60 text-red-200 border border-red-500/40 cursor-default'
                                   : 'bg-[#142347] hover:bg-red-950/60 text-slate-300 hover:text-red-300 border border-[#1e2d54]'
@@ -1766,6 +1993,184 @@ export function Calendar({
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Standalone Vacation Details Modal */}
+      {selectedVacation && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={() => setSelectedVacation(null)}
+        >
+          <div
+            className="bg-[#0b1428] border border-emerald-800/60 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#172545] pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-950/90 border border-emerald-600 flex items-center justify-center text-emerald-400 shadow-md">
+                  <Palmtree className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-white">Férias de Colaborador</h2>
+                  <p className="text-xs text-slate-400">Registro no Departamento Pessoal</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedVacation(null)}
+                className="p-2 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 p-3 bg-[#070d1e] rounded-2xl border border-[#172545]">
+                {selectedVacation.employee?.avatar_url ? (
+                  <img
+                    src={selectedVacation.employee.avatar_url}
+                    alt={selectedVacation.employee.name}
+                    className="w-12 h-12 rounded-full object-cover border border-emerald-500/50"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-emerald-900/60 text-emerald-300 font-bold text-base flex items-center justify-center border border-emerald-700/50">
+                    {selectedVacation.employee?.name?.charAt(0).toUpperCase() || 'C'}
+                  </div>
+                )}
+                <div>
+                  <h4 className="text-sm font-bold text-white">{selectedVacation.employee?.name}</h4>
+                  <p className="text-xs text-slate-400">
+                    {selectedVacation.employee?.position || selectedVacation.employee?.role || 'Cargo'} • {selectedVacation.employee?.department || 'Departamento'}
+                  </p>
+                  <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/60">
+                    Status: {selectedVacation.status}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-[#070d1e] rounded-2xl border border-[#172545] space-y-2 text-xs text-slate-300">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Início das Férias:</span>
+                  <span className="font-semibold text-white">
+                    {new Date(selectedVacation.start_date + 'T00:00:00').toLocaleDateString('pt-BR')}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Fim das Férias:</span>
+                  <span className="font-semibold text-white">
+                    {new Date(selectedVacation.end_date + 'T00:00:00').toLocaleDateString('pt-BR')}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Dias Totais:</span>
+                  <span className="font-bold text-emerald-400">{selectedVacation.days_count} dias</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Venda de 10 dias (Abono):</span>
+                  <span>{selectedVacation.sell_days ? '✅ Sim (10 dias)' : 'Não'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Adiantamento 13º Salário:</span>
+                  <span>{selectedVacation.advance_thirteenth ? '✅ Sim' : 'Não'}</span>
+                </div>
+              </div>
+
+              {selectedVacation.reason && (
+                <div className="p-3 bg-[#070d1e] rounded-2xl border border-[#172545]">
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Observações</p>
+                  <p className="text-xs text-slate-300">{selectedVacation.reason}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Standalone Medical Certificate Details Modal */}
+      {selectedMedical && (
+        <div
+          className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={() => setSelectedMedical(null)}
+        >
+          <div
+            className="bg-[#0b1428] border border-rose-800/60 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[#172545] pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-950/90 border border-rose-600 flex items-center justify-center text-rose-400 shadow-md">
+                  <HeartPulse className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-white">Atestado Médico</h2>
+                  <p className="text-xs text-slate-400">Licença / Afastamento de Saúde</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedMedical(null)}
+                className="p-2 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 p-3 bg-[#070d1e] rounded-2xl border border-[#172545]">
+                {selectedMedical.employee?.avatar_url ? (
+                  <img
+                    src={selectedMedical.employee.avatar_url}
+                    alt={selectedMedical.employee.name}
+                    className="w-12 h-12 rounded-full object-cover border border-rose-500/50"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-rose-900/60 text-rose-300 font-bold text-base flex items-center justify-center border border-rose-700/50">
+                    {selectedMedical.employee?.name?.charAt(0).toUpperCase() || 'C'}
+                  </div>
+                )}
+                <div>
+                  <h4 className="text-sm font-bold text-white">{selectedMedical.employee?.name}</h4>
+                  <p className="text-xs text-slate-400">
+                    {selectedMedical.employee?.position || selectedMedical.employee?.role || 'Cargo'} • {selectedMedical.employee?.department || 'Departamento'}
+                  </p>
+                  <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-700/60">
+                    Status: {selectedMedical.status}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-[#070d1e] rounded-2xl border border-[#172545] space-y-2 text-xs text-slate-300">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Data de Início:</span>
+                  <span className="font-semibold text-white">
+                    {new Date(selectedMedical.start_date + 'T00:00:00').toLocaleDateString('pt-BR')}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Dias de Afastamento:</span>
+                  <span className="font-bold text-rose-400">{selectedMedical.days_off} dia(s)</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Médico Responsável:</span>
+                  <span>{selectedMedical.doctor_name || 'Não informado'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">CRM / UF:</span>
+                  <span>{selectedMedical.doctor_crm || 'Não informado'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Código CID:</span>
+                  <span>{selectedMedical.cid || 'Não especificado'}</span>
+                </div>
+              </div>
+
+              {selectedMedical.notes && (
+                <div className="p-3 bg-[#070d1e] rounded-2xl border border-[#172545]">
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Observações</p>
+                  <p className="text-xs text-slate-300">{selectedMedical.notes}</p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

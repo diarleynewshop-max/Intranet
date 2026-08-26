@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   GraduationCap,
   PlayCircle,
@@ -26,6 +26,16 @@ import {
   Printer,
   Sliders,
   Filter,
+  Upload,
+  FileUp,
+  Image as ImageIcon,
+  Presentation,
+  Building2,
+  UserCheck,
+  AlertOctagon,
+  Eye,
+  CheckCircle,
+  FileCheck,
 } from 'lucide-react';
 import {
   supabase,
@@ -243,11 +253,19 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('todos');
   const [statusFilter, setStatusFilter] = useState<'todos' | 'concluidos' | 'em_andamento'>('todos');
+  const [mandatoryOnlyFilter, setMandatoryOnlyFilter] = useState(false);
+  const [storeFilter, setStoreFilter] = useState('todos');
+  const [positionFilter, setPositionFilter] = useState('todos');
 
   // Player / Student Area State
   const [activeCourse, setActiveCourse] = useState<RhTraining | null>(null);
   const [currentLessonIndex, setCurrentLessonIndex] = useState(0);
   const [completedLessonIds, setCompletedLessonIds] = useState<Set<string>>(new Set());
+  const [videoWatched, setVideoWatched] = useState(false);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [videoCurrentTime, setVideoCurrentTime] = useState(0);
+  const [currentSlidePage, setCurrentSlidePage] = useState(0);
+  const [slideConfirmed, setSlideConfirmed] = useState(false);
 
   // Quiz Modal State
   const [takingQuiz, setTakingQuiz] = useState<RhTraining | null>(null);
@@ -269,12 +287,17 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
   const [courseDuration, setCourseDuration] = useState(30);
   const [courseMinRole, setCourseMinRole] = useState<'todos' | 'operador' | 'supervisor' | 'gerente' | 'admin'>('todos');
   const [coursePassingScore, setCoursePassingScore] = useState(70);
+  const [isMandatory, setIsMandatory] = useState(false);
+  const [targetCompanies, setTargetCompanies] = useState<string[]>([]);
+  const [targetPositions, setTargetPositions] = useState<string[]>([]);
 
   // Lessons Builder State
   const [lessonsList, setLessonsList] = useState<RhTrainingLesson[]>([]);
   const [tempLessonTitle, setTempLessonTitle] = useState('');
-  const [tempLessonType, setTempLessonType] = useState<'texto' | 'video' | 'audio'>('texto');
+  const [tempLessonType, setTempLessonType] = useState<'texto' | 'video' | 'audio' | 'slide' | 'documento'>('texto');
   const [tempLessonContent, setTempLessonContent] = useState('');
+  const [tempSlidePages, setTempSlidePages] = useState<string[]>([]);
+  const [uploadingFile, setUploadingFile] = useState(false);
 
   // Quiz Builder State
   const [quizQuestions, setQuizQuestions] = useState<RhTrainingQuizQuestion[]>([]);
@@ -287,8 +310,69 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
 
   const [savingCourse, setSavingCourse] = useState(false);
 
-  // Only Admin can create, edit or delete courses
-  const canManageCourses = isAdmin(currentEmployee?.role);
+  // Admin, Gerente ou Supervisor podem criar e gerenciar treinamentos
+  const canManageCourses = Boolean(
+    currentEmployee &&
+    (['admin', 'gerente', 'supervisor'].includes(currentEmployee.role) ||
+     hasPermission(currentEmployee.role, 'manage_trainings'))
+  );
+
+  // Helper para verificar se um curso é obrigatório para o colaborador atual
+  const isMandatoryForMe = useCallback(
+    (t: RhTraining) => {
+      if (!t.is_mandatory) return false;
+      if (!currentEmployee) return true;
+
+      const empCompany = (currentEmployee.company || currentEmployee.unit || (currentEmployee as any).store_id || '').toLowerCase();
+      const empPosition = (currentEmployee.position || currentEmployee.role || '').toLowerCase();
+
+      const matchesStore =
+        !t.target_companies ||
+        t.target_companies.length === 0 ||
+        t.target_companies.some(
+          (c) => c.toLowerCase() === empCompany || empCompany.includes(c.toLowerCase()) || c.toLowerCase().includes(empCompany)
+        );
+
+      const matchesPosition =
+        !t.target_positions ||
+        t.target_positions.length === 0 ||
+        t.target_positions.some(
+          (p) => p.toLowerCase() === empPosition || empPosition.includes(p.toLowerCase()) || p.toLowerCase().includes(empPosition)
+        );
+
+      return matchesStore && matchesPosition;
+    },
+    [currentEmployee]
+  );
+
+  // Lista única de lojas e cargos para filtros
+  const availableStores = useMemo(() => {
+    const set = new Set<string>(['Loja 1', 'Loja 2', 'Loja 3', 'Matriz', 'Centro de Distribuição']);
+    trainings.forEach((t) => (t.target_companies || []).forEach((c) => set.add(c)));
+    employees.forEach((e) => {
+      if (e.company) set.add(e.company);
+      if (e.unit) set.add(e.unit);
+    });
+    return Array.from(set).filter(Boolean);
+  }, [trainings, employees]);
+
+  const availablePositions = useMemo(() => {
+    const set = new Set<string>([
+      'Operador de Caixa',
+      'Estoquista',
+      'Fiscal de Loja',
+      'Repositor',
+      'Vendedor',
+      'Supervisor',
+      'Gerente',
+      'Auxiliar de Limpeza',
+    ]);
+    trainings.forEach((t) => (t.target_positions || []).forEach((p) => set.add(p)));
+    employees.forEach((e) => {
+      if (e.position) set.add(e.position);
+    });
+    return Array.from(set).filter(Boolean);
+  }, [trainings, employees]);
 
   // Save to LocalStorage and broadcast custom event
   const syncLocalEnrollments = (updated: RhTrainingEnrollment[]) => {
@@ -375,7 +459,61 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
     const completedSet = new Set<string>(enrollment?.completed_lessons || []);
     setCompletedLessonIds(completedSet);
     setCurrentLessonIndex(0);
+    setVideoWatched(false);
+    setVideoCurrentTime(0);
+    setVideoDuration(0);
+    setCurrentSlidePage(0);
+    setSlideConfirmed(false);
     setActiveCourse(training);
+  };
+
+  // Upload file for lesson media (Video, Slide, Doc, Image)
+  const handleUploadLessonMedia = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingFile(true);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+      const fileId = `lms_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+      const path = `trainings/${fileId}`;
+
+      const { data, error } = await supabase.storage
+        .from('documents')
+        .upload(path, file, { upsert: true });
+
+      let publicUrl = '';
+      if (!error) {
+        const { data: pubData } = supabase.storage.from('documents').getPublicUrl(path);
+        publicUrl = pubData.publicUrl;
+      } else {
+        publicUrl = URL.createObjectURL(file);
+      }
+
+      if (['mp4', 'webm', 'mov', 'm4v', 'avi', 'mkv'].includes(ext)) {
+        setTempLessonType('video');
+        setTempLessonContent(publicUrl);
+      } else if (['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif'].includes(ext)) {
+        setTempLessonType('slide');
+        setTempSlidePages((prev) => [...prev, publicUrl]);
+        if (!tempLessonContent) setTempLessonContent(publicUrl);
+      } else if (['pdf', 'pptx', 'ppt'].includes(ext)) {
+        setTempLessonType('slide');
+        setTempSlidePages((prev) => [...prev, publicUrl]);
+        setTempLessonContent(publicUrl);
+      } else {
+        setTempLessonType('documento');
+        setTempLessonContent(publicUrl);
+      }
+
+      if (!tempLessonTitle) {
+        setTempLessonTitle(file.name.replace(/\.[^/.]+$/, ''));
+      }
+    } catch (err) {
+      console.error('Erro no upload da aula:', err);
+    } finally {
+      setUploadingFile(false);
+    }
   };
 
   // Complete a single lesson
@@ -529,11 +667,13 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
       title: tempLessonTitle.trim(),
       type: tempLessonType,
       content: tempLessonContent.trim() || 'Conteúdo em elaboração.',
+      slide_pages: tempLessonType === 'slide' ? (tempSlidePages.length > 0 ? tempSlidePages : [tempLessonContent.trim()]) : undefined,
       duration_minutes: 10,
     };
     setLessonsList((prev) => [...prev, newLesson]);
     setTempLessonTitle('');
     setTempLessonContent('');
+    setTempSlidePages([]);
   };
 
   // Add Quiz Question to Builder
@@ -563,7 +703,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
     setTempQCorrectIdx(0);
   };
 
-  // Save / Update Training (Admin Only)
+  // Save / Update Training (Admin / Gerente / Supervisor)
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentEmployee || !canManageCourses || !courseTitle.trim() || !courseDesc.trim()) return;
@@ -578,6 +718,9 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
         duration_minutes: courseDuration,
         min_role_level: courseMinRole,
         passing_score_percent: coursePassingScore,
+        is_mandatory: isMandatory,
+        target_companies: targetCompanies,
+        target_positions: targetPositions,
         lessons: lessonsList,
         quiz: quizQuestions,
         created_by: currentEmployee.id,
@@ -611,6 +754,9 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
       setCourseTitle('');
       setCourseDesc('');
       setCourseCoverUrl('');
+      setIsMandatory(false);
+      setTargetCompanies([]);
+      setTargetPositions([]);
       setLessonsList([]);
       setQuizQuestions([]);
     } catch (err: any) {
@@ -639,7 +785,12 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
   const filteredTrainings = useMemo(() => {
     return trainings.filter((t) => {
       const q = search.toLowerCase();
-      const matchesSearch = t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q);
+      const matchesSearch =
+        t.title.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        (t.target_positions || []).some((p) => p.toLowerCase().includes(q)) ||
+        (t.target_companies || []).some((c) => c.toLowerCase().includes(q));
+
       const matchesCat = categoryFilter === 'todos' || t.category === categoryFilter;
 
       const enroll = enrollments.find((e) => e.training_id === t.id);
@@ -650,9 +801,23 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
         matchesStatus = Boolean(enroll && !enroll.completed && enroll.progress_percent > 0);
       }
 
-      return matchesSearch && matchesCat && matchesStatus;
+      const matchesMandatory = !mandatoryOnlyFilter || isMandatoryForMe(t);
+
+      const matchesStore =
+        storeFilter === 'todos' ||
+        !t.target_companies ||
+        t.target_companies.length === 0 ||
+        t.target_companies.some((c) => c.toLowerCase() === storeFilter.toLowerCase());
+
+      const matchesPosition =
+        positionFilter === 'todos' ||
+        !t.target_positions ||
+        t.target_positions.length === 0 ||
+        t.target_positions.some((p) => p.toLowerCase() === positionFilter.toLowerCase());
+
+      return matchesSearch && matchesCat && matchesStatus && matchesMandatory && matchesStore && matchesPosition;
     });
-  }, [trainings, search, categoryFilter, statusFilter, enrollments]);
+  }, [trainings, search, categoryFilter, statusFilter, mandatoryOnlyFilter, storeFilter, positionFilter, enrollments, isMandatoryForMe]);
 
   // Statistics for top bar
   const myCompletedCount = enrollments.filter((e) => e.completed).length;
@@ -702,60 +867,113 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
       </div>
 
       {/* Controls & Search */}
-      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
-        <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Buscar cursos, manuais, caixa, reposição, liderança..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
-          />
+      <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-4 flex flex-col gap-4 shadow-xl">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="relative flex-1 w-full">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Buscar cursos, manuais, caixa, estoquista, loja, liderança..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div className="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
+            >
+              <option value="todos">Todas as Trilhas</option>
+              <option value="operacional">Operacional & Loja</option>
+              <option value="vendas">Vendas & Atendimento</option>
+              <option value="lideranca">Liderança & Gestão</option>
+              <option value="onboarding">Integração</option>
+              <option value="seguranca">Segurança & EPIs</option>
+              <option value="sistemas">Sistemas Órbita</option>
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
+            >
+              <option value="todos">Todos os Status</option>
+              <option value="em_andamento">Em Andamento</option>
+              <option value="concluidos">Concluídos 🏆</option>
+            </select>
+
+            {canManageCourses && (
+              <button
+                onClick={() => {
+                  setEditingTrainingId(null);
+                  setCourseTitle('');
+                  setCourseDesc('');
+                  setCourseCoverUrl('');
+                  setIsMandatory(false);
+                  setTargetCompanies([]);
+                  setTargetPositions([]);
+                  setLessonsList([]);
+                  setQuizQuestions([]);
+                  setShowAdminModal(true);
+                }}
+                className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Novo Curso / Treinamento</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap w-full md:w-auto">
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
+        {/* Store, Position and Mandatory Quick Filters */}
+        <div className="flex items-center gap-2 pt-2 border-t border-[#172545]/80 overflow-x-auto text-xs">
+          <button
+            type="button"
+            onClick={() => setMandatoryOnlyFilter(!mandatoryOnlyFilter)}
+            className={`px-3 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
+              mandatoryOnlyFilter
+                ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
+                : 'bg-[#070d1e] text-slate-300 hover:text-white border border-[#1e2d54]'
+            }`}
           >
-            <option value="todos">Todas as Trilhas</option>
-            <option value="operacional">Operacional & Loja</option>
-            <option value="vendas">Vendas & Atendimento</option>
-            <option value="lideranca">Liderança</option>
-            <option value="onboarding">Integração</option>
-            <option value="seguranca">Segurança & EPIs</option>
-            <option value="sistemas">Sistemas Órbita</option>
-          </select>
+            <AlertOctagon className="w-3.5 h-3.5 text-rose-400" />
+            <span>🚨 Meus Cursos Obrigatórios</span>
+          </button>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
-          >
-            <option value="todos">Todos os Status</option>
-            <option value="em_andamento">Em Andamento</option>
-            <option value="concluidos">Concluídos 🏆</option>
-          </select>
-
-          {canManageCourses && (
-            <button
-              onClick={() => {
-                setEditingTrainingId(null);
-                setCourseTitle('');
-                setCourseDesc('');
-                setCourseCoverUrl('');
-                setLessonsList([]);
-                setQuizQuestions([]);
-                setShowAdminModal(true);
-              }}
-              className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
+          <div className="flex items-center gap-1.5 bg-[#070d1e] border border-[#1e2d54] px-2.5 py-1 rounded-xl shrink-0">
+            <Building2 className="w-3.5 h-3.5 text-blue-400" />
+            <select
+              value={storeFilter}
+              onChange={(e) => setStoreFilter(e.target.value)}
+              className="bg-transparent text-slate-200 text-xs focus:outline-none"
             >
-              <Plus className="w-4 h-4" />
-              <span>Novo Curso (Admin)</span>
-            </button>
-          )}
+              <option value="todos">Todas as Lojas</option>
+              {availableStores.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-[#070d1e] border border-[#1e2d54] px-2.5 py-1 rounded-xl shrink-0">
+            <UserCheck className="w-3.5 h-3.5 text-indigo-400" />
+            <select
+              value={positionFilter}
+              onChange={(e) => setPositionFilter(e.target.value)}
+              className="bg-transparent text-slate-200 text-xs focus:outline-none"
+            >
+              <option value="todos">Todos os Cargos</option>
+              {availablePositions.map((pos) => (
+                <option key={pos} value={pos}>
+                  {pos}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -766,13 +984,16 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
           const isCompleted = Boolean(enrollment?.completed);
           const progress = enrollment?.progress_percent || 0;
           const isLocked = !canAccessTraining(currentEmployee?.role, t.min_role_level);
+          const isMandatoryMe = isMandatoryForMe(t);
 
           return (
             <div
               key={t.id}
               onClick={() => !isLocked && handleOpenCourse(t)}
               className={`bg-[#0b1428] border rounded-3xl overflow-hidden transition-all duration-300 shadow-xl flex flex-col group relative ${
-                isLocked
+                isMandatoryMe && !isCompleted
+                  ? 'border-rose-500/60 shadow-rose-500/10 hover:border-rose-400'
+                  : isLocked
                   ? 'border-red-900/40 opacity-75 cursor-not-allowed bg-[#080d1a]'
                   : 'border-[#172545] hover:border-blue-500/50 hover:shadow-blue-500/10 hover:-translate-y-1 cursor-pointer'
               }`}
@@ -788,13 +1009,19 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0b1428] via-black/30 to-transparent" />
 
-                {/* Category & Format Tag */}
+                {/* Category & Mandatory Tag */}
                 <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 items-center">
                   <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border backdrop-blur-md ${
                     categoryColors[t.category] || 'bg-slate-800 text-slate-300 border-slate-700'
                   }`}>
                     {categoryLabels[t.category] || t.category}
                   </span>
+                  {t.is_mandatory && (
+                    <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase bg-rose-600/90 text-white border border-rose-400 shadow-md flex items-center gap-1">
+                      <AlertOctagon className="w-3 h-3" />
+                      {isMandatoryMe ? 'Obrigatório para Você' : 'Obrigatório'}
+                    </span>
+                  )}
                 </div>
 
                 {/* Access Level or Completed Badge */}
@@ -840,6 +1067,23 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
                     {t.description}
                   </p>
+
+                  {/* Target Company & Position tags */}
+                  {((t.target_companies && t.target_companies.length > 0) ||
+                    (t.target_positions && t.target_positions.length > 0)) && (
+                    <div className="flex items-center gap-2 flex-wrap pt-1 text-[11px]">
+                      {t.target_companies && t.target_companies.length > 0 && (
+                        <span className="text-blue-400 bg-blue-950/40 border border-blue-800/30 px-2 py-0.5 rounded-md">
+                          🏬 {t.target_companies.join(', ')}
+                        </span>
+                      )}
+                      {t.target_positions && t.target_positions.length > 0 && (
+                        <span className="text-purple-400 bg-purple-950/40 border border-purple-800/30 px-2 py-0.5 rounded-md">
+                          👤 {t.target_positions.join(', ')}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Progress Bar */}
@@ -874,23 +1118,53 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                       <button
                         type="button"
                         onClick={() => handleOpenCourse(t)}
-                        className="w-full py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20 cursor-pointer"
+                        className={`w-full py-2 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer ${
+                          isMandatoryMe
+                            ? 'bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 shadow-rose-600/30'
+                            : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-blue-600/20'
+                        }`}
                       >
                         <PlayCircle className="w-4 h-4" />
                         <span>{progress > 0 ? 'Continuar Curso' : 'Iniciar Treinamento'}</span>
                       </button>
                     )}
 
-                    {/* Admin Delete Action */}
+                    {/* Admin Edit/Delete Action */}
                     {canManageCourses && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteCourse(t.id, e)}
-                        className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-950/40 rounded-xl transition-colors shrink-0"
-                        title="Excluir Curso (Admin)"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingTrainingId(t.id);
+                            setCourseTitle(t.title);
+                            setCourseCategory(t.category);
+                            setCourseDesc(t.description);
+                            setCourseCoverUrl(t.cover_url || '');
+                            setCourseDuration(t.duration_minutes);
+                            setCourseMinRole(t.min_role_level as any);
+                            setCoursePassingScore(t.passing_score_percent || 70);
+                            setIsMandatory(Boolean(t.is_mandatory));
+                            setTargetCompanies(t.target_companies || []);
+                            setTargetPositions(t.target_positions || []);
+                            setLessonsList(t.lessons || []);
+                            setQuizQuestions(t.quiz || []);
+                            setShowAdminModal(true);
+                          }}
+                          className="p-2 text-slate-400 hover:text-blue-300 hover:bg-blue-950/40 rounded-xl transition-colors"
+                          title="Editar Curso"
+                        >
+                          <Sliders className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteCourse(t.id, e)}
+                          className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-950/40 rounded-xl transition-colors"
+                          title="Excluir Curso"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -968,18 +1242,35 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               (() => {
                 const currentLesson = activeCourse.lessons[currentLessonIndex];
                 const isDone = completedLessonIds.has(currentLesson.id);
+                const isDirectVideo =
+                  currentLesson.type === 'video' &&
+                  (currentLesson.content.includes('.mp4') ||
+                   currentLesson.content.includes('.webm') ||
+                   currentLesson.content.includes('.mov') ||
+                   currentLesson.content.includes('supabase') ||
+                   currentLesson.content.includes('blob:'));
+                const slidePages =
+                  currentLesson.slide_pages && currentLesson.slide_pages.length > 0
+                    ? currentLesson.slide_pages
+                    : [currentLesson.content];
+                const videoPct =
+                  videoDuration > 0 ? Math.min(100, Math.round((videoCurrentTime / videoDuration) * 100)) : 0;
+                const isVideoBlocked = isDirectVideo && !videoWatched && !isDone;
+                const isSlideBlocked = currentLesson.type === 'slide' && !slideConfirmed && !isDone;
 
                 return (
                   <div className="space-y-5 bg-[#070d1e] border border-[#1e2d54] rounded-2xl p-5 sm:p-7">
-                    <div className="flex items-center justify-between border-b border-[#172545] pb-3">
+                    <div className="flex items-center justify-between border-b border-[#172545] pb-3 flex-wrap gap-2">
                       <div className="flex items-center gap-2">
                         <span className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
                           {currentLesson.type === 'video' ? (
                             <Video className="w-4 h-4" />
                           ) : currentLesson.type === 'audio' ? (
                             <Headphones className="w-4 h-4" />
+                          ) : currentLesson.type === 'slide' ? (
+                            <Presentation className="w-4 h-4 text-purple-400" />
                           ) : (
-                            <FileText className="w-4 h-4" />
+                            <FileText className="w-4 h-4 text-amber-400" />
                           )}
                         </span>
                         <div>
@@ -992,9 +1283,12 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
 
                       <button
                         onClick={() => handleToggleLessonComplete(currentLesson.id)}
+                        disabled={isVideoBlocked || isSlideBlocked}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                           isDone
                             ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                            : isVideoBlocked || isSlideBlocked
+                            ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed opacity-60'
                             : 'bg-[#0b1428] hover:bg-[#121f3f] text-slate-300 border border-[#1e2d54]'
                         }`}
                       >
@@ -1005,14 +1299,168 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
 
                     {/* Content Rendering by Type */}
                     {currentLesson.type === 'video' ? (
-                      <div className="rounded-2xl overflow-hidden aspect-video bg-black border border-[#1e2d54] shadow-2xl">
-                        <iframe
-                          src={currentLesson.content}
-                          title={currentLesson.title}
-                          className="w-full h-full"
-                          allowFullScreen
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        />
+                      <div className="space-y-3">
+                        <div className="rounded-2xl overflow-hidden aspect-video bg-black border border-[#1e2d54] shadow-2xl flex items-center justify-center">
+                          {isDirectVideo ? (
+                            <video
+                              key={currentLesson.content}
+                              controls
+                              playsInline
+                              src={currentLesson.content}
+                              onTimeUpdate={(e) => {
+                                const v = e.currentTarget;
+                                setVideoCurrentTime(v.currentTime);
+                                setVideoDuration(v.duration || 0);
+                                if (v.duration > 0 && (v.currentTime >= v.duration * 0.95 || v.ended)) {
+                                  setVideoWatched(true);
+                                }
+                              }}
+                              onEnded={() => {
+                                setVideoWatched(true);
+                                handleToggleLessonComplete(currentLesson.id);
+                              }}
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <iframe
+                              src={currentLesson.content}
+                              title={currentLesson.title}
+                              className="w-full h-full"
+                              allowFullScreen
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            />
+                          )}
+                        </div>
+
+                        {isDirectVideo && (
+                          <div className="p-3 bg-[#0b1428] rounded-xl border border-[#172545] flex items-center justify-between text-xs">
+                            <span className="text-slate-400 font-medium">Progresso do Vídeo:</span>
+                            {videoWatched || isDone ? (
+                              <span className="text-emerald-400 font-bold flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Vídeo 100% Assistido
+                              </span>
+                            ) : (
+                              <span className="text-amber-400 font-bold flex items-center gap-1">
+                                <Clock className="w-3.5 h-3.5 animate-spin" /> Assista até o final ({videoPct}%) para liberar a próxima etapa
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ) : currentLesson.type === 'slide' ? (
+                      /* Native Page-by-Page Slide Viewer */
+                      <div className="space-y-4">
+                        <div className="bg-[#0b1428] border border-purple-900/40 rounded-2xl p-4 sm:p-6 space-y-4">
+                          <div className="flex items-center justify-between border-b border-[#172545] pb-3">
+                            <div className="flex items-center gap-2">
+                              <Presentation className="w-4 h-4 text-purple-400" />
+                              <span className="text-xs font-bold text-slate-200">
+                                Apresentação de Slides — Página {currentSlidePage + 1} de {slidePages.length}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={currentSlidePage === 0}
+                                onClick={() => setCurrentSlidePage((p) => Math.max(0, p - 1))}
+                                className="p-1.5 rounded-lg bg-[#070d1e] border border-[#1e2d54] text-slate-300 disabled:opacity-30 hover:text-white cursor-pointer"
+                              >
+                                <ChevronLeft className="w-4 h-4" />
+                              </button>
+                              <span className="text-xs font-mono px-2 text-slate-400">
+                                {currentSlidePage + 1} / {slidePages.length}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={currentSlidePage >= slidePages.length - 1}
+                                onClick={() => setCurrentSlidePage((p) => Math.min(slidePages.length - 1, p + 1))}
+                                className="p-1.5 rounded-lg bg-[#070d1e] border border-[#1e2d54] text-slate-300 disabled:opacity-30 hover:text-white cursor-pointer"
+                              >
+                                <ChevronRight className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Slide Page Display */}
+                          <div className="min-h-[300px] max-h-[500px] bg-[#070d1e] rounded-xl border border-[#1e2d54] flex items-center justify-center overflow-hidden relative">
+                            {slidePages[currentSlidePage]?.endsWith('.pdf') ? (
+                              <iframe
+                                src={slidePages[currentSlidePage]}
+                                title={`Slide ${currentSlidePage + 1}`}
+                                className="w-full h-[450px] border-none"
+                              />
+                            ) : (
+                              <img
+                                src={slidePages[currentSlidePage]}
+                                alt={`Slide ${currentSlidePage + 1}`}
+                                className="w-full h-full max-h-[450px] object-contain"
+                              />
+                            )}
+                          </div>
+
+                          {/* Slide Action Bar: OK confirmation button */}
+                          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                            <p className="text-xs text-slate-400">
+                              Navegue por todos os slides e confirme a leitura no botão ao lado.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSlideConfirmed(true);
+                                handleToggleLessonComplete(currentLesson.id);
+                              }}
+                              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                                slideConfirmed || isDone
+                                  ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'
+                                  : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30'
+                              }`}
+                            >
+                              <CheckCircle className="w-4 h-4" />
+                              <span>
+                                {slideConfirmed || isDone
+                                  ? 'Slide Lido & Compreendido (OK) ✓'
+                                  : 'Marcar como Lido e Compreendido (OK)'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : currentLesson.type === 'documento' ? (
+                      /* Document / Attachment Viewer */
+                      <div className="space-y-4">
+                        <div className="p-6 bg-[#0b1428] rounded-2xl border border-amber-800/40 space-y-4">
+                          <div className="flex items-center justify-between flex-wrap gap-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-700/50 flex items-center justify-center text-amber-400">
+                                <FileCheck className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <h4 className="text-sm font-bold text-white">{currentLesson.title}</h4>
+                                <p className="text-xs text-slate-400">Documento / Manual Anexo de Instrução</p>
+                              </div>
+                            </div>
+                            <a
+                              href={currentLesson.content}
+                              target="_blank"
+                              rel="noreferrer"
+                              download
+                              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Baixar / Visualizar Anexo</span>
+                            </a>
+                          </div>
+
+                          {currentLesson.content.endsWith('.pdf') && (
+                            <div className="rounded-xl overflow-hidden border border-[#1e2d54] h-[400px]">
+                              <iframe
+                                src={currentLesson.content}
+                                title={currentLesson.title}
+                                className="w-full h-full"
+                              />
+                            </div>
+                          )}
+                        </div>
                       </div>
                     ) : currentLesson.type === 'audio' ? (
                       <div className="p-6 rounded-2xl bg-gradient-to-r from-purple-950/30 via-[#0b1428] to-[#070d1e] border border-purple-800/40 space-y-4 text-center">
@@ -1054,16 +1502,26 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 <button
                   type="button"
                   disabled={currentLessonIndex === 0}
-                  onClick={() => setCurrentLessonIndex((prev) => Math.max(0, prev - 1))}
-                  className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl disabled:opacity-40 flex items-center gap-1"
+                  onClick={() => {
+                    setCurrentLessonIndex((prev) => Math.max(0, prev - 1));
+                    setVideoWatched(false);
+                    setCurrentSlidePage(0);
+                    setSlideConfirmed(false);
+                  }}
+                  className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl disabled:opacity-40 flex items-center gap-1 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" /> Anterior
                 </button>
                 <button
                   type="button"
                   disabled={!activeCourse.lessons || currentLessonIndex === activeCourse.lessons.length - 1}
-                  onClick={() => setCurrentLessonIndex((prev) => prev + 1)}
-                  className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl disabled:opacity-40 flex items-center gap-1"
+                  onClick={() => {
+                    setCurrentLessonIndex((prev) => prev + 1);
+                    setVideoWatched(false);
+                    setCurrentSlidePage(0);
+                    setSlideConfirmed(false);
+                  }}
+                  className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl disabled:opacity-40 flex items-center gap-1 cursor-pointer"
                 >
                   Próxima <ChevronRight className="w-4 h-4" />
                 </button>
@@ -1080,7 +1538,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                       setQuizSubmitted(false);
                       setQuizScore(null);
                     }}
-                    className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-purple-600/30 flex items-center gap-2 transition-all"
+                    className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-purple-600/30 flex items-center gap-2 transition-all cursor-pointer"
                   >
                     <HelpCircle className="w-4 h-4" />
                     <span>Realizar Prova Final ({activeCourse.quiz.length} Questões)</span>
@@ -1092,7 +1550,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                       handleFinalizeCourse(activeCourse);
                       setActiveCourse(null);
                     }}
-                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 flex items-center gap-2 transition-all"
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 flex items-center gap-2 transition-all cursor-pointer"
                   >
                     <Award className="w-4 h-4" />
                     <span>Concluir Treinamento & Emitir Certificado</span>
@@ -1316,6 +1774,103 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   </div>
                 </div>
 
+                {/* Store and Position Targeting & Mandatory Flag */}
+                <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                      <Building2 className="w-4 h-4 text-blue-400" /> Direcionamento por Loja & Cargo
+                    </span>
+                    <label className="flex items-center gap-2 cursor-pointer bg-rose-950/40 border border-rose-800/40 px-3 py-1 rounded-xl">
+                      <input
+                        type="checkbox"
+                        checked={isMandatory}
+                        onChange={(e) => setIsMandatory(e.target.checked)}
+                        className="rounded text-rose-600 focus:ring-rose-500"
+                      />
+                      <span className="text-xs font-bold text-rose-300 flex items-center gap-1">
+                        <AlertOctagon className="w-3.5 h-3.5" /> Treinamento Obrigatório
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Stores Checkboxes */}
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-slate-300">
+                        Lojas que podem/devem fazer:
+                        <span className="text-[11px] text-slate-400 font-normal block">
+                          (Deixe vazio para liberar para todas as lojas)
+                        </span>
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Loja 1', 'Loja 2', 'Loja 3', 'Matriz', 'Centro de Distribuição'].map((storeName) => {
+                          const isSelected = targetCompanies.includes(storeName);
+                          return (
+                            <button
+                              key={storeName}
+                              type="button"
+                              onClick={() => {
+                                setTargetCompanies((prev) =>
+                                  isSelected ? prev.filter((s) => s !== storeName) : [...prev, storeName]
+                                );
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border ${
+                                isSelected
+                                  ? 'bg-blue-600/30 text-blue-300 border-blue-500'
+                                  : 'bg-[#0b1428] text-slate-400 border-[#172545] hover:text-white'
+                              }`}
+                            >
+                              {storeName} {isSelected && '✓'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Positions Checkboxes */}
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-slate-300">
+                        Cargos Específicos:
+                        <span className="text-[11px] text-slate-400 font-normal block">
+                          (Ex: Somente Caixa ou Somente Estoquista)
+                        </span>
+                      </label>
+                      <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar">
+                        {[
+                          'Operador de Caixa',
+                          'Estoquista',
+                          'Fiscal de Loja',
+                          'Repositor',
+                          'Vendedor',
+                          'Supervisor',
+                          'Gerente',
+                          'Auxiliar de Limpeza',
+                        ].map((posName) => {
+                          const isSelected = targetPositions.includes(posName);
+                          return (
+                            <button
+                              key={posName}
+                              type="button"
+                              onClick={() => {
+                                setTargetPositions((prev) =>
+                                  isSelected ? prev.filter((p) => p !== posName) : [...prev, posName]
+                                );
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border ${
+                                isSelected
+                                  ? 'bg-purple-600/30 text-purple-300 border-purple-500'
+                                  : 'bg-[#0b1428] text-slate-400 border-[#172545] hover:text-white'
+                              }`}
+                            >
+                              {posName} {isSelected && '✓'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">Descrição dos Objetivos *</label>
                   <textarea
@@ -1356,11 +1911,14 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                           <span className="font-bold text-blue-400">Aula {idx + 1}:</span>
                           <span className="font-semibold text-white">{les.title}</span>
                           <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 uppercase font-mono">{les.type}</span>
+                          {les.slide_pages && les.slide_pages.length > 1 && (
+                            <span className="text-[10px] text-purple-400 font-mono">({les.slide_pages.length} slides)</span>
+                          )}
                         </div>
                         <button
                           type="button"
                           onClick={() => setLessonsList((prev) => prev.filter((l) => l.id !== les.id))}
-                          className="text-red-400 hover:text-red-300 p-1"
+                          className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1373,7 +1931,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
                       type="text"
-                      placeholder="Título da Aula (Ex: Regra PEPS)"
+                      placeholder="Título da Aula (Ex: Operação do Caixa)"
                       value={tempLessonTitle}
                       onChange={(e) => setTempLessonTitle(e.target.value)}
                       className="sm:col-span-2 px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none"
@@ -1384,15 +1942,64 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                       className="px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none"
                     >
                       <option value="texto">📖 Texto / Manual</option>
-                      <option value="video">🎬 Vídeo (Embed)</option>
+                      <option value="video">🎬 Vídeo Nativo / Embed</option>
+                      <option value="slide">📊 Slide / Apresentação</option>
+                      <option value="documento">📄 Documento / Anexo</option>
                       <option value="audio">🎙️ Áudio / Podcast</option>
                     </select>
                   </div>
+
+                  {/* Upload Field for Native Video, Slides, Docs, Images */}
+                  <div className="p-3 bg-[#0b1428] rounded-xl border border-dashed border-[#1e2d54] flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center">
+                        <Upload className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold text-white block">Subir Arquivo Nativo para a Aula</span>
+                        <span className="text-[10px] text-slate-400">Suporta Vídeo (.mp4), Slide (.pdf/.png), Docs (.xlsx/.docx) ou Imagem</span>
+                      </div>
+                    </div>
+
+                    <label className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 shadow-md">
+                      <FileUp className="w-3.5 h-3.5" />
+                      <span>{uploadingFile ? 'Enviando...' : 'Selecionar Arquivo'}</span>
+                      <input
+                        type="file"
+                        accept="video/*,image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                        onChange={handleUploadLessonMedia}
+                        disabled={uploadingFile}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {tempSlidePages.length > 0 && (
+                    <div className="p-2.5 bg-[#0b1428] rounded-xl border border-purple-800/40 text-xs flex items-center justify-between">
+                      <span className="text-purple-300 font-semibold">
+                        {tempSlidePages.length} slide(s) carregado(s) para esta aula
+                      </span>
+                      <label className="text-[11px] text-purple-400 hover:text-purple-300 underline cursor-pointer">
+                        + Adicionar mais páginas/slides
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          onChange={handleUploadLessonMedia}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  )}
+
                   <textarea
                     rows={3}
                     placeholder={
                       tempLessonType === 'video'
-                        ? 'Cole a URL do Embed do Vídeo (Ex: https://www.youtube.com/embed/...)'
+                        ? 'URL do Vídeo (ou arquivo enviado acima)'
+                        : tempLessonType === 'slide'
+                        ? 'URL da Apresentação / PDF (ou arquivo enviado acima)'
+                        : tempLessonType === 'documento'
+                        ? 'URL do Documento (ou arquivo enviado acima)'
                         : tempLessonType === 'audio'
                         ? 'Cole a URL do Áudio MP3'
                         : 'Escreva o texto explicativo, passos, regras e checklists da aula...'
@@ -1404,7 +2011,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <button
                     type="button"
                     onClick={handleAddLesson}
-                    className="px-4 py-2 bg-blue-600/30 hover:bg-blue-600/40 text-blue-300 border border-blue-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                    className="px-4 py-2 bg-blue-600/30 hover:bg-blue-600/40 text-blue-300 border border-blue-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" /> Adicionar Aula
                   </button>
@@ -1438,7 +2045,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                         <button
                           type="button"
                           onClick={() => setQuizQuestions((prev) => prev.filter((item) => item.id !== q.id))}
-                          className="text-red-400 hover:text-red-300 p-1"
+                          className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1500,7 +2107,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     <button
                       type="button"
                       onClick={handleAddQuizQuestion}
-                      className="ml-auto px-4 py-1.5 bg-purple-600/30 hover:bg-purple-600/40 text-purple-300 border border-purple-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                      className="ml-auto px-4 py-1.5 bg-purple-600/30 hover:bg-purple-600/40 text-purple-300 border border-purple-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" /> Adicionar Questão
                     </button>
@@ -1512,7 +2119,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 <button
                   type="button"
                   onClick={() => setShowAdminModal(false)}
-                  className="px-4 py-2.5 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
+                  className="px-4 py-2.5 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl cursor-pointer"
                 >
                   Cancelar
                 </button>

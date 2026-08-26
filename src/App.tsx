@@ -35,6 +35,7 @@ const PolicyAcceptanceGate = lazy(() => import('@/components/PolicyAcceptanceGat
 const EmployeeAchievements = lazy(() => import('@/components/EmployeeAchievements').then((m) => ({ default: m.EmployeeAchievements })));
 const TrainingsLMS = lazy(() => import('@/components/TrainingsLMS').then((m) => ({ default: m.TrainingsLMS })));
 const MeetingRooms = lazy(() => import('@/components/MeetingRooms').then((m) => ({ default: m.MeetingRooms })));
+const StandardProcedures = lazy(() => import('@/components/StandardProcedures').then((m) => ({ default: m.StandardProcedures })));
 
 export type View =
   | 'dashboard'
@@ -43,6 +44,7 @@ export type View =
   | 'announcements'
   | 'calendar'
   | 'trainings'
+  | 'pops'
   | 'rh'
   | 'dp'
   | 'benefits'
@@ -780,6 +782,10 @@ function App() {
 
             {view === 'trainings' && (
               <TrainingsLMS currentEmployee={currentEmployee} employees={employees} />
+            )}
+
+            {view === 'pops' && (
+              <StandardProcedures currentEmployee={currentEmployee} employees={employees} />
             )}
 
             {view === 'rh' && (

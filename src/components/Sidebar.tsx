@@ -28,6 +28,7 @@ import {
   Sun,
   ClipboardSignature,
   Video,
+  BookOpen,
 } from 'lucide-react';
 import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
@@ -120,6 +121,13 @@ export function Sidebar({
             shortLabel: 'Cursos',
             icon: GraduationCap,
             desc: isStandard ? 'Cursos, manuais, videoaulas e certificados' : 'Gestão de cursos, quizzes e certificações',
+          },
+          {
+            id: 'pops',
+            label: isStandard ? 'Meus POPs & Manuais' : 'POPs & Procedimentos Padrão',
+            shortLabel: 'POPs',
+            icon: BookOpen,
+            desc: 'Instruções de trabalho e manuais operacionais com assinatura',
           },
           {
             id: 'rh',
