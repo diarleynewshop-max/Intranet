@@ -132,6 +132,14 @@ async function loadCompanyLogo(pdf: PDFDocument, asset: ItAsset) {
   }
 }
 
+function sanitizePdfText(str: string): string {
+  if (!str) return '';
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '');
+}
+
 async function createArchivedPdf(args: {
   termId: string;
   asset: ItAsset;
@@ -156,8 +164,9 @@ async function createArchivedPdf(args: {
   const light = rgb(0.95, 0.97, 1);
   const generatedAt = new Date().toLocaleString('pt-BR');
 
-  const drawWrapped = (page: PDFPage, value: string, x: number, y: number, width: number, size = 9, font: PDFFont = regular, color = ink, gap = 4) => {
-    const words = value.split(/\s+/).filter(Boolean);
+  const drawWrapped = (page: PDFPage, value: string, x: number, y: number, width: number, size = 8.5, font: PDFFont = regular, color = ink, gap = 3.5) => {
+    const cleanValue = sanitizePdfText(value);
+    const words = cleanValue.split(/\s+/).filter(Boolean);
     let current = '';
     for (const word of words) {
       const candidate = `${current} ${word}`.trim();
@@ -177,116 +186,130 @@ async function createArchivedPdf(args: {
   };
 
   const drawFooter = (page: PDFPage, pageNumber: number) => {
-    page.drawLine({ start: { x: 40, y: 42 }, end: { x: 555, y: 42 }, thickness: 0.5, color: line });
-    page.drawText(`Registro ${args.termId} | Versao 2026.08.25 | Pagina ${pageNumber}`, { x: 40, y: 25, size: 7.5, font: regular, color: muted });
+    page.drawLine({ start: { x: 35, y: 34 }, end: { x: 560, y: 34 }, thickness: 0.5, color: line });
+    page.drawText(sanitizePdfText(`Termo ${args.termId} | Respaldado por CLT (Art. 462 § 1 e Art. 482) & Codigo Civil (Arts. 186/927) | MP 2.200-2/2001 | Pagina ${pageNumber}`), { x: 35, y: 22, size: 6.5, font: regular, color: muted });
   };
 
   const drawHeader = (page: PDFPage, title: string, pageNumber: number) => {
-    page.drawRectangle({ x: 40, y: 744, width: 515, height: 62, borderColor: line, borderWidth: 0.8, color: rgb(1, 1, 1) });
+    page.drawRectangle({ x: 35, y: 755, width: 525, height: 58, borderColor: line, borderWidth: 0.8, color: rgb(1, 1, 1) });
     if (logo) {
-      const ratio = Math.min(82 / logo.width, 42 / logo.height);
-      page.drawImage(logo, { x: 52, y: 754, width: logo.width * ratio, height: logo.height * ratio });
+      const ratio = Math.min(78 / logo.width, 38 / logo.height);
+      page.drawImage(logo, { x: 45, y: 765, width: logo.width * ratio, height: logo.height * ratio });
     } else {
-      page.drawRectangle({ x: 52, y: 754, width: 82, height: 42, borderColor: line, borderWidth: 0.6, color: light });
-      page.drawText(args.asset.company?.name || 'LOGO', { x: 60, y: 774, size: 8, font: bold, color: accent });
+      page.drawRectangle({ x: 45, y: 765, width: 78, height: 38, borderColor: line, borderWidth: 0.6, color: light });
+      page.drawText(sanitizePdfText(args.asset.company?.name || 'ORBITA'), { x: 52, y: 782, size: 7.5, font: bold, color: accent });
     }
-    page.drawText(title, { x: 154, y: 783, size: 13, font: bold, color: accent });
-    page.drawText(companyName(args.asset), { x: 154, y: 767, size: 9, font: bold, color: ink });
-    page.drawText(`CNPJ: ${formatCnpj(args.asset.company?.cnpj)} | Gerado em: ${generatedAt}`, { x: 154, y: 752, size: 7.5, font: regular, color: muted });
+    page.drawText(sanitizePdfText(title), { x: 135, y: 792, size: 11, font: bold, color: accent });
+    page.drawText(sanitizePdfText(companyName(args.asset)), { x: 135, y: 778, size: 8.5, font: bold, color: ink });
+    page.drawText(sanitizePdfText(`CNPJ: ${formatCnpj(args.asset.company?.cnpj)} | Registro: ${args.termId} | Emitido em: ${generatedAt}`), { x: 135, y: 764, size: 7, font: regular, color: muted });
     drawFooter(page, pageNumber);
   };
 
   const drawSection = (page: PDFPage, label: string, y: number) => {
-    page.drawRectangle({ x: 40, y: y - 17, width: 515, height: 20, color: light, borderColor: line, borderWidth: 0.6 });
-    page.drawText(label, { x: 50, y: y - 11, size: 8.5, font: bold, color: accent });
-    return y - 31;
+    page.drawRectangle({ x: 35, y: y - 14, width: 525, height: 17, color: light, borderColor: line, borderWidth: 0.6 });
+    page.drawText(sanitizePdfText(label), { x: 43, y: y - 9, size: 7.5, font: bold, color: accent });
+    return y - 24;
   };
 
   const drawField = (page: PDFPage, label: string, value: string, x: number, y: number, width: number) => {
-    page.drawText(label, { x, y, size: 7, font: bold, color: muted });
-    return drawWrapped(page, value || 'Nao informado', x, y - 12, width, 8.5, regular, ink, 3);
+    page.drawText(sanitizePdfText(label), { x, y, size: 6.5, font: bold, color: muted });
+    return drawWrapped(page, value || 'Nao informado', x, y - 10, width, 7.5, regular, ink, 2.5);
   };
 
-  const title = args.kind === 'entrega' ? 'TERMO DE RESPONSABILIDADE E ENTREGA DE ATIVO' : 'TERMO DE DEVOLUCAO DE ATIVO';
+  const title = args.kind === 'entrega' ? 'TERMO DE RESPONSABILIDADE E CUSTODIA DE EQUIPAMENTO' : 'TERMO DE DEVOLUCAO E CONFERENCIA DE ATIVO';
   const page = pdf.addPage([595, 842]);
   drawHeader(page, title, 1);
 
-  let y = 716;
-  page.drawText('Documento individual de controle patrimonial', { x: 40, y, size: 11, font: bold, color: ink });
-  y = drawWrapped(page, 'Este termo registra a entrega, guarda, uso e devolucao do ativo abaixo identificado. O PDF arquivado e a copia oficial do registro assinado presencialmente.', 40, y - 18, 515, 8.5, regular, muted, 4) - 8;
+  let y = 735;
 
-  y = drawSection(page, '1. Empresa e identificacao do registro', y);
-  y = Math.min(
-    drawField(page, 'Empresa / loja', companyName(args.asset), 50, y, 240),
-    drawField(page, 'Identificador do termo', args.termId, 315, y, 220),
-  ) - 8;
+  // Preambulo Juridico
+  const preambulo = args.kind === 'entrega'
+    ? `Pelo presente instrumento particular e na melhor forma de direito, eu, ${args.recipientName}, inscrito(a) no CPF sob nº ${formatCpf(args.recipientCpf)}, declaro para todos os devidos fins legais que recebo da empresa ${companyName(args.asset)} (CNPJ: ${formatCnpj(args.asset.company?.cnpj)}), a titulo de emprestimo para uso profissional, o equipamento e ferramentas de trabalho abaixo descritos, assumindo integral e exclusiva responsabilidade por sua guarda, zelo, conservacao e seguranca, em conformidade com as clausulas e respaldos legais a seguir:`
+    : `Pelo presente instrumento particular, eu, ${args.recipientName}, inscrito(a) no CPF sob nº ${formatCpf(args.recipientCpf)}, declaro a devolucao formal e restituicao a empresa ${companyName(args.asset)} do equipamento abaixo discriminado, para efeito de baixa e conferencia patrimonial definitiva.`;
 
-  y = drawSection(page, '2. Dados do ativo', y);
+  y = drawWrapped(page, preambulo, 35, y, 525, 7.5, regular, ink, 2.5) - 4;
+
+  // 1. Dados do Ativo e Acessorios
+  y = drawSection(page, '1. IDENTIFICACAO DO EQUIPAMENTO E ACESSORIOS', y);
   const metadata = args.details.asset_metadata;
   const extra = args.asset.type === 'chip'
-    ? `Operadora: ${String(metadata.carrier || 'Nao informado')} | Linha: ${String(metadata.line_number || 'Nao informada')} | ICCID: ${args.details.serial_number || 'Nao informado'}`
+    ? `Operadora: ${String(metadata.carrier || 'N/D')} | Linha: ${String(metadata.line_number || 'N/D')} | ICCID: ${args.details.serial_number || 'N/D'}`
     : args.asset.type === 'chave'
-      ? `Codigo/descricao: ${String(metadata.key_code || 'Nao informado')} | Quantidade: ${String(metadata.key_quantity || 'Nao informada')}`
+      ? `Codigo: ${String(metadata.key_code || 'N/D')} | Qtd: ${String(metadata.key_quantity || '1')}`
       : args.details.imei
         ? `IMEI: ${args.details.imei}`
         : '';
-  y = Math.min(
-    drawField(page, 'Patrimonio', args.asset.asset_tag, 50, y, 120),
-    drawField(page, 'Tipo', assetTypeLabel[args.asset.type], 185, y, 120),
-    drawField(page, 'Nome do ativo', args.asset.name, 320, y, 215),
-  ) - 7;
-  y = Math.min(
-    drawField(page, 'Marca / modelo', args.details.brand_model || args.asset.brand_model || 'Nao informado', 50, y, 230),
-    drawField(page, 'Numero de serie', args.details.serial_number || 'Nao possui / nao informado', 305, y, 230),
-  ) - 7;
-  if (extra) y = drawField(page, 'Dados especificos', extra, 50, y, 485) - 7;
 
-  y = drawSection(page, `3. ${args.kind === 'entrega' ? 'Recebedor' : 'Devolvente'} e responsavel`, y);
   y = Math.min(
-    drawField(page, args.kind === 'entrega' ? 'Recebedor' : 'Devolvente', args.recipientName, 50, y, 230),
-    drawField(page, 'CPF', formatCpf(args.recipientCpf), 305, y, 130),
-  ) - 7;
-  y = drawField(page, args.kind === 'entrega' ? 'Responsavel pela entrega' : 'Conferente da devolucao', args.issuer.name, 50, y, 360) - 8;
+    drawField(page, 'Patrimonio', args.asset.asset_tag, 45, y, 100),
+    drawField(page, 'Tipo do bem', assetTypeLabel[args.asset.type], 155, y, 110),
+    drawField(page, 'Descricao / Nome', args.asset.name, 275, y, 275),
+  ) - 5;
 
-  y = drawSection(page, '4. Acessorios e condicao', y);
-  y = drawField(page, 'Acessorios entregues/conferidos', args.accessories.length ? args.accessories.join(', ') : 'Nenhum informado', 50, y, 485) - 7;
-  y = drawField(page, 'Condicao e observacoes', args.notes || 'Sem observacoes adicionais.', 50, y, 485) - 8;
+  y = Math.min(
+    drawField(page, 'Marca / Modelo', args.details.brand_model || args.asset.brand_model || 'Nao informado', 45, y, 220),
+    drawField(page, 'Numero de Serie', args.details.serial_number || 'Nao possui / Nao informado', 275, y, 275),
+  ) - 5;
 
-  y = drawSection(page, '5. Declaracao', y);
+  if (extra) {
+    y = drawField(page, 'Dados Adicionais', extra, 45, y, 505) - 5;
+  }
+
+  y = Math.min(
+    drawField(page, 'Acessorios entregues', args.accessories.length ? args.accessories.join(', ') : 'Nenhum acessorio avulso', 45, y, 260),
+    drawField(page, 'Condicao / Observacoes', args.notes || 'Equipamento em perfeito estado de funcionamento.', 315, y, 235),
+  ) - 6;
+
+  // 2. Clausulas de Respaldo Juridico
+  y = drawSection(page, '2. CONDICOES DE USO, RESPONSABILIDADE E RESPALDO LEGAL (CLT & CODIGO CIVIL)', y);
+
   const clauses = args.kind === 'entrega'
     ? [
-        'Declaro que recebi o ativo acima identificado, com os acessorios e condicao registrados neste termo.',
-        'Comprometo-me a usar o ativo somente para finalidade autorizada pela empresa, zelando por guarda, conservacao e comunicacao imediata de dano, perda, furto, roubo ou acesso indevido.',
-        'Comprometo-me a nao emprestar, transferir, vender, alterar ou entregar o ativo a terceiros sem autorizacao formal da empresa responsavel.',
-        'Estou ciente de que eventual responsabilizacao depende de apuracao propria, observada a legislacao aplicavel. Este termo nao autoriza desconto automatico em salario.',
+        '1. VERACIDADE DAS DECLARACOES: Declaro que todas as informacoes e identificacoes prestadas sao autenticas e verdadeiras, respondendo civil e criminalmente por eventuais declaracoes falsas;',
+        '2. FINALIDADE E USO ESTRITAMENTE PROFISSIONAL: O equipamento destina-se exclusivamente as atividades profissionais autorizadas pela empresa. Comprometo-me a cumprir rigorosamente as normas internas e diretrizes de seguranca da informacao, sendo expressamente proibido ceder, emprestar, alugar ou transferir o bem a terceiros sem previa autorizacao por escrito;',
+        '3. GUARDA, CONSERVACAO E RESSARCIMENTO (CLT art. 462, § 1 e CC arts. 186/927): Assumo total responsabilidade pela guarda e integridade do equipamento. Fico ciente de que responderei por danos diretos, perdas ou avarias decorrentes de dolo, culpa, negligencia, imprudencia ou descumprimento deste termo, autorizando a apuracao e ressarcimento dos prejuizos na forma da lei;',
+        '4. COMUNICACAO IMEDIATA E BOLETIM DE OCORRENCIA: Em caso de dano, perda, furto ou roubo, comprometo-me a comunicar formal e imediatamente a empresa no prazo maximo de 24 horas, acompanhado do competente Boletim de Ocorrencia (B.O.) policial;',
+        '5. RESTITUICAO DO BEM: Obrigo-me a devolver o equipamento e todos os seus acessorios no mesmo estado em que os recebi (salvo desgaste natural do uso regular) quando solicitado pela empresa, na mudanca de funcao ou na rescisao/termino do contrato de trabalho;',
+        '6. SANCOES ADMINISTRATIVAS E DISCIPLINARES (CLT art. 482): A inobservancia das condicoes deste termo constitui falta grave sujeita a penalidades disciplinares (advertencia, suspensao e demissao por justa causa), sem prejuizo das medidas judiciais civeis e penais cabiveis;',
+        '7. VIGENCIA E VALIDADE DIGITAL (MP 2.200-2/2001): Este termo tem validade a partir da data de sua assinatura e permanecera vigente enquanto perdurar a posse do bem, possuindo plena eficacia probatoria e executiva.',
       ]
     : [
-        'Declaro que devolvo o ativo acima identificado na condicao registrada neste termo de devolucao.',
-        'A conferencia foi realizada presencialmente pelo responsavel indicado, com evidencias anexadas quando aplicavel.',
-        'Eventual divergencia, dano ou pendencia sera tratado em procedimento proprio. Este documento assinado nao sera editado depois de finalizado.',
+        '1. DECLARACAO DE DEVOLUCAO: Declaro que devolvo o ativo e acessorios acima identificados na condicao registrada neste termo de devolucao presencial;',
+        '2. CONFERENCIA E VISTORIA: A conferencia fisica, funcional e estetica foi realizada presencialmente pela equipe de TI/Responsavel, com registros anexados quando aplicavel;',
+        '3. QUITACAO DE CUSTODIA: A formalizacao deste termo atesta a devolucao do bem e a baixa de responsabilidade de guarda a partir desta data, ressalvada eventual apuracao de danos ou avarias ocultas constatadas.',
       ];
 
-  clauses.forEach((clause, index) => {
-    page.drawText(`${index + 1}.`, { x: 50, y, size: 8.5, font: bold, color: ink });
-    y = drawWrapped(page, clause, 68, y, 467, 8.5, regular, ink, 4) - 2;
+  clauses.forEach((clause) => {
+    y = drawWrapped(page, clause, 43, y, 515, 6.8, regular, ink, 2) - 1.5;
   });
 
+  // 3. Declaracao de Pleno Conhecimento
+  y = drawWrapped(page, 'Declaro que recebi o equipamento em perfeitas condicoes e todas as informacoes necessarias para o pleno conhecimento e cumprimento das obrigacoes assumidas. Por ser expressao da verdade, firmo o presente Termo de Responsabilidade.', 43, y - 2, 515, 7, bold, ink, 2) - 8;
+
+  // 4. Assinaturas
   const signatureImage = await pdf.embedPng(await dataUrlToBlob(args.signature).arrayBuffer());
-  page.drawText('Assinatura presencial do titular', { x: 50, y: 145, size: 8.5, font: bold, color: ink });
-  page.drawImage(signatureImage, { x: 58, y: 88, width: 175, height: 50 });
-  page.drawLine({ start: { x: 50, y: 82 }, end: { x: 250, y: 82 }, thickness: 0.7, color: ink });
-  page.drawText(args.recipientName, { x: 50, y: 68, size: 8, font: regular, color: ink });
-  page.drawText(`CPF: ${formatCpf(args.recipientCpf)}`, { x: 50, y: 56, size: 8, font: regular, color: ink });
+  const sigY = Math.max(y - 12, 115);
 
-  page.drawText(args.kind === 'entrega' ? 'Responsavel pela entrega' : 'Conferente da devolucao', { x: 315, y: 145, size: 8.5, font: bold, color: ink });
-  page.drawLine({ start: { x: 315, y: 82 }, end: { x: 535, y: 82 }, thickness: 0.7, color: ink });
-  page.drawText(args.issuer.name, { x: 315, y: 68, size: 8, font: regular, color: ink });
-  page.drawText(`Data/hora: ${generatedAt}`, { x: 315, y: 56, size: 8, font: regular, color: ink });
+  page.drawText(sanitizePdfText('Assinatura do(a) Responsavel / Titular'), { x: 45, y: sigY + 46, size: 7.5, font: bold, color: ink });
+  page.drawImage(signatureImage, { x: 50, y: sigY, width: 165, height: 42 });
+  page.drawLine({ start: { x: 45, y: sigY - 4 }, end: { x: 250, y: sigY - 4 }, thickness: 0.7, color: ink });
+  page.drawText(sanitizePdfText(args.recipientName), { x: 45, y: sigY - 14, size: 7.5, font: bold, color: ink });
+  page.drawText(sanitizePdfText(`CPF: ${formatCpf(args.recipientCpf)}`), { x: 45, y: sigY - 24, size: 7, font: regular, color: ink });
 
+  page.drawText(sanitizePdfText(args.kind === 'entrega' ? 'Responsavel pela Entrega / TI' : 'Conferente da Devolucao / TI'), { x: 315, y: sigY + 46, size: 7.5, font: bold, color: ink });
+  page.drawLine({ start: { x: 315, y: sigY - 4 }, end: { x: 525, y: sigY - 4 }, thickness: 0.7, color: ink });
+  page.drawText(sanitizePdfText(args.issuer.name), { x: 315, y: sigY - 14, size: 7.5, font: bold, color: ink });
+  page.drawText(sanitizePdfText(`Cargo: ${args.issuer.role} | Data/Hora: ${generatedAt}`), { x: 315, y: sigY - 24, size: 7, font: regular, color: ink });
+
+  // Carimbo de Autenticidade Digital
+  page.drawRectangle({ x: 35, y: 44, width: 525, height: 22, color: light, borderColor: line, borderWidth: 0.5 });
+  page.drawText(sanitizePdfText(`AUTENTICACAO DIGITAL: Termo assinado eletronicamente com validade juridica conforme MP nº 2.200-2/2001 e Codigo Civil. Hash SHA-256 gerado no ato.`), { x: 42, y: 52, size: 6, font: regular, color: muted });
+
+  // Paginas de Evidencias Fotograficas (se houver)
   for (let start = 0; start < args.photos.length; start += 4) {
     const pageNumber = Math.floor(start / 4) + 2;
     const photoPage = pdf.addPage([595, 842]);
-    drawHeader(photoPage, 'EVIDENCIAS FOTOGRAFICAS DO TERMO', pageNumber);
+    drawHeader(photoPage, 'EVIDENCIAS FOTOGRAFICAS DO EQUIPAMENTO', pageNumber);
     const slice = args.photos.slice(start, start + 4);
     for (let index = 0; index < slice.length; index += 1) {
       const photo = slice[index];
@@ -294,14 +317,14 @@ async function createArchivedPdf(args: {
       const image: PDFImage = await embedPdfImage(pdf, imageFile);
       const column = index % 2;
       const row = Math.floor(index / 2);
-      const x = 48 + column * 260;
-      const boxTop = 704 - row * 315;
-      photoPage.drawRectangle({ x, y: boxTop - 272, width: 238, height: 286, borderColor: line, borderWidth: 0.7, color: rgb(1, 1, 1) });
-      photoPage.drawText(photo.label, { x: x + 10, y: boxTop, size: 8.5, font: bold, color: accent });
-      const ratio = Math.min(218 / image.width, 242 / image.height);
+      const x = 45 + column * 265;
+      const boxTop = 720 - row * 320;
+      photoPage.drawRectangle({ x, y: boxTop - 280, width: 245, height: 295, borderColor: line, borderWidth: 0.7, color: rgb(1, 1, 1) });
+      photoPage.drawText(sanitizePdfText(photo.label), { x: x + 10, y: boxTop, size: 8, font: bold, color: accent });
+      const ratio = Math.min(225 / image.width, 250 / image.height);
       const width = image.width * ratio;
       const height = image.height * ratio;
-      photoPage.drawImage(image, { x: x + (238 - width) / 2, y: boxTop - 260 + (242 - height) / 2, width, height });
+      photoPage.drawImage(image, { x: x + (245 - width) / 2, y: boxTop - 270 + (250 - height) / 2, width, height });
     }
   }
 
@@ -405,8 +428,38 @@ export function AssetCustodyModal({ asset, currentEmployee, employees, custodyCy
     <section className="rounded-2xl border border-[#1e2d54] p-4"><h3 className="mb-3 font-bold text-white">2. {isReturn ? 'Pessoa que devolve' : 'Pessoa que recebe'}</h3>{isReturn ? <div className="rounded-xl border border-blue-500/25 bg-blue-950/20 p-3"><p className="font-semibold text-blue-100">{custodyCycle?.recipient_name}</p><p className="mt-1 text-xs text-blue-200">Recebedor original bloqueado para preservar a cadeia de custodia.</p></div> : <><div className="mb-3 flex flex-wrap gap-4 text-xs"><label className="flex items-center gap-2"><input type="radio" checked={recipientMode === 'employee'} onChange={() => setRecipientMode('employee')} />Colaborador do Orbita</label><label className="flex items-center gap-2"><input type="radio" checked={recipientMode === 'manual'} onChange={() => setRecipientMode('manual')} />Nome + CPF manual</label></div>{recipientMode === 'employee' ? <select value={employeeId} onChange={(event) => { setEmployeeId(event.target.value); const person = employees.find((employee) => employee.id === event.target.value); if (person) setName(person.name); }} className="w-full rounded-xl border border-[#1e2d54] bg-[#070d1e] p-2.5 text-white"><option value="">Selecione o colaborador</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select> : <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Nome completo" className="w-full rounded-xl border border-[#1e2d54] bg-[#070d1e] p-2.5 text-white" />}<label className="mt-3 block text-xs text-slate-300">CPF do recebedor *<input value={cpf} onChange={(event) => setCpf(onlyDigits(event.target.value).slice(0, 11))} placeholder="Somente numeros" className="mt-1 w-full rounded-xl border border-[#1e2d54] bg-[#070d1e] p-2.5 text-white" /></label></>}</section>
     {requirements.length > 0 && <section className="rounded-2xl border border-blue-500/25 bg-blue-950/20 p-4"><div className="mb-3 flex items-center gap-2"><ImagePlus className="h-4 w-4 text-blue-300" /><h3 className="font-bold text-blue-100">3. Fotos obrigatorias</h3></div><div className="grid gap-3 sm:grid-cols-2">{requirements.map((requirement) => <label key={requirement.key} className="rounded-xl border border-[#1e2d54] bg-[#070d1e] p-3 text-xs text-slate-200"><span className="mb-2 block font-semibold">{requirement.label} *</span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => changePhoto(requirement.key, event.target.files?.[0] || null)} />{photos[requirement.key] && <span className="mt-2 flex items-center gap-1 text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" />{photos[requirement.key]?.name}</span>}</label>)}</div></section>}
     <section className="rounded-2xl border border-[#1e2d54] p-4"><h3 className="mb-3 font-bold text-white">4. Acessorios e condicao {isReturn ? 'final' : 'inicial'}</h3><div className="flex gap-2"><input value={accessoryInput} onChange={(event) => setAccessoryInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addAccessory(); } }} placeholder="Ex.: carregador" className="min-w-0 flex-1 rounded-xl border border-[#1e2d54] bg-[#070d1e] p-2.5 text-white" /><button type="button" onClick={addAccessory} className="rounded-xl border border-blue-500/40 px-3 text-xs font-bold text-blue-300">Adicionar</button></div>{accessories.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{accessories.map((item) => <button type="button" key={item} onClick={() => setAccessories((current) => current.filter((value) => value !== item))} className="rounded-full border border-[#1e2d54] bg-[#070d1e] px-2.5 py-1 text-xs text-slate-200">{item} x</button>)}</div>}<label className="mt-3 block text-xs text-slate-300">Condicao e observacoes *<textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder={isReturn ? 'Descreva a condicao final e itens conferidos.' : 'Descreva a condicao inicial do ativo.'} className="mt-1 min-h-24 w-full rounded-xl border border-[#1e2d54] bg-[#070d1e] p-2.5 text-white" /></label></section>
-    <section className="rounded-2xl border border-amber-500/25 bg-amber-950/20 p-4"><h3 className="mb-3 font-bold text-amber-100">5. Confirmacao presencial</h3><label className="flex items-start gap-2 text-xs text-amber-100"><input type="checkbox" checked={witnessed} onChange={(event) => setWitnessed(event.target.checked)} className="mt-0.5" />Confirmo que identifiquei a pessoa e colhi esta assinatura presencialmente.</label><div className="mt-4 rounded-xl border border-[#1e2d54] bg-[#070d1e] p-3"><p className="mb-2 text-xs font-semibold text-slate-300">Assinatura presencial *</p><SignaturePad compact initialName={name} onSave={setSignature} onCancel={() => setSignature('')} />{signature && <p className="mt-2 text-xs text-emerald-400">Assinatura capturada e pronta para arquivamento.</p>}</div></section>{error && <p className="rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-200">{error}</p>}
-  </div></main><footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-[#172545] bg-[#0b1428] p-4 sm:px-6"><button type="button" onClick={onClose} className="rounded-xl border border-[#1e2d54] px-4 py-2.5 text-sm text-slate-300">Cancelar</button><button type="button" disabled={saving} onClick={() => void save()} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50"><ShieldCheck className="h-4 w-4" />{saving ? 'Gerando PDF e arquivando...' : isReturn ? 'Assinar devolucao e arquivar' : 'Assinar entrega e arquivar'}</button></footer></div></div>;
+    <section className="rounded-2xl border border-indigo-500/25 bg-indigo-950/20 p-4 space-y-2">
+      <div className="flex items-center gap-2 text-indigo-200">
+        <ShieldCheck className="h-4 w-4 text-indigo-400 shrink-0" />
+        <h3 className="font-bold text-white text-xs sm:text-sm">5. Respaldo Jurídico & Obrigações (CLT & Código Civil)</h3>
+      </div>
+      <p className="text-[11px] text-slate-300 leading-relaxed">
+        Este termo possui <strong>validade jurídica e executiva</strong> nos termos do <strong>Art. 462, § 1º e Art. 482 da CLT</strong>, <strong>Arts. 186 e 927 do Código Civil</strong> e <strong>MP nº 2.200-2/2001</strong>. O titular assume a responsabilidade pela guarda, conservação, uso estritamente profissional e ressarcimento por danos decorrentes de dolo, negligência ou descumprimento.
+      </p>
+      <div className="bg-[#070d1e] rounded-xl p-3 border border-[#1e2d54] text-[11px] text-slate-400 space-y-1">
+        <p>• <strong>Finalidade:</strong> Uso exclusivamente corporativo/profissional, vedada a cessão a terceiros.</p>
+        <p>• <strong>Incidentes:</strong> Obrigação de comunicação imediata e apresentação de Boletim de Ocorrência (B.O.) em até 24h em caso de furto/roubo.</p>
+        <p>• <strong>Devolução:</strong> Restituição imediata na solicitação da empresa, mudança de cargo ou rescisão contratual.</p>
+      </div>
+    </section>
+
+    <section className="rounded-2xl border border-amber-500/25 bg-amber-950/20 p-4">
+      <h3 className="mb-3 font-bold text-amber-100 flex items-center gap-2">
+        <CheckCircle2 className="h-4 w-4 text-amber-400" />
+        6. Confirmação Presencial & Assinatura Digital
+      </h3>
+      <label className="flex items-start gap-2.5 text-xs text-amber-100 cursor-pointer">
+        <input type="checkbox" checked={witnessed} onChange={(event) => setWitnessed(event.target.checked)} className="mt-0.5 rounded border-amber-500 text-amber-500 focus:ring-amber-500" />
+        <span>Declaro que recebi o equipamento em perfeitas condições, estou ciente de todas as obrigações e assino este termo como expressão da verdade.</span>
+      </label>
+      <div className="mt-4 rounded-xl border border-[#1e2d54] bg-[#070d1e] p-3">
+        <p className="mb-2 text-xs font-semibold text-slate-300">Assinatura do(a) Titular / Responsável *</p>
+        <SignaturePad compact initialName={name} onSave={setSignature} onCancel={() => setSignature('')} />
+        {signature && <p className="mt-2 text-xs text-emerald-400 flex items-center gap-1 font-semibold"><CheckCircle2 className="h-3.5 w-3.5" /> Assinatura capturada com sucesso e pronta para arquivamento no PDF oficial.</p>}
+      </div>
+    </section>
+    {error && <p className="rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-200">{error}</p>}
+  </div></main><footer className="flex shrink-0 flex-wrap justify-end gap-3 border-t border-[#172545] bg-[#0b1428] p-4 sm:px-6"><button type="button" onClick={onClose} className="rounded-xl border border-[#1e2d54] px-4 py-2.5 text-sm text-slate-300 hover:bg-[#121f3f] cursor-pointer">Cancelar</button><button type="button" disabled={saving} onClick={() => void save()} className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50 transition-all cursor-pointer shadow-lg"><ShieldCheck className="h-4 w-4" />{saving ? 'Gerando PDF oficial e arquivando...' : isReturn ? 'Assinar Devolução e Arquivar' : 'Assinar Entrega e Arquivar Termo'}</button></footer></div></div>;
 }
 
 async function openTermPdf(term: ItAssetCustodyTerm, print = false, download = false) {
