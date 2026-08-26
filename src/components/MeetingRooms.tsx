@@ -57,6 +57,10 @@ interface MeetingRoomsProps {
   currentEmployee: Employee | null;
   employees?: Employee[];
   companies?: Company[];
+  initialActiveSlug?: string | null;
+  initialActiveName?: string | null;
+  initialTab?: TabType;
+  onClearInitialRoom?: () => void;
 }
 
 type TabType = 'virtual' | 'physical' | 'my_reservations' | 'metrics';
@@ -74,8 +78,12 @@ export function MeetingRooms({
   currentEmployee,
   employees = [],
   companies: externalCompanies = [],
+  initialActiveSlug,
+  initialActiveName,
+  initialTab,
+  onClearInitialRoom,
 }: MeetingRoomsProps) {
-  const [activeTab, setActiveTab] = useState<TabType>('virtual');
+  const [activeTab, setActiveTab] = useState<TabType>(initialTab || 'virtual');
   const [loading, setLoading] = useState(true);
 
   // Data States
@@ -91,6 +99,32 @@ export function MeetingRooms({
   // Door Display (Totem / Tablet Mode) State
   const [activeDoorRoom, setActiveDoorRoom] = useState<PhysicalMeetingRoom | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Direct In-App Video Deep Link Handler
+  useEffect(() => {
+    if (initialActiveSlug) {
+      const existing = virtualRooms.find((r) => r.slug === initialActiveSlug);
+      if (existing) {
+        setActiveVideoRoom(existing);
+      } else {
+        setActiveVideoRoom({
+          id: `dynamic-${initialActiveSlug}`,
+          name: initialActiveName || 'Reunião Órbita Meet',
+          slug: initialActiveSlug,
+          category: 'agenda',
+          is_permanent: false,
+          min_role_level: 'todos',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          description: 'Sala de reunião virtual Órbita Meet sincronizada.',
+        });
+      }
+      if (initialTab) {
+        setActiveTab(initialTab);
+      }
+      onClearInitialRoom?.();
+    }
+  }, [initialActiveSlug, initialActiveName, initialTab, virtualRooms, onClearInitialRoom]);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -192,7 +226,7 @@ export function MeetingRooms({
     return () => clearInterval(timer);
   }, []);
 
-  // Load Data
+  // Unified Load Data (Loads physical rooms, virtual rooms, reservations, AND calendar events)
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -201,6 +235,8 @@ export function MeetingRooms({
         { data: pRooms, error: pErr },
         { data: resData, error: rErr },
         { data: compData, error: cErr },
+        { data: eventsData, error: eErr },
+        { data: attendeesData, error: aErr },
       ] = await Promise.all([
         supabase
           .from('virtual_meeting_rooms')
@@ -215,15 +251,97 @@ export function MeetingRooms({
           .select('*, room:physical_meeting_rooms(*), organizer:employees(*), company:companies(*)')
           .order('start_time', { ascending: true }),
         supabase.from('companies').select('*').order('name', { ascending: true }),
+        supabase.from('events').select('*, creator:employees(*)').order('start_time', { ascending: true }),
+        supabase.from('event_attendees').select('*, employee:employees(*)'),
       ]);
 
       if (vErr) console.warn('Aviso ao carregar salas virtuais:', vErr.message);
       if (pErr) console.warn('Aviso ao carregar salas físicas:', pErr.message);
       if (rErr) console.warn('Aviso ao carregar reservas:', rErr.message);
 
-      if (vRooms) setVirtualRooms(vRooms as VirtualMeetingRoom[]);
+      // Merge reservations and calendar events into a unified list
+      const existingReservations = (resData || []) as PhysicalRoomReservation[];
+      const dynamicReservations: PhysicalRoomReservation[] = [];
+
+      (eventsData || []).forEach((ev: any) => {
+        const alreadyLinked = existingReservations.some(
+          (r) =>
+            (r.notes && r.notes.includes(`[EVENT_ID:${ev.id}]`)) ||
+            (ev.description && ev.description.includes(`[RES_ID:${r.id}]`)) ||
+            (r.title === ev.title && r.start_time === ev.start_time)
+        );
+
+        if (!alreadyLinked) {
+          const evAttendees = (attendeesData || [])
+            .filter((a: any) => a.event_id === ev.id)
+            .map((a: any) => a.employee_id);
+
+          const isMeet =
+            ev.location &&
+            (ev.location.includes('http') ||
+              ev.location.includes('meet.jit.si') ||
+              ev.location.toLowerCase().includes('meet'));
+
+          dynamicReservations.push({
+            id: ev.id,
+            organizer_id: ev.created_by,
+            organizer: ev.creator || employees.find((e) => e.id === ev.created_by),
+            title: ev.title.replace(/^📅 Reunião:\s*/, ''),
+            description: ev.description,
+            virtual_room_url: isMeet && ev.location.startsWith('http') ? ev.location : null,
+            start_time: ev.start_time,
+            end_time:
+              ev.end_time ||
+              new Date(new Date(ev.start_time).getTime() + 60 * 60 * 1000).toISOString(),
+            status: 'confirmed',
+            attendees_count: evAttendees.length + 1,
+            attendee_ids: evAttendees,
+            meeting_type: isMeet ? 'virtual' : 'presencial',
+            meeting_minutes: ev.description,
+            check_in_status: 'pending',
+            created_at: ev.created_at || new Date().toISOString(),
+            updated_at: ev.updated_at || new Date().toISOString(),
+            notes: `[EVENT_ID:${ev.id}]`,
+          });
+        }
+      });
+
+      const unifiedReservations = [...existingReservations, ...dynamicReservations];
+      setReservations(unifiedReservations);
+
+      // Merge virtual rooms with all meetings that have Órbita Meet URLs
+      const existingVR = (vRooms || []) as VirtualMeetingRoom[];
+      const dynamicVR: VirtualMeetingRoom[] = [];
+
+      unifiedReservations.forEach((r) => {
+        if (r.virtual_room_url && r.virtual_room_url.includes('meet.jit.si/')) {
+          const slug = r.virtual_room_url
+            .split('meet.jit.si/')[1]
+            .split('#')[0]
+            .split('?')[0];
+
+          if (
+            slug &&
+            !existingVR.some((v) => v.slug === slug) &&
+            !dynamicVR.some((v) => v.slug === slug)
+          ) {
+            dynamicVR.push({
+              id: `dynamic-${slug}`,
+              name: `📅 ${r.title}`,
+              slug,
+              category: 'agenda',
+              is_permanent: false,
+              min_role_level: 'todos',
+              description: `Reunião Órbita Meet: ${r.title} (${new Date(r.start_time).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})`,
+              created_at: r.start_time,
+              updated_at: r.updated_at || r.start_time,
+            });
+          }
+        }
+      });
+
+      setVirtualRooms([...existingVR, ...dynamicVR]);
       if (pRooms) setPhysicalRooms(pRooms as PhysicalMeetingRoom[]);
-      if (resData) setReservations(resData as PhysicalRoomReservation[]);
       if (compData && compData.length > 0) {
         setCompanies(compData as Company[]);
         setPRoomForm((prev) => ({
@@ -236,7 +354,7 @@ export function MeetingRooms({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [employees]);
 
   useEffect(() => {
     loadData();
@@ -1095,6 +1213,7 @@ export function MeetingRooms({
               <span className="text-xs text-slate-400 font-medium">Categoria:</span>
               {[
                 { id: 'todos', label: 'Todas' },
+                { id: 'agenda', label: '📅 Reuniões da Agenda' },
                 { id: 'geral', label: 'Geral' },
                 { id: 'setor', label: 'Setoriais' },
                 { id: 'ti', label: 'TI & Suporte' },

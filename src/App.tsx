@@ -114,6 +114,26 @@ function App() {
   // Selected employee for Chat 1:1 deep link
   const [chatTargetEmployee, setChatTargetEmployee] = useState<Employee | null>(null);
 
+  // Selected in-app meeting room for direct in-app video conference
+  const [activeMeetingRoomData, setActiveMeetingRoomData] = useState<{
+    slug: string;
+    name: string;
+    tab?: 'virtual' | 'physical' | 'my_reservations' | 'metrics';
+  } | null>(null);
+
+  const handleOpenInAppVideoRoom = (slugOrUrl: string, title?: string) => {
+    let slug = slugOrUrl;
+    if (slugOrUrl.includes('meet.jit.si/')) {
+      slug = slugOrUrl.split('meet.jit.si/')[1].split('#')[0].split('?')[0];
+    }
+    setActiveMeetingRoomData({
+      slug,
+      name: title || 'Sala Órbita Meet',
+      tab: 'virtual',
+    });
+    setView('meetings');
+  };
+
   // Profile Edit State
   const [editName, setEditName] = useState('');
   const [editDept, setEditDept] = useState('');
@@ -742,6 +762,10 @@ function App() {
               <MeetingRooms
                 currentEmployee={currentEmployee}
                 employees={employees}
+                initialActiveSlug={activeMeetingRoomData?.slug}
+                initialActiveName={activeMeetingRoomData?.name}
+                initialTab={activeMeetingRoomData?.tab}
+                onClearInitialRoom={() => setActiveMeetingRoomData(null)}
               />
             )}
 
@@ -750,6 +774,7 @@ function App() {
                 currentEmployee={currentEmployee}
                 employees={employees}
                 initialSelectedEventId={selectedCalendarEventId}
+                onOpenVideoRoom={handleOpenInAppVideoRoom}
               />
             )}
 
@@ -792,6 +817,7 @@ function App() {
                 employees={employees}
                 initialTargetEmployee={chatTargetEmployee}
                 onResetInitialTarget={() => setChatTargetEmployee(null)}
+                onOpenVideoRoom={handleOpenInAppVideoRoom}
               />
             )}
             {view === 'employees' && (

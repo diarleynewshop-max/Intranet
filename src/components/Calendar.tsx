@@ -32,6 +32,7 @@ interface Props {
   currentEmployee: Employee | null;
   employees: Employee[];
   initialSelectedEventId?: string | null;
+  onOpenVideoRoom?: (slugOrUrl: string, title?: string) => void;
 }
 
 const GOOGLE_CLIENT_ID =
@@ -62,36 +63,40 @@ function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-// Helpers for Calendar calculation
-const WEEK_DAYS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
-
-function formatDuration(startTime: string, endTime: string | null): string {
-  if (!endTime) return '1 hora';
-  const start = new Date(startTime).getTime();
-  const end = new Date(endTime).getTime();
-  const diffMinutes = Math.max(0, Math.round((end - start) / (1000 * 60)));
-
-  if (diffMinutes < 60) return `${diffMinutes} min`;
-  const hours = Math.floor(diffMinutes / 60);
-  const minutes = diffMinutes % 60;
-  if (minutes === 0) {
-    return hours === 1 ? '1 hora' : `${hours} horas`;
-  }
-  return `${hours}h ${minutes}min`;
-}
-
-function formatTimeString(isoString: string): string {
-  const d = new Date(isoString);
-  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-}
-
-function formatDateString(isoString: string): string {
-  const d = new Date(isoString);
-  return d.toLocaleDateString('pt-BR', {
+function formatDateString(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.toLocaleDateString('pt-BR', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+  });
+}
+
+function formatTimeString(isoString: string): string {
+  const date = new Date(isoString);
+  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDuration(startTime: string, endTime?: string | null): string {
+  if (!endTime) return '60 min';
+  const start = new Date(startTime).getTime();
+  const end = new Date(endTime).getTime();
+  const mins = Math.round((end - start) / 60000);
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  const remainMins = mins % 60;
+  return remainMins > 0 ? `${hours}h ${remainMins}min` : `${hours}h`;
+}
+
+function formatDayHeader(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.toLocaleDateString('pt-BR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
   });
 }
 
@@ -102,7 +107,12 @@ function getLocalDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function Calendar({ currentEmployee, employees, initialSelectedEventId }: Props) {
+export function Calendar({
+  currentEmployee,
+  employees,
+  initialSelectedEventId,
+  onOpenVideoRoom,
+}: Props) {
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [attendeesMap, setAttendeesMap] = useState<Record<string, EventAttendee[]>>({});
   const [loading, setLoading] = useState(true);
@@ -657,6 +667,33 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
           }
         } catch (attErr) {
           console.warn('Erro ao inserir participantes:', attErr);
+        }
+
+        // Direct Mirror: Create corresponding reservation in physical_room_reservations
+        try {
+          const isMeet =
+            form.location &&
+            (form.location.startsWith('http') ||
+              form.location.includes('meet.jit.si') ||
+              form.location.toLowerCase().includes('meet'));
+
+          await supabase.from('physical_room_reservations').insert({
+            organizer_id: currentEmployee.id,
+            title: form.title.trim(),
+            description: form.description.trim() || null,
+            virtual_room_url: form.location.startsWith('http') ? form.location.trim() : null,
+            start_time: startTime.toISOString(),
+            end_time: endTime ? endTime.toISOString() : new Date(startTime.getTime() + 3600000).toISOString(),
+            status: 'confirmed',
+            attendees_count: form.selectedAttendees.length + 1,
+            attendee_ids: form.selectedAttendees,
+            meeting_type: isMeet ? 'virtual' : 'presencial',
+            meeting_minutes: form.description.trim() || null,
+            notes: `[EVENT_ID:${eventData.id}]`,
+            check_in_status: 'pending',
+          });
+        } catch (mirrorErr) {
+          console.warn('Aviso de espelhamento de reserva:', mirrorErr);
         }
 
         // Send notifications to all invited employees
@@ -1279,22 +1316,21 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                               {e.location.includes('meet.jit.si') ? 'Vídeo — Órbita Meet' : e.location}
                             </span>
                             {e.location.startsWith('http') && (
-                              <a
-                                href={
-                                  e.location.includes('meet.jit.si')
-                                    ? `${e.location}#userInfo.displayName="${encodeURIComponent(
-                                        currentEmployee?.name || 'Colaborador Órbita'
-                                      )}"`
-                                    : e.location
-                                }
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(evt) => evt.stopPropagation()}
-                                className="ml-1 px-2 py-0.5 bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white rounded-md text-[10px] font-bold border border-blue-500/40 inline-flex items-center gap-1 transition-all"
+                              <button
+                                type="button"
+                                onClick={(evt) => {
+                                  evt.stopPropagation();
+                                  if (onOpenVideoRoom && e.location) {
+                                    onOpenVideoRoom(e.location, e.title);
+                                  } else {
+                                    window.open(e.location, '_blank');
+                                  }
+                                }}
+                                className="ml-1 px-2 py-0.5 bg-blue-600/30 hover:bg-blue-600 text-blue-300 hover:text-white rounded-md text-[10px] font-bold border border-blue-500/40 inline-flex items-center gap-1 transition-all cursor-pointer"
                               >
                                 <Video className="w-3 h-3" />
                                 Entrar no Meet
-                              </a>
+                              </button>
                             )}
                           </span>
                         )}
@@ -1493,21 +1529,27 @@ export function Calendar({ currentEmployee, employees, initialSelectedEventId }:
                             <span className="font-medium truncate">{ev.location}</span>
                           </div>
                           {ev.location.startsWith('http') && (
-                            <a
-                              href={
-                                ev.location.includes('meet.jit.si')
-                                  ? `${ev.location}#userInfo.displayName="${encodeURIComponent(
-                                      currentEmployee?.name || 'Colaborador Órbita'
-                                    )}"`
-                                  : ev.location
-                              }
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onOpenVideoRoom && ev.location) {
+                                  onOpenVideoRoom(ev.location, ev.title);
+                                } else {
+                                  window.open(
+                                    ev.location.includes('meet.jit.si')
+                                      ? `${ev.location}#userInfo.displayName="${encodeURIComponent(
+                                          currentEmployee?.name || 'Colaborador Órbita'
+                                        )}"`
+                                      : ev.location,
+                                    '_blank'
+                                  );
+                                }
+                              }}
                               className="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/30 flex items-center justify-center gap-1.5 transition-all shrink-0 cursor-pointer"
                             >
                               <Video className="w-3.5 h-3.5" />
                               Entrar no Órbita Meet
-                            </a>
+                            </button>
                           )}
                         </div>
                       )}

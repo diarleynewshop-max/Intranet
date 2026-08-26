@@ -45,6 +45,7 @@ interface Props {
   employees: Employee[];
   initialTargetEmployee?: Employee | null;
   onResetInitialTarget?: () => void;
+  onOpenVideoRoom?: (slugOrUrl: string, title?: string) => void;
 }
 
 const QUICK_EMOJIS = ['👍', '👏', '🎉', '❤️', '🚀', '🔥', '✅', '🙌'];
@@ -54,6 +55,7 @@ export function Chat({
   employees,
   initialTargetEmployee,
   onResetInitialTarget,
+  onOpenVideoRoom,
 }: Props) {
   const [groups, setGroups] = useState<ChatGroup[]>([]);
   const [allMembers, setAllMembers] = useState<ChatGroupMember[]>([]);
@@ -1220,15 +1222,20 @@ export function Chat({
                               {/* Action Buttons */}
                               <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#172545]">
                                 {m.metadata.virtual_room_url && (
-                                  <a
-                                    href={m.metadata.virtual_room_url}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (onOpenVideoRoom) {
+                                        onOpenVideoRoom(m.metadata.virtual_room_url, m.metadata.title);
+                                      } else {
+                                        window.open(m.metadata.virtual_room_url, '_blank');
+                                      }
+                                    }}
                                     className="flex-1 py-1.5 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/30 transition-all cursor-pointer"
                                   >
                                     <Video className="w-3.5 h-3.5" />
                                     Entrar no Meet
-                                  </a>
+                                  </button>
                                 )}
 
                                 <button
