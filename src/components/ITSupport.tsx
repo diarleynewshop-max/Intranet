@@ -1098,11 +1098,11 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                       hasActiveTerm
                         ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 flex items-center gap-1'
-                        : asset.status === 'em_uso'
+                        : isShared && asset.status === 'em_uso'
                         ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                        : asset.status === 'disponivel'
-                        ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
-                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                        : asset.status === 'manutencao'
+                        ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                        : 'bg-blue-500/10 text-blue-400 border border-blue-500/30'
                     }`}
                   >
                     {hasActiveTerm ? (
@@ -1110,12 +1110,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                         <ShieldCheck className="w-3 h-3" />
                         <span>Em Uso (Termo Assinado)</span>
                       </>
-                    ) : asset.status === 'em_uso' ? (
-                      'Em Uso'
-                    ) : asset.status === 'disponivel' ? (
-                      'Disponível'
-                    ) : (
+                    ) : isShared && asset.status === 'em_uso' ? (
+                      'Em Uso (Pool)'
+                    ) : asset.status === 'manutencao' ? (
                       'Manutenção'
+                    ) : (
+                      'Disponível'
                     )}
                   </span>
                 </div>
