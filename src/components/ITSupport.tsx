@@ -31,6 +31,7 @@ import {
   type ItAsset,
   type ItSystemStatus,
   type ItAssetCustodyTerm,
+  type ItAssetCustodyCycle,
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
 import { AssetCustodyModal, AssetTermActions } from './AssetCustodyModal';
@@ -140,8 +141,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
   const [newAssetCompany, setNewAssetCompany] = useState('');
   const [savingAsset, setSavingAsset] = useState(false);
   const [assetTerms, setAssetTerms] = useState<ItAssetCustodyTerm[]>([]);
+  const [custodyCycles, setCustodyCycles] = useState<ItAssetCustodyCycle[]>([]);
   const [custodyAsset, setCustodyAsset] = useState<ItAsset | null>(null);
-  const [returningTerm, setReturningTerm] = useState<ItAssetCustodyTerm | null>(null);
+  const [selectedCustodyCycle, setSelectedCustodyCycle] = useState<ItAssetCustodyCycle | null>(null);
 
   // Status Page State
   const [systemStatuses, setSystemStatuses] = useState<ItSystemStatus[]>([]);
@@ -162,6 +164,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
         { data: assetsData },
         { data: statusData },
         { data: termsData },
+        { data: cyclesData },
       ] = await Promise.all([
         supabase
           .from('it_tickets')
@@ -174,6 +177,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           .order('created_at', { ascending: false }),
         supabase.from('it_system_status').select('*').order('category'),
         supabase.from('it_asset_custody_terms').select('*, asset:it_assets(*), issuer:employees!issuer_employee_id(*)').order('created_at', { ascending: false }),
+        supabase.from('it_asset_custody_cycles').select('*').order('created_at', { ascending: false }),
       ]);
 
       const loadedCompanies = (companiesData || []) as Company[];
@@ -193,6 +197,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
         );
       }
       if (termsData) setAssetTerms(termsData as ItAssetCustodyTerm[]);
+      if (cyclesData) setCustodyCycles(cyclesData as ItAssetCustodyCycle[]);
       if (statusData && statusData.length > 0) {
         setSystemStatuses(statusData as ItSystemStatus[]);
       } else {
@@ -576,11 +581,32 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
     }
   };
 
+  const activeCycleByAsset = useMemo(() => {
+    const map = new Map<string, ItAssetCustodyCycle>();
+    custodyCycles
+      .filter((cycle) => cycle.status === 'em_posse')
+      .forEach((cycle) => map.set(cycle.asset_id, cycle));
+    return map;
+  }, [custodyCycles]);
+
+  const termById = useMemo(() => {
+    const map = new Map<string, ItAssetCustodyTerm>();
+    assetTerms.forEach((term) => map.set(term.id, term));
+    return map;
+  }, [assetTerms]);
+
   const activeTermByAsset = useMemo(() => {
     const terms = new Map<string, ItAssetCustodyTerm>();
-    assetTerms.filter((term) => term.kind === 'entrega' && term.status === 'assinado').forEach((term) => terms.set(term.asset_id, term));
+    for (const [assetId, cycle] of activeCycleByAsset.entries()) {
+      if (cycle.delivery_term_id) {
+        const deliveryTerm = termById.get(cycle.delivery_term_id);
+        if (deliveryTerm) {
+          terms.set(assetId, deliveryTerm);
+        }
+      }
+    }
     return terms;
-  }, [assetTerms]);
+  }, [activeCycleByAsset, termById]);
 
   // Status Page counters
   const openTicketsCount = tickets.filter((t) => t.status === 'aberto' || t.status === 'em_atendimento').length;
@@ -968,8 +994,10 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredAssets.map((asset) => {
+              const activeCycle = activeCycleByAsset.get(asset.id);
               const activeTerm = activeTermByAsset.get(asset.id);
               const isShared = asset.allocation_type === 'compartilhado';
+              const hasActiveTerm = Boolean(activeCycle && activeTerm && asset.status === 'em_uso');
 
               return (
               <div
@@ -990,7 +1018,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                         <span className="text-[11px] font-mono font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
                           {asset.asset_tag}
                         </span>
-                        {canManageIT && !activeTerm ? (
+                        {canManageIT && !hasActiveTerm ? (
                           <button
                             type="button"
                             onClick={() => handleToggleAssetAllocation(asset)}
@@ -1056,7 +1084,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                   )}
                   <div className="flex justify-between items-center text-slate-400">
                     <span>Loja / Filial:</span>
-                    {canManageIT && !activeTerm ? (
+                    {canManageIT && !hasActiveTerm ? (
                       <select
                         value={asset.company_id || ''}
                         onChange={(e) => handleChangeAssetCompany(asset, e.target.value)}
@@ -1096,16 +1124,16 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                         </button>
                       </div>
                     ) : (
-                      activeTerm ? (
+                      hasActiveTerm ? (
                         <>
-                          <span className="text-[11px] font-semibold text-emerald-300 truncate max-w-[130px]">
-                            {activeTerm.recipient_name}
+                          <span className="text-[11px] font-semibold text-emerald-300 truncate max-w-[130px]" title={activeCycle?.recipient_name || activeTerm?.recipient_name}>
+                            {activeCycle?.recipient_name || activeTerm?.recipient_name}
                           </span>
                           <div className="flex items-center gap-2">
-                            <AssetTermActions term={activeTerm} />
+                            {activeTerm && <AssetTermActions term={activeTerm} />}
                             <button
-                              onClick={() => { setCustodyAsset(asset); setReturningTerm(activeTerm); }}
-                              className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white"
+                              onClick={() => { setCustodyAsset(asset); setSelectedCustodyCycle(activeCycle || null); }}
+                              className="rounded-lg bg-amber-600 hover:bg-amber-500 px-3 py-2 text-xs font-bold text-white transition-all cursor-pointer"
                             >
                               Devolver
                             </button>
@@ -1114,7 +1142,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       ) : (
                         <div className="w-full flex items-center gap-2">
                           <button
-                            onClick={() => { setCustodyAsset(asset); setReturningTerm(null); }}
+                            onClick={() => { setCustodyAsset(asset); setSelectedCustodyCycle(null); }}
                             disabled={asset.status === 'manutencao' || asset.status === 'descartado'}
                             className="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-bold text-white disabled:opacity-40 transition-all cursor-pointer"
                           >
@@ -1683,9 +1711,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           asset={custodyAsset}
           currentEmployee={currentEmployee}
           employees={employees}
-          previousTerm={returningTerm}
-          onClose={() => { setCustodyAsset(null); setReturningTerm(null); }}
-          onDone={() => { setCustodyAsset(null); setReturningTerm(null); loadData(); alert('Termo assinado, armazenado e pronto para impressão em PDF.'); }}
+          custodyCycle={selectedCustodyCycle}
+          onClose={() => { setCustodyAsset(null); setSelectedCustodyCycle(null); }}
+          onDone={() => { setCustodyAsset(null); setSelectedCustodyCycle(null); loadData(); alert('Termo assinado, armazenado e pronto para impressão em PDF.'); }}
         />
       )}
     </div>
