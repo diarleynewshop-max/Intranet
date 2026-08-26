@@ -139,6 +139,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
   const [newAssetModel, setNewAssetModel] = useState('');
   const [newAssetSerial, setNewAssetSerial] = useState('');
   const [newAssetCompany, setNewAssetCompany] = useState('');
+  const [newAssetAssignedTo, setNewAssetAssignedTo] = useState('');
   const [savingAsset, setSavingAsset] = useState(false);
   const [assetTerms, setAssetTerms] = useState<ItAssetCustodyTerm[]>([]);
   const [custodyCycles, setCustodyCycles] = useState<ItAssetCustodyCycle[]>([]);
@@ -459,6 +460,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
         return;
       }
 
+      const selectedAssignedEmp = employees.find((e) => e.id === newAssetAssignedTo) || null;
+      const initialStatus = newAssetAssignedTo ? 'em_uso' : 'disponivel';
+
       const { data, error } = await supabase
         .from('it_assets')
         .insert({
@@ -468,22 +472,30 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           allocation_type: newAssetAllocation,
           brand_model: newAssetModel.trim() || null,
           serial_number: newAssetSerial.trim() || null,
-          assigned_to: null,
+          assigned_to: newAssetAssignedTo || null,
           company_id: newAssetCompany,
-          status: 'disponivel',
+          status: initialStatus,
         })
         .select('*')
         .single();
 
       if (error) throw error;
 
-      setAssets((prev) => [{ ...(data as ItAsset), assigned_employee: null, company: selectedCompany }, ...prev]);
+      setAssets((prev) => [
+        {
+          ...(data as ItAsset),
+          assigned_employee: selectedAssignedEmp,
+          company: selectedCompany,
+        },
+        ...prev,
+      ]);
       setShowNewAssetModal(false);
       setNewAssetTag('');
       setNewAssetName('');
       setNewAssetModel('');
       setNewAssetSerial('');
       setNewAssetCompany('');
+      setNewAssetAssignedTo('');
       setNewAssetAllocation('fixo');
       alert('Ativo de TI cadastrado com sucesso!');
     } catch (err: any) {
@@ -552,6 +564,33 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
     } catch (err: any) {
       console.error('Erro ao alternar alocação do ativo:', err);
       alert('Erro ao alterar alocação: ' + (err.message || 'Falha no banco de dados.'));
+    }
+  };
+
+  const handleChangeAssetOwner = async (asset: ItAsset, newEmployeeId: string) => {
+    try {
+      const selectedEmp = employees.find((e) => e.id === newEmployeeId) || null;
+      const nextStatus = newEmployeeId ? 'em_uso' : 'disponivel';
+      const { error } = await supabase
+        .from('it_assets')
+        .update({
+          assigned_to: newEmployeeId || null,
+          status: nextStatus,
+        })
+        .eq('id', asset.id);
+      if (error) throw error;
+
+      setAssets((prev) =>
+        prev.map((a) =>
+          a.id === asset.id
+            ? { ...a, assigned_to: newEmployeeId || null, assigned_employee: selectedEmp, status: nextStatus }
+            : a
+        )
+      );
+      alert(`Dono/Titular de "${asset.name}" definido como: ${selectedEmp ? selectedEmp.name : 'Sem titular (Disponível)'}`);
+    } catch (err: any) {
+      console.error('Erro ao atualizar dono do ativo:', err);
+      alert('Erro ao atualizar dono/titular: ' + (err.message || 'Falha no banco de dados.'));
     }
   };
 
@@ -1068,11 +1107,26 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     <span>Nº Série:</span>
                     <span className="text-slate-200 font-mono">{asset.serial_number || 'N/D'}</span>
                   </div>
-                  <div className="flex justify-between text-slate-400">
-                    <span>Alocação:</span>
-                    <span className={`font-semibold ${isShared ? 'text-emerald-300' : 'text-blue-300'}`}>
-                      {isShared ? 'Pool Diário / Rotativo' : (asset.assigned_employee ? asset.assigned_employee.name : 'Disponível / Sem vínculo')}
-                    </span>
+                  <div className="flex justify-between items-center text-slate-400">
+                    <span>Dono / Titular:</span>
+                    {canManageIT && !hasActiveTerm && !isShared ? (
+                      <select
+                        value={asset.assigned_to || ''}
+                        onChange={(e) => handleChangeAssetOwner(asset, e.target.value)}
+                        className="bg-[#070d1e] border border-[#1e2d54] text-xs text-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-500 max-w-[170px]"
+                      >
+                        <option value="">Sem titular / Livre</option>
+                        {employees.map((emp) => (
+                          <option key={emp.id} value={emp.id}>
+                            {emp.name} ({emp.role})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className={`font-semibold ${isShared ? 'text-emerald-300' : (asset.assigned_employee ? 'text-blue-300' : 'text-slate-400')}`}>
+                        {isShared ? 'Pool Diário / Rotativo' : (asset.assigned_employee ? asset.assigned_employee.name : 'Disponível / Sem vínculo')}
+                      </span>
+                    )}
                   </div>
                   {isShared && asset.last_used_by && (
                     <div className="flex justify-between text-slate-400 pt-1 border-t border-[#172545]">
@@ -1584,7 +1638,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       <span>🔒 Fixo / Individual</span>
                     </div>
                     <p className="text-[10px] text-slate-400 mt-1">
-                      Equipamento exclusivo de 1 colaborador. Requer <strong>Termo de Custódia formal</strong> assinado.
+                      Equipamento exclusivo de 1 colaborador.
                     </p>
                   </button>
 
@@ -1601,7 +1655,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       <span>🔄 Compartilhado / Diário</span>
                     </div>
                     <p className="text-[10px] text-slate-400 mt-1">
-                      Celulares do estoque, coletores e notebooks de bancada. Opera no <strong>Balcão de Retirada Diária</strong>.
+                      Celulares, coletores e notebooks do Pool de Retirada Diária.
                     </p>
                   </button>
                 </div>
@@ -1620,9 +1674,30 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 </select>
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Dono / Colaborador Titular (Opcional)
+                </label>
+                <select
+                  value={newAssetAssignedTo}
+                  onChange={(e) => setNewAssetAssignedTo(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+                >
+                  <option value="">Sem titular fixo (Disponível no estoque/base)</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name} ({emp.role} {emp.company_id ? `• ${companies.find((c) => c.id === emp.company_id)?.name || ''}` : ''})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Defina quem é o colaborador titular/proprietário deste equipamento desde o cadastro.
+                </p>
+              </div>
+
               <div className="rounded-xl border border-blue-500/25 bg-blue-950/20 p-3 text-xs text-blue-100">
                 {newAssetAllocation === 'fixo' ? (
-                  <>Itens <strong>Fixos</strong> são vinculados através da opção <em>Entregar e gerar termo</em> com fotos e assinatura presencial.</>
+                  <>Itens <strong>Fixos</strong> são vinculados diretamente ao colaborador titular ou através de termo formal.</>
                 ) : (
                   <>Itens <strong>Compartilhados</strong> ficam disponíveis no <em>Balcão de Retirada Diária</em> para a equipe pegar e devolver diariamente sem burocracia.</>
                 )}

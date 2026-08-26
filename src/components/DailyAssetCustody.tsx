@@ -135,6 +135,7 @@ export function DailyAssetCustody({
             ...a,
             company: a.company_id ? companyById.get(a.company_id) || null : null,
             current_company: a.current_company_id ? companyById.get(a.current_company_id) || null : null,
+            assigned_employee: a.assigned_to ? employeeById.get(a.assigned_to) || null : null,
           },
         ])
       );
@@ -694,6 +695,11 @@ export function DailyAssetCustody({
                             <span className="text-[10px] font-medium text-slate-300 bg-[#070d1e] px-2 py-0.5 rounded-md border border-[#1e2d54] inline-flex items-center gap-1">
                               🏢 {assetCompany?.name || 'Loja não definida'}
                             </span>
+                            {checkout.asset?.assigned_employee && (
+                              <span className="text-[10px] font-medium text-blue-300 bg-blue-500/10 px-2 py-0.5 rounded-md border border-blue-500/20 inline-flex items-center gap-1">
+                                👤 Dono: {checkout.asset.assigned_employee.name}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -798,11 +804,11 @@ export function DailyAssetCustody({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <Package className="w-4 h-4 text-emerald-400" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                   Equipamentos Compartilhados Disponíveis na Base ({availableSharedAssets.length})
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Prontos para serem retirados por qualquer colaborador no início do expediente.
+                  Itens prontos para entrega rápida sem necessidade de assinatura individual.
                 </p>
               </div>
             </div>
@@ -878,6 +884,11 @@ export function DailyAssetCustody({
                             <span className="text-[10px] text-slate-300 bg-[#070d1e] px-1.5 py-0.5 rounded border border-[#1e2d54]">
                               🏢 {asset.company?.name || companies.find((c) => c.id === asset.company_id)?.name || 'Sem loja'}
                             </span>
+                            {asset.assigned_employee && (
+                              <span className="text-[10px] font-medium text-blue-300 bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20">
+                                👤 {asset.assigned_employee.name}
+                              </span>
+                            )}
                           </div>
                           <h5 className="text-xs font-bold text-white truncate mt-1">{asset.name}</h5>
                         </div>
