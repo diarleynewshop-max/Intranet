@@ -26,6 +26,16 @@ import {
   Sparkles,
   PhoneCall,
   Laptop,
+  Coffee,
+  Download,
+  Tablet,
+  Share2,
+  BarChart3,
+  Timer,
+  UserPlus,
+  UserCheck,
+  Radio,
+  FileText,
 } from 'lucide-react';
 import {
   supabase,
@@ -34,13 +44,13 @@ import {
   type VirtualMeetingRoom,
   type PhysicalMeetingRoom,
   type PhysicalRoomReservation,
+  type ExternalGuest,
   roleLabels,
   roleColors,
 } from '@/lib/supabase';
 import {
   hasPermission,
   canAccessMeetingRoom,
-  roleHierarchyScore,
 } from '@/lib/permissions';
 
 interface MeetingRoomsProps {
@@ -49,7 +59,7 @@ interface MeetingRoomsProps {
   companies?: Company[];
 }
 
-type TabType = 'virtual' | 'physical' | 'my_reservations';
+type TabType = 'virtual' | 'physical' | 'my_reservations' | 'metrics';
 
 const AMENITY_ICONS: Record<string, { label: string; icon: typeof Tv }> = {
   tv: { label: 'Smart TV', icon: Tv },
@@ -77,6 +87,10 @@ export function MeetingRooms({
   // Active Video Call State (Órbita Meet)
   const [activeVideoRoom, setActiveVideoRoom] = useState<VirtualMeetingRoom | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Door Display (Totem / Tablet Mode) State
+  const [activeDoorRoom, setActiveDoorRoom] = useState<PhysicalMeetingRoom | null>(null);
+  const [currentTime, setCurrentTime] = useState(new Date());
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -110,7 +124,7 @@ export function MeetingRooms({
     min_role_level: 'todos',
   });
 
-  // Form States - Reserva
+  // Form States - Reserva Avançada
   const [resForm, setResForm] = useState({
     room_id: '',
     title: '',
@@ -119,14 +133,34 @@ export function MeetingRooms({
     start_time: '09:00',
     end_time: '10:00',
     attendees_count: 2,
+    attendee_ids: [] as string[],
+    external_guests: [] as ExternalGuest[],
     requires_it_support: false,
+    it_support_notes: '',
+    requires_coffee_break: false,
+    coffee_break_notes: '',
+    generate_virtual_room: true,
     notes: '',
   });
+
+  // Temporary state for adding an external guest
+  const [tempGuest, setTempGuest] = useState<ExternalGuest>({
+    name: '',
+    document: '',
+    company: '',
+  });
+  const [attendeeSearch, setAttendeeSearch] = useState('');
 
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const canManage = hasPermission(currentEmployee?.role, 'manage_meeting_rooms');
+
+  // Live timer for Door Display and status calculations
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Load Data
   const loadData = useCallback(async () => {
@@ -342,21 +376,57 @@ export function MeetingRooms({
 
   // Open Reservation Modal for a specific room
   const handleOpenReservation = (room?: PhysicalMeetingRoom) => {
-    if (room) {
-      setSelectedPhysicalRoom(room);
+    const targetRoom = room || physicalRooms[0];
+    if (targetRoom) {
+      setSelectedPhysicalRoom(targetRoom);
       setResForm((prev) => ({
         ...prev,
-        room_id: room.id,
-      }));
-    } else if (physicalRooms.length > 0) {
-      setSelectedPhysicalRoom(physicalRooms[0]);
-      setResForm((prev) => ({
-        ...prev,
-        room_id: physicalRooms[0].id,
+        room_id: targetRoom.id,
       }));
     }
     setFormError(null);
     setShowReservationModal(true);
+  };
+
+  // Toggle Attendee in Reservation Form
+  const handleToggleAttendee = (empId: string) => {
+    setResForm((prev) => {
+      const exists = prev.attendee_ids.includes(empId);
+      const nextIds = exists
+        ? prev.attendee_ids.filter((id) => id !== empId)
+        : [...prev.attendee_ids, empId];
+      return {
+        ...prev,
+        attendee_ids: nextIds,
+        attendees_count: Math.max(1, nextIds.length + 1 + prev.external_guests.length),
+      };
+    });
+  };
+
+  // Add External Guest
+  const handleAddExternalGuest = () => {
+    if (!tempGuest.name.trim()) return;
+    setResForm((prev) => {
+      const nextGuests = [...prev.external_guests, { ...tempGuest, name: tempGuest.name.trim() }];
+      return {
+        ...prev,
+        external_guests: nextGuests,
+        attendees_count: Math.max(1, prev.attendee_ids.length + 1 + nextGuests.length),
+      };
+    });
+    setTempGuest({ name: '', document: '', company: '' });
+  };
+
+  // Remove External Guest
+  const handleRemoveExternalGuest = (index: number) => {
+    setResForm((prev) => {
+      const nextGuests = prev.external_guests.filter((_, i) => i !== index);
+      return {
+        ...prev,
+        external_guests: nextGuests,
+        attendees_count: Math.max(1, prev.attendee_ids.length + 1 + nextGuests.length),
+      };
+    });
   };
 
   // Submit Room Reservation
@@ -409,23 +479,56 @@ export function MeetingRooms({
     setFormError(null);
 
     try {
-      const { error } = await supabase.from('physical_room_reservations').insert([
-        {
-          room_id: resForm.room_id,
-          company_id: room.company_id,
-          organizer_id: currentEmployee.id,
-          title: resForm.title.trim(),
-          description: resForm.description.trim() || null,
-          start_time: startDateTime.toISOString(),
-          end_time: endDateTime.toISOString(),
-          status: 'confirmed',
-          attendees_count: Number(resForm.attendees_count) || 1,
-          requires_it_support: resForm.requires_it_support,
-          notes: resForm.notes.trim() || null,
-        },
-      ]);
+      const virtualRoomUrl = resForm.generate_virtual_room
+        ? `https://meet.jit.si/orbita-reuniao-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`
+        : null;
+
+      const { data: newRes, error } = await supabase
+        .from('physical_room_reservations')
+        .insert([
+          {
+            room_id: resForm.room_id,
+            company_id: room.company_id,
+            organizer_id: currentEmployee.id,
+            title: resForm.title.trim(),
+            description: resForm.description.trim() || null,
+            start_time: startDateTime.toISOString(),
+            end_time: endDateTime.toISOString(),
+            status: 'confirmed',
+            attendees_count: Number(resForm.attendees_count) || 1,
+            attendee_ids: resForm.attendee_ids,
+            external_guests: resForm.external_guests,
+            requires_it_support: resForm.requires_it_support,
+            it_support_notes: resForm.it_support_notes.trim() || null,
+            requires_coffee_break: resForm.requires_coffee_break,
+            coffee_break_notes: resForm.coffee_break_notes.trim() || null,
+            virtual_room_url: virtualRoomUrl,
+            notes: resForm.notes.trim() || null,
+            check_in_status: 'pending',
+          },
+        ])
+        .select('*')
+        .single();
 
       if (error) throw error;
+
+      // In-app notifications to invitees
+      if (resForm.attendee_ids.length > 0) {
+        const notifInserts = resForm.attendee_ids
+          .filter((id) => id !== currentEmployee.id)
+          .map((empId) => ({
+            employee_id: empId,
+            title: `📅 Convite de Reunião: ${resForm.title.trim()}`,
+            message: `${currentEmployee.name} convidou você para a reunião "${resForm.title.trim()}" na ${room.name} em ${new Date(startDateTime).toLocaleDateString('pt-BR')} às ${resForm.start_time}.`,
+            type: 'meeting',
+            link: '/meeting-rooms',
+            read: false,
+          }));
+
+        if (notifInserts.length > 0) {
+          await supabase.from('notifications').insert(notifInserts);
+        }
+      }
 
       setShowReservationModal(false);
       setResForm({
@@ -436,15 +539,76 @@ export function MeetingRooms({
         start_time: '09:00',
         end_time: '10:00',
         attendees_count: 2,
+        attendee_ids: [],
+        external_guests: [],
         requires_it_support: false,
+        it_support_notes: '',
+        requires_coffee_break: false,
+        coffee_break_notes: '',
+        generate_virtual_room: true,
         notes: '',
       });
       await loadData();
-      alert('Reserva de sala confirmada com sucesso!');
+      alert('Reserva de sala confirmada com sucesso! Convites enviados para os participantes.');
     } catch (err: any) {
       setFormError(err.message || 'Erro ao realizar reserva.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Check-in Handler
+  const handleCheckIn = async (reservation: PhysicalRoomReservation) => {
+    try {
+      const now = new Date().toISOString();
+      const { error } = await supabase
+        .from('physical_room_reservations')
+        .update({
+          checked_in_at: now,
+          check_in_status: 'checked_in',
+        })
+        .eq('id', reservation.id);
+
+      if (error) throw error;
+      await loadData();
+      alert('Check-in presencial confirmado com sucesso! A sala está oficializada em uso.');
+    } catch (err: any) {
+      alert('Erro ao realizar check-in: ' + err.message);
+    }
+  };
+
+  // Quick Book from Door Display / Tablet
+  const handleQuickBookDoor = async (room: PhysicalMeetingRoom, durationMinutes: number) => {
+    if (!currentEmployee) {
+      alert('Faça login no sistema para realizar uma reserva rápida.');
+      return;
+    }
+
+    const now = new Date();
+    const end = new Date(now.getTime() + durationMinutes * 60000);
+
+    try {
+      const { error } = await supabase.from('physical_room_reservations').insert([
+        {
+          room_id: room.id,
+          company_id: room.company_id,
+          organizer_id: currentEmployee.id,
+          title: `Reunião Rápida (${currentEmployee.name})`,
+          description: `Reserva express de ${durationMinutes} min iniciada direto pelo Display de Porta.`,
+          start_time: now.toISOString(),
+          end_time: end.toISOString(),
+          status: 'confirmed',
+          attendees_count: 2,
+          checked_in_at: now.toISOString(),
+          check_in_status: 'checked_in',
+        },
+      ]);
+
+      if (error) throw error;
+      await loadData();
+      alert(`Sala "${room.name}" reservada com sucesso por ${durationMinutes} minutos!`);
+    } catch (err: any) {
+      alert('Não foi possível reservar: ' + (err.message || 'Conflito de horário com outra reunião.'));
     }
   };
 
@@ -462,6 +626,90 @@ export function MeetingRooms({
     } catch (err: any) {
       alert('Erro ao cancelar reserva: ' + err.message);
     }
+  };
+
+  // Conclude Meeting Early (Liberar Sala)
+  const handleConcludeEarly = async (resId: string) => {
+    if (!confirm('Deseja encerrar esta reunião agora e liberar a sala para outros colaboradores?')) return;
+    try {
+      const now = new Date().toISOString();
+      const { error } = await supabase
+        .from('physical_room_reservations')
+        .update({
+          end_time: now,
+          status: 'completed',
+          check_in_status: 'completed',
+        })
+        .eq('id', resId);
+
+      if (error) throw error;
+      await loadData();
+      alert('Reunião finalizada com sucesso! A sala já está livre.');
+    } catch (err: any) {
+      alert('Erro ao finalizar reunião: ' + err.message);
+    }
+  };
+
+  // Export to .ics (Google Calendar, Outlook, Apple Calendar)
+  const handleExportICS = (res: PhysicalRoomReservation) => {
+    const formatICSDate = (d: Date) =>
+      d.toISOString().replace(/-|:|\.\d\d\d/g, '');
+
+    const start = formatICSDate(new Date(res.start_time));
+    const end = formatICSDate(new Date(res.end_time));
+    const icsContent = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Órbita Intranet//Salas de Reunião//PT',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:orbita-meeting-${res.id}@orbita.com`,
+      `SUMMARY:${res.title}`,
+      `DESCRIPTION:${(res.description || 'Reunião agendada via Órbita Intranet').replace(/\n/g, '\\n')}${
+        res.virtual_room_url ? `\\n\\nLink Vídeo Híbrido: ${res.virtual_room_url}` : ''
+      }`,
+      `LOCATION:${res.room?.name || 'Sala de Reunião'} - ${res.company?.name || 'Matriz'} (${res.room?.location_details || ''})`,
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
+      'STATUS:CONFIRMED',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `reuniao-${res.title.toLowerCase().replace(/[^a-z0-9]/g, '-')}.ics`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Copy Formatted Invitation for WhatsApp / Teams
+  const handleCopyFormattedInvite = (res: PhysicalRoomReservation) => {
+    const sDate = new Date(res.start_time);
+    const eDate = new Date(res.end_time);
+    const text = [
+      `📅 *CONVITE DE REUNIÃO — ÓRBITA*`,
+      `📌 *Assunto:* ${res.title}`,
+      `🏢 *Local:* ${res.room?.name || 'Sala de Reunião'} (${res.company?.name || 'Filial'})`,
+      res.room?.location_details ? `📍 *Localização:* ${res.room.location_details}` : null,
+      `🗓️ *Data:* ${sDate.toLocaleDateString('pt-BR')}`,
+      `⏰ *Horário:* ${sDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} às ${eDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
+      `👤 *Organizador:* ${res.organizer?.name || 'Colaborador'}`,
+      res.attendees_count ? `👥 *Participantes esperados:* ${res.attendees_count}` : null,
+      res.virtual_room_url ? `💻 *Link Vídeo Híbrido (Órbita Meet):* ${res.virtual_room_url}` : null,
+      res.requires_coffee_break ? `☕ *Coffee Break:* Solicitado` : null,
+      res.description ? `📝 *Pauta:* ${res.description}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    navigator.clipboard.writeText(text);
+    alert('Convite formatado copiado! Você pode colar no WhatsApp, E-mail ou Teams.');
   };
 
   // Filtered Virtual Rooms
@@ -488,10 +736,14 @@ export function MeetingRooms({
     });
   }, [physicalRooms, selectedCompanyId, searchQuery]);
 
-  // User's Reservations
+  // User's Reservations (Organized by me or where I am an attendee)
   const myReservations = useMemo(() => {
     if (!currentEmployee) return [];
-    return reservations.filter((res) => res.organizer_id === currentEmployee.id);
+    return reservations.filter(
+      (res) =>
+        res.organizer_id === currentEmployee.id ||
+        (res.attendee_ids && res.attendee_ids.includes(currentEmployee.id))
+    );
   }, [reservations, currentEmployee]);
 
   // Today's Reservations for active date
@@ -501,6 +753,65 @@ export function MeetingRooms({
       return resDate === selectedDate && res.status !== 'cancelled';
     });
   }, [reservations, selectedDate]);
+
+  // Active meeting for a room right now
+  const getCurrentMeetingForRoom = useCallback(
+    (roomId: string) => {
+      const now = currentTime.getTime();
+      return reservations.find((res) => {
+        if (res.room_id !== roomId || res.status === 'cancelled' || res.status === 'completed')
+          return false;
+        const start = new Date(res.start_time).getTime();
+        const end = new Date(res.end_time).getTime();
+        return now >= start && now < end;
+      });
+    },
+    [reservations, currentTime]
+  );
+
+  // Next meeting for a room today
+  const getNextMeetingForRoom = useCallback(
+    (roomId: string) => {
+      const now = currentTime.getTime();
+      return reservations.find((res) => {
+        if (res.room_id !== roomId || res.status === 'cancelled' || res.status === 'completed')
+          return false;
+        const start = new Date(res.start_time).getTime();
+        return start > now;
+      });
+    },
+    [reservations, currentTime]
+  );
+
+  // Metrics calculation
+  const metrics = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todayRes = reservations.filter(
+      (r) => r.start_time.startsWith(todayStr) && r.status !== 'cancelled'
+    );
+    const confirmedCount = todayRes.length;
+    const coffeeCount = todayRes.filter((r) => r.requires_coffee_break).length;
+    const itSupportCount = todayRes.filter((r) => r.requires_it_support).length;
+    const hybridCount = todayRes.filter((r) => r.virtual_room_url).length;
+
+    // Total hours today
+    let totalMinutes = 0;
+    todayRes.forEach((r) => {
+      const s = new Date(r.start_time).getTime();
+      const e = new Date(r.end_time).getTime();
+      totalMinutes += Math.max(0, (e - s) / 60000);
+    });
+
+    const totalHours = (totalMinutes / 60).toFixed(1);
+
+    return {
+      confirmedCount,
+      coffeeCount,
+      itSupportCount,
+      hybridCount,
+      totalHours,
+    };
+  }, [reservations]);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -522,7 +833,7 @@ export function MeetingRooms({
                 </span>
               </div>
               <p className="text-sm text-slate-400 mt-1">
-                Videoconferências corporativas em tempo real e agendamento inteligente de salas físicas.
+                Videoconferências corporativas, reservas físicas inteligentes, display de porta e apoio de copa/TI.
               </p>
             </div>
           </div>
@@ -531,7 +842,7 @@ export function MeetingRooms({
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={handleStartInstantMeeting}
-              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-900/30 transition-all hover:scale-[1.02]"
+              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-900/30 transition-all hover:scale-[1.02] cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               Reunião Instantânea
@@ -539,7 +850,7 @@ export function MeetingRooms({
 
             <button
               onClick={() => handleOpenReservation()}
-              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-900/30 transition-all hover:scale-[1.02]"
+              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-900/30 transition-all hover:scale-[1.02] cursor-pointer"
             >
               <CalendarCheck className="w-4 h-4" />
               Reservar Sala Física
@@ -549,7 +860,7 @@ export function MeetingRooms({
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setShowCreateVirtualModal(true)}
-                  className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 transition"
+                  className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 transition cursor-pointer"
                   title="Criar nova sala virtual permanente"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -557,7 +868,7 @@ export function MeetingRooms({
                 </button>
                 <button
                   onClick={() => setShowCreatePhysicalModal(true)}
-                  className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 transition"
+                  className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 transition cursor-pointer"
                   title="Cadastrar nova sala física de reunião"
                 >
                   <Building2 className="w-3.5 h-3.5" />
@@ -569,10 +880,10 @@ export function MeetingRooms({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 mt-6 pt-4 border-t border-slate-800/80">
+        <div className="flex flex-wrap items-center gap-2 mt-6 pt-4 border-t border-slate-800/80">
           <button
             onClick={() => setActiveTab('virtual')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
               activeTab === 'virtual'
                 ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -587,7 +898,7 @@ export function MeetingRooms({
 
           <button
             onClick={() => setActiveTab('physical')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
               activeTab === 'physical'
                 ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -602,19 +913,31 @@ export function MeetingRooms({
 
           <button
             onClick={() => setActiveTab('my_reservations')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
               activeTab === 'my_reservations'
                 ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
             }`}
           >
             <Calendar className="w-4 h-4" />
-            Minhas Reservas
+            Minhas Reuniões & Convites
             {myReservations.length > 0 && (
               <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-xs bg-indigo-500/40 text-indigo-200 font-bold">
                 {myReservations.length}
               </span>
             )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('metrics')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+              activeTab === 'metrics'
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            Métricas & Uso
           </button>
         </div>
       </div>
@@ -644,7 +967,7 @@ export function MeetingRooms({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => handleCopyLink(activeVideoRoom.slug)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-medium border border-slate-700 transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-medium border border-slate-700 transition cursor-pointer"
               >
                 {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedLink ? 'Link Copiado!' : 'Copiar Convite'}
@@ -664,7 +987,7 @@ export function MeetingRooms({
 
               <button
                 onClick={() => setActiveVideoRoom(null)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold shadow-md shadow-rose-900/40 transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold shadow-md shadow-rose-900/40 transition cursor-pointer"
               >
                 <PhoneCall className="w-3.5 h-3.5 rotate-[135deg]" />
                 Sair da Reunião
@@ -716,7 +1039,7 @@ export function MeetingRooms({
                 <button
                   key={cat.id}
                   onClick={() => setCategoryFilter(cat.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     categoryFilter === cat.id
                       ? 'bg-blue-600 text-white'
                       : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
@@ -802,7 +1125,7 @@ export function MeetingRooms({
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => handleCopyLink(room.slug)}
-                          className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs transition border border-slate-700"
+                          className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs transition border border-slate-700 cursor-pointer"
                           title="Copiar link direto da sala"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -811,7 +1134,7 @@ export function MeetingRooms({
                         {canManage && room.is_permanent && (
                           <button
                             onClick={() => handleDeleteVirtualRoom(room.id, room.name)}
-                            className="p-2 bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 rounded-xl text-xs transition border border-slate-700 hover:border-rose-800/50"
+                            className="p-2 bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 rounded-xl text-xs transition border border-slate-700 hover:border-rose-800/50 cursor-pointer"
                             title="Excluir sala virtual"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -822,7 +1145,7 @@ export function MeetingRooms({
                       {hasAccess ? (
                         <button
                           onClick={() => handleEnterVirtualRoom(room)}
-                          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-900/30 transition hover:scale-[1.02]"
+                          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-900/30 transition hover:scale-[1.02] cursor-pointer"
                         >
                           <Video className="w-3.5 h-3.5" />
                           Entrar na Reunião
@@ -882,7 +1205,7 @@ export function MeetingRooms({
 
             <button
               onClick={() => handleOpenReservation()}
-              className="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-900/40 transition"
+              className="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-900/40 transition cursor-pointer"
             >
               <CalendarCheck className="w-3.5 h-3.5" />
               Agendar Nova Reserva
@@ -910,20 +1233,37 @@ export function MeetingRooms({
                 const roomReservationsToday = selectedDateReservations.filter(
                   (res) => res.room_id === room.id
                 );
+                const currentMeeting = getCurrentMeetingForRoom(room.id);
+                const nextMeeting = getNextMeetingForRoom(room.id);
 
                 return (
                   <div
                     key={room.id}
-                    className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5"
+                    className={`bg-slate-900 border rounded-2xl p-6 shadow-xl space-y-5 transition-all ${
+                      currentMeeting
+                        ? 'border-amber-500/40 shadow-amber-950/20'
+                        : 'border-slate-800 hover:border-blue-500/30'
+                    }`}
                   >
                     {/* Header */}
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-lg font-bold text-white">{room.name}</h3>
                           <span className="px-2 py-0.5 bg-blue-500/20 text-blue-300 text-xs rounded border border-blue-500/30">
                             Capacidade: {room.capacity} pessoas
                           </span>
+                          {currentMeeting ? (
+                            <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold rounded-full animate-pulse flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                              Em Reunião Agora
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold rounded-full flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                              Livre no Momento
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-slate-500" />
@@ -934,12 +1274,23 @@ export function MeetingRooms({
                         </p>
                       </div>
 
-                      <button
-                        onClick={() => handleOpenReservation(room)}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-sm transition"
-                      >
-                        Reservar
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setActiveDoorRoom(room)}
+                          className="px-3 py-1.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 hover:text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                          title="Abrir Painel em Tela Cheia para Tablet na Porta"
+                        >
+                          <Tablet className="w-3.5 h-3.5 text-indigo-400" />
+                          Totem Porta
+                        </button>
+
+                        <button
+                          onClick={() => handleOpenReservation(room)}
+                          className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
+                        >
+                          Reservar
+                        </button>
+                      </div>
                     </div>
 
                     {/* Amenities Badges */}
@@ -988,25 +1339,40 @@ export function MeetingRooms({
                               minute: '2-digit',
                             });
                             const isMine = res.organizer_id === currentEmployee?.id;
+                            const isLiveNow =
+                              currentTime.getTime() >= new Date(res.start_time).getTime() &&
+                              currentTime.getTime() < new Date(res.end_time).getTime();
 
                             return (
                               <div
                                 key={res.id}
-                                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
-                                  isMine
+                                className={`p-2.5 rounded-lg border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition ${
+                                  isLiveNow
+                                    ? 'bg-amber-950/30 border-amber-600/50 text-amber-200'
+                                    : isMine
                                     ? 'bg-blue-950/40 border-blue-700/50 text-blue-200'
                                     : 'bg-slate-900 border-slate-800 text-slate-300'
                                 }`}
                               >
                                 <div>
-                                  <div className="font-semibold text-white flex items-center gap-2">
+                                  <div className="font-semibold text-white flex items-center gap-2 flex-wrap">
                                     <span className="text-amber-400 font-mono">
                                       {startTime} - {endTime}
                                     </span>
                                     • {res.title}
+                                    {isLiveNow && (
+                                      <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                                        Em andamento
+                                      </span>
+                                    )}
                                     {isMine && (
                                       <span className="px-1.5 py-0.2 rounded bg-blue-500/30 text-blue-200 text-[10px]">
                                         Minha Reserva
+                                      </span>
+                                    )}
+                                    {res.requires_coffee_break && (
+                                      <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[10px] flex items-center gap-0.5">
+                                        <Coffee className="w-2.5 h-2.5" /> Café
                                       </span>
                                     )}
                                   </div>
@@ -1015,15 +1381,45 @@ export function MeetingRooms({
                                   </p>
                                 </div>
 
-                                {(isMine || canManage) && (
+                                <div className="flex items-center gap-1 self-end sm:self-auto">
+                                  {res.virtual_room_url && (
+                                    <a
+                                      href={res.virtual_room_url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="p-1.5 bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white rounded-lg transition"
+                                      title="Entrar na chamada de vídeo híbrida"
+                                    >
+                                      <Video className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+
                                   <button
-                                    onClick={() => handleCancelReservation(res.id)}
-                                    className="p-1.5 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 rounded transition"
-                                    title="Cancelar reserva"
+                                    onClick={() => handleCopyFormattedInvite(res)}
+                                    className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition cursor-pointer"
+                                    title="Copiar convite para WhatsApp/Teams"
                                   >
-                                    <X className="w-3.5 h-3.5" />
+                                    <Share2 className="w-3.5 h-3.5" />
                                   </button>
-                                )}
+
+                                  <button
+                                    onClick={() => handleExportICS(res)}
+                                    className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition cursor-pointer"
+                                    title="Exportar para Google Agenda / Outlook (.ics)"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  {(isMine || canManage) && (
+                                    <button
+                                      onClick={() => handleCancelReservation(res.id)}
+                                      className="p-1.5 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 rounded transition cursor-pointer"
+                                      title="Cancelar reserva"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             );
                           })}
@@ -1038,45 +1434,86 @@ export function MeetingRooms({
         </div>
       )}
 
-      {/* TAB 3: MY RESERVATIONS */}
+      {/* TAB 3: MY RESERVATIONS & ATTENDANCES */}
       {activeTab === 'my_reservations' && (
         <div className="space-y-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
-              <CalendarCheck className="w-5 h-5 text-blue-400" />
-              Minhas Reservas de Salas Físicas
-            </h3>
+            <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4">
+              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <CalendarCheck className="w-5 h-5 text-blue-400" />
+                Minhas Reuniões & Convites ({myReservations.length})
+              </h3>
+              <button
+                onClick={() => handleOpenReservation()}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition cursor-pointer"
+              >
+                + Nova Reserva
+              </button>
+            </div>
 
             {myReservations.length === 0 ? (
               <div className="py-12 text-center text-slate-400 text-sm">
-                Você ainda não possui nenhuma reserva de sala registrada.
+                Você ainda não possui nenhuma reunião agendada ou convite ativo.
               </div>
             ) : (
               <div className="divide-y divide-slate-800">
                 {myReservations.map((res) => {
                   const sDate = new Date(res.start_time);
                   const eDate = new Date(res.end_time);
+                  const isMine = res.organizer_id === currentEmployee?.id;
+                  const isLive =
+                    currentTime.getTime() >= sDate.getTime() && currentTime.getTime() < eDate.getTime();
+                  const isPast = currentTime.getTime() >= eDate.getTime();
 
                   return (
                     <div
                       key={res.id}
-                      className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                     >
-                      <div>
-                        <div className="flex items-center gap-2.5">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2.5 flex-wrap">
                           <h4 className="text-base font-bold text-white">{res.title}</h4>
                           <span
                             className={`px-2 py-0.5 text-xs font-semibold rounded ${
-                              res.status === 'confirmed'
-                                ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
-                                : 'bg-slate-800 text-slate-400'
+                              res.status === 'completed'
+                                ? 'bg-slate-800 text-slate-300'
+                                : res.status === 'confirmed'
+                                ? isLive
+                                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse'
+                                  : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
+                                : 'bg-rose-950/80 text-rose-300'
                             }`}
                           >
-                            {res.status === 'confirmed' ? 'Confirmada' : 'Cancelada'}
+                            {res.status === 'completed'
+                              ? 'Concluída'
+                              : res.status === 'confirmed'
+                              ? isLive
+                                ? 'Em Andamento'
+                                : 'Confirmada'
+                              : 'Cancelada'}
                           </span>
+
+                          {res.check_in_status === 'checked_in' ? (
+                            <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold rounded-md flex items-center gap-1">
+                              <UserCheck className="w-3 h-3" /> Check-in Realizado
+                            </span>
+                          ) : (
+                            res.status === 'confirmed' &&
+                            !isPast && (
+                              <span className="px-2 py-0.5 bg-slate-800 text-slate-400 text-[10px] font-medium rounded-md">
+                                Aguardando Início
+                              </span>
+                            )
+                          )}
+
+                          {!isMine && (
+                            <span className="px-2 py-0.5 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold rounded-md">
+                              Convidado
+                            </span>
+                          )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 mt-2">
+                        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
                           <span className="flex items-center gap-1 text-slate-300">
                             <Building2 className="w-3.5 h-3.5 text-blue-400" />
                             {res.room?.name || 'Sala'} ({res.company?.name || 'Filial'})
@@ -1087,7 +1524,7 @@ export function MeetingRooms({
                             {sDate.toLocaleDateString('pt-BR')}
                           </span>
 
-                          <span className="flex items-center gap-1 font-mono text-amber-300">
+                          <span className="flex items-center gap-1 font-mono text-amber-300 font-bold">
                             <Clock className="w-3.5 h-3.5" />
                             {sDate.toLocaleTimeString('pt-BR', {
                               hour: '2-digit',
@@ -1104,28 +1541,399 @@ export function MeetingRooms({
                             <Users className="w-3.5 h-3.5" />
                             {res.attendees_count} participante(s)
                           </span>
+
+                          {res.requires_coffee_break && (
+                            <span className="flex items-center gap-1 text-amber-300">
+                              <Coffee className="w-3.5 h-3.5" /> Coffee Break
+                            </span>
+                          )}
+
+                          {res.requires_it_support && (
+                            <span className="flex items-center gap-1 text-cyan-300">
+                              <Laptop className="w-3.5 h-3.5" /> Apoio de TI
+                            </span>
+                          )}
                         </div>
 
                         {res.description && (
-                          <p className="text-xs text-slate-400 mt-2 bg-slate-950/60 p-2 rounded-lg border border-slate-800 max-w-xl">
+                          <p className="text-xs text-slate-400 bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 max-w-2xl">
                             {res.description}
                           </p>
                         )}
                       </div>
 
-                      {res.status === 'confirmed' && (
+                      {/* Action buttons */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {res.status === 'confirmed' && res.check_in_status !== 'checked_in' && !isPast && (
+                          <button
+                            onClick={() => handleCheckIn(res)}
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Fazer Check-in
+                          </button>
+                        )}
+
+                        {res.virtual_room_url && (
+                          <a
+                            href={res.virtual_room_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            Entrar no Meet
+                          </a>
+                        )}
+
                         <button
-                          onClick={() => handleCancelReservation(res.id)}
-                          className="px-3 py-1.5 bg-rose-950/60 hover:bg-rose-900 text-rose-300 text-xs font-semibold rounded-xl border border-rose-800/60 transition"
+                          onClick={() => handleCopyFormattedInvite(res)}
+                          className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center gap-1 cursor-pointer"
+                          title="Copiar convite formatado"
                         >
-                          Cancelar Reserva
+                          <Share2 className="w-3.5 h-3.5" />
+                          Compartilhar
                         </button>
-                      )}
+
+                        <button
+                          onClick={() => handleExportICS(res)}
+                          className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center gap-1 cursor-pointer"
+                          title="Adicionar ao Google Agenda / Outlook"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          .ICS
+                        </button>
+
+                        {isLive && isMine && (
+                          <button
+                            onClick={() => handleConcludeEarly(res.id)}
+                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
+                          >
+                            Liberar Sala
+                          </button>
+                        )}
+
+                        {res.status === 'confirmed' && isMine && !isPast && (
+                          <button
+                            onClick={() => handleCancelReservation(res.id)}
+                            className="px-3 py-1.5 bg-rose-950/60 hover:bg-rose-900 text-rose-300 text-xs font-semibold rounded-xl border border-rose-800/60 transition cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: METRICS & REPORTS */}
+      {activeTab === 'metrics' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+              <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+                <span>Reuniões Hoje</span>
+                <CalendarCheck className="w-4 h-4 text-blue-400" />
+              </div>
+              <p className="text-2xl font-extrabold text-white mt-2">{metrics.confirmedCount}</p>
+              <p className="text-[11px] text-slate-500 mt-1">Agendamentos confirmados para hoje</p>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+              <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+                <span>Horas de Uso</span>
+                <Clock className="w-4 h-4 text-emerald-400" />
+              </div>
+              <p className="text-2xl font-extrabold text-white mt-2">{metrics.totalHours}h</p>
+              <p className="text-[11px] text-slate-500 mt-1">Tempo total reservado nas salas hoje</p>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+              <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+                <span>Pedidos de Coffee Break</span>
+                <Coffee className="w-4 h-4 text-amber-400" />
+              </div>
+              <p className="text-2xl font-extrabold text-white mt-2">{metrics.coffeeCount}</p>
+              <p className="text-[11px] text-slate-500 mt-1">Solicitações encaminhadas para a copa</p>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
+              <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+                <span>Reuniões Híbridas (Meet)</span>
+                <Video className="w-4 h-4 text-indigo-400" />
+              </div>
+              <p className="text-2xl font-extrabold text-white mt-2">{metrics.hybridCount}</p>
+              <p className="text-[11px] text-slate-500 mt-1">Com link integrado de videoconferência</p>
+            </div>
+          </div>
+
+          {/* Room Capacity & Overview Table */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-blue-400" />
+              Panorama Geral das Salas de Reunião
+            </h3>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="text-slate-400 uppercase bg-slate-950/60 border-b border-slate-800">
+                  <tr>
+                    <th className="p-3">Sala</th>
+                    <th className="p-3">Empresa / Filial</th>
+                    <th className="p-3">Capacidade</th>
+                    <th className="p-3">Recursos</th>
+                    <th className="p-3">Status Agora</th>
+                    <th className="p-3 text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800 text-slate-300">
+                  {physicalRooms.map((room) => {
+                    const currentMeeting = getCurrentMeetingForRoom(room.id);
+                    return (
+                      <tr key={room.id} className="hover:bg-slate-800/40">
+                        <td className="p-3 font-bold text-white">{room.name}</td>
+                        <td className="p-3">{room.company?.name || 'Matriz'}</td>
+                        <td className="p-3">{room.capacity} pessoas</td>
+                        <td className="p-3">
+                          <div className="flex gap-1 flex-wrap">
+                            {(room.amenities || []).map((a) => (
+                              <span key={a} className="px-1.5 py-0.5 bg-slate-800 rounded text-[10px]">
+                                {a}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          {currentMeeting ? (
+                            <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 rounded font-semibold">
+                              Em Reunião: {currentMeeting.title}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 rounded font-semibold">
+                              Livre
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-right">
+                          <button
+                            onClick={() => setActiveDoorRoom(room)}
+                            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
+                          >
+                            Abrir Totem
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FULLSCREEN MODAL: MODO DISPLAY DE PORTA / TOTEM TABLET */}
+      {activeDoorRoom && (
+        <div className="fixed inset-0 z-50 bg-[#050b18] text-white flex flex-col justify-between p-6 sm:p-10 animate-fadeIn">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-6">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-xl shadow-blue-600/30">
+                <Building2 className="w-8 h-8" />
+              </div>
+              <div>
+                <h2 className="text-3xl font-extrabold tracking-tight">{activeDoorRoom.name}</h2>
+                <p className="text-sm text-slate-400 mt-1">
+                  {activeDoorRoom.company?.name || 'Matriz'} • {activeDoorRoom.location_details || 'Localização Padrão'} • Capacidade: {activeDoorRoom.capacity} pessoas
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-6">
+              <div className="text-right">
+                <p className="text-3xl font-mono font-bold text-white tracking-widest">
+                  {currentTime.toLocaleTimeString('pt-BR')}
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {currentTime.toLocaleDateString('pt-BR', {
+                    weekday: 'long',
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </p>
+              </div>
+
+              <button
+                onClick={() => setActiveDoorRoom(null)}
+                className="p-3 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-2xl transition cursor-pointer"
+                title="Sair do Modo Display de Porta"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+          </div>
+
+          {/* Main Status Center */}
+          {(() => {
+            const currentMeeting = getCurrentMeetingForRoom(activeDoorRoom.id);
+            const nextMeeting = getNextMeetingForRoom(activeDoorRoom.id);
+
+            if (currentMeeting) {
+              const endTime = new Date(currentMeeting.end_time);
+              const remainingMs = Math.max(0, endTime.getTime() - currentTime.getTime());
+              const remainingMin = Math.floor(remainingMs / 60000);
+              const remainingSec = Math.floor((remainingMs % 60000) / 1000);
+
+              return (
+                <div className="my-auto py-8 text-center space-y-6">
+                  <div className="inline-flex items-center gap-3 px-6 py-2.5 bg-rose-500/20 border-2 border-rose-500 text-rose-300 rounded-full text-lg font-bold uppercase tracking-wider animate-pulse shadow-lg shadow-rose-900/30">
+                    <span className="w-3.5 h-3.5 rounded-full bg-rose-500 animate-ping"></span>
+                    SALA OCUPADA ATÉ {endTime.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-4xl sm:text-5xl font-extrabold text-white max-w-4xl mx-auto leading-tight">
+                      "{currentMeeting.title}"
+                    </h3>
+                    <p className="text-xl text-slate-300">
+                      Organizado por: <strong className="text-white">{currentMeeting.organizer?.name}</strong> • {currentMeeting.attendees_count} pessoas
+                    </p>
+                  </div>
+
+                  <div className="inline-block bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-2xl">
+                    <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Tempo Restante</p>
+                    <p className="text-5xl font-mono font-black text-amber-400 mt-1">
+                      {remainingMin.toString().padStart(2, '0')}:{remainingSec.toString().padStart(2, '0')}
+                    </p>
+                  </div>
+
+                  <div className="flex justify-center gap-4 pt-2">
+                    <button
+                      onClick={() => handleConcludeEarly(currentMeeting.id)}
+                      className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm rounded-2xl border border-slate-700 transition cursor-pointer"
+                    >
+                      Encerrar Reunião / Liberar Sala Agora
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="my-auto py-8 text-center space-y-6">
+                <div className="inline-flex items-center gap-3 px-6 py-2.5 bg-emerald-500/20 border-2 border-emerald-500 text-emerald-300 rounded-full text-lg font-bold uppercase tracking-wider shadow-lg shadow-emerald-900/30">
+                  <span className="w-3.5 h-3.5 rounded-full bg-emerald-400 animate-ping"></span>
+                  SALA DISPONÍVEL AGORA
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-4xl sm:text-5xl font-black text-white">
+                    Espaço Livre para Uso
+                  </h3>
+                  {nextMeeting ? (
+                    <p className="text-lg text-slate-300">
+                      Próxima reunião agendada às{' '}
+                      <strong className="text-amber-400">
+                        {new Date(nextMeeting.start_time).toLocaleTimeString('pt-BR', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </strong>{' '}
+                      ("{nextMeeting.title}")
+                    </p>
+                  ) : (
+                    <p className="text-lg text-slate-400">
+                      Nenhum outro agendamento pendente para esta sala hoje.
+                    </p>
+                  )}
+                </div>
+
+                {/* Quick Booking Buttons */}
+                <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+                  <button
+                    onClick={() => handleQuickBookDoor(activeDoorRoom, 15)}
+                    className="px-8 py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base rounded-2xl shadow-xl shadow-emerald-900/40 transition hover:scale-105 cursor-pointer flex items-center gap-2"
+                  >
+                    <Sparkles className="w-5 h-5" />
+                    Reserva Rápida (15 min)
+                  </button>
+
+                  <button
+                    onClick={() => handleQuickBookDoor(activeDoorRoom, 30)}
+                    className="px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white font-bold text-base rounded-2xl shadow-xl shadow-blue-900/40 transition hover:scale-105 cursor-pointer flex items-center gap-2"
+                  >
+                    <Clock className="w-5 h-5" />
+                    Reserva Rápida (30 min)
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Footer - Today's Timeline */}
+          <div className="bg-slate-900/70 border border-slate-800 rounded-3xl p-5">
+            <h4 className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-3 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-blue-400" />
+              Agenda do Dia nesta Sala
+            </h4>
+
+            {(() => {
+              const todayStr = currentTime.toISOString().split('T')[0];
+              const todayList = reservations.filter(
+                (r) =>
+                  r.room_id === activeDoorRoom.id &&
+                  r.start_time.startsWith(todayStr) &&
+                  r.status !== 'cancelled'
+              );
+
+              if (todayList.length === 0) {
+                return <p className="text-xs text-slate-500">Sem reuniões programadas para hoje.</p>;
+              }
+
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {todayList.map((res) => {
+                    const isDone = new Date(res.end_time).getTime() < currentTime.getTime();
+                    const isNow =
+                      currentTime.getTime() >= new Date(res.start_time).getTime() &&
+                      currentTime.getTime() < new Date(res.end_time).getTime();
+
+                    return (
+                      <div
+                        key={res.id}
+                        className={`p-3 rounded-xl border text-xs ${
+                          isNow
+                            ? 'bg-amber-950/40 border-amber-600 text-amber-200 font-bold'
+                            : isDone
+                            ? 'bg-slate-950/40 border-slate-800/60 text-slate-500 line-through'
+                            : 'bg-slate-850 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        <p className="font-mono text-amber-400 font-semibold">
+                          {new Date(res.start_time).toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}{' '}
+                          -{' '}
+                          {new Date(res.end_time).toLocaleTimeString('pt-BR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                        <p className="font-bold truncate mt-0.5">{res.title}</p>
+                        <p className="text-[10px] text-slate-400 truncate">{res.organizer?.name}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -1227,14 +2035,14 @@ export function MeetingRooms({
                 <button
                   type="button"
                   onClick={() => setShowCreateVirtualModal(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition"
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-900/40 transition"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-900/40 transition cursor-pointer"
                 >
                   {submitting ? 'Salvando...' : 'Criar Sala Virtual'}
                 </button>
@@ -1379,14 +2187,14 @@ export function MeetingRooms({
                 <button
                   type="button"
                   onClick={() => setShowCreatePhysicalModal(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition"
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-900/40 transition"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-900/40 transition cursor-pointer"
                 >
                   {submitting ? 'Salvando...' : 'Cadastrar Sala'}
                 </button>
@@ -1396,14 +2204,14 @@ export function MeetingRooms({
         </div>
       )}
 
-      {/* MODAL: RESERVA DE SALA FÍSICA */}
+      {/* MODAL: RESERVA DE SALA FÍSICA AVANÇADA */}
       {showReservationModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl p-6 sm:p-8 shadow-2xl space-y-5 my-8">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <CalendarCheck className="w-5 h-5 text-emerald-400" />
-                Agendar Sala de Reunião
+                Agendar Sala de Reunião Inteligente
               </h3>
               <button
                 onClick={() => setShowReservationModal(false)}
@@ -1433,11 +2241,11 @@ export function MeetingRooms({
                     setSelectedPhysicalRoom(r || null);
                     setResForm({ ...resForm, room_id: e.target.value });
                   }}
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
+                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
                 >
                   {physicalRooms.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name} ({r.company?.name || 'Matriz'}) — Cap: {r.capacity} pess.
+                      {r.name} ({r.company?.name || 'Matriz'}) — Capacidade: {r.capacity} pess.
                     </option>
                   ))}
                 </select>
@@ -1450,18 +2258,16 @@ export function MeetingRooms({
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Alinhamento Semanal de Metas, Entrevista..."
+                  placeholder="Ex: Alinhamento Semanal de Metas, Apresentação de Resultados..."
                   value={resForm.title}
                   onChange={(e) => setResForm({ ...resForm, title: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
+                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Data *
-                  </label>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">Data *</label>
                   <input
                     type="date"
                     required
@@ -1472,9 +2278,7 @@ export function MeetingRooms({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Início *
-                  </label>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">Início *</label>
                   <input
                     type="time"
                     required
@@ -1485,9 +2289,7 @@ export function MeetingRooms({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Término *
-                  </label>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">Término *</label>
                   <input
                     type="time"
                     required
@@ -1498,51 +2300,202 @@ export function MeetingRooms({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Nº de Participantes
+              {/* SELEÇÃO DE CONVIDADOS INTERNOS */}
+              <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                    <UserPlus className="w-3.5 h-3.5 text-blue-400" />
+                    Convidados Internos ({resForm.attendee_ids.length} selecionados)
                   </label>
+                  <span className="text-[11px] text-slate-500">Notificação automática no sininho</span>
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={resForm.attendees_count}
-                    onChange={(e) =>
-                      setResForm({
-                        ...resForm,
-                        attendees_count: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
+                    type="text"
+                    placeholder="Pesquisar colega por nome ou cargo..."
+                    value={attendeeSearch}
+                    onChange={(e) => setAttendeeSearch(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
-                <div className="flex items-center pt-6">
-                  <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                  {employees
+                    .filter(
+                      (emp) =>
+                        emp.id !== currentEmployee?.id &&
+                        (emp.name.toLowerCase().includes(attendeeSearch.toLowerCase()) ||
+                          emp.role.toLowerCase().includes(attendeeSearch.toLowerCase()))
+                    )
+                    .slice(0, 12)
+                    .map((emp) => {
+                      const isSelected = resForm.attendee_ids.includes(emp.id);
+                      return (
+                        <button
+                          key={emp.id}
+                          type="button"
+                          onClick={() => handleToggleAttendee(emp.id)}
+                          className={`w-full flex items-center justify-between p-2 rounded-lg text-xs transition cursor-pointer ${
+                            isSelected
+                              ? 'bg-blue-600/30 border border-blue-500/50 text-blue-200'
+                              : 'bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 text-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 truncate">
+                            <span className="font-semibold text-white">{emp.name}</span>
+                            <span className="text-slate-400 text-[10px]">({emp.role})</span>
+                          </div>
+                          {isSelected ? (
+                            <Check className="w-3.5 h-3.5 text-blue-400" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5 text-slate-500" />
+                          )}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+
+              {/* VISITANTES EXTERNOS */}
+              <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+                <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-indigo-400" />
+                  Visitantes Externos / Portaria (Opcional)
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nome do Visitante"
+                    value={tempGuest.name}
+                    onChange={(e) => setTempGuest({ ...tempGuest, name: e.target.value })}
+                    className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Empresa / Fornecedor"
+                    value={tempGuest.company}
+                    onChange={(e) => setTempGuest({ ...tempGuest, company: e.target.value })}
+                    className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
+                  />
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      placeholder="CPF ou RG"
+                      value={tempGuest.document}
+                      onChange={(e) => setTempGuest({ ...tempGuest, document: e.target.value })}
+                      className="flex-1 px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddExternalGuest}
+                      className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {resForm.external_guests.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {resForm.external_guests.map((g, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-950/50 border border-indigo-700/60 rounded-md text-[11px] text-indigo-200"
+                      >
+                        {g.name} {g.company ? `(${g.company})` : ''}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveExternalGuest(idx)}
+                          className="text-slate-400 hover:text-rose-300"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* SERVIÇOS ADICIONAIS: COFFEE BREAK & TI & HÍBRIDO */}
+              <div className="space-y-3 pt-2">
+                <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={resForm.generate_virtual_room}
+                    onChange={(e) =>
+                      setResForm({ ...resForm, generate_virtual_room: e.target.checked })
+                    }
+                    className="rounded text-blue-600"
+                  />
+                  <span className="font-semibold text-white">
+                    🔄 Gerar Sala de Videoconferência Híbrida (Órbita Meet) automaticamente
+                  </span>
+                </label>
+
+                {/* Coffee Break */}
+                <div className="bg-slate-950/40 border border-slate-800 rounded-xl p-3 space-y-2">
+                  <label className="flex items-center gap-2 text-xs text-amber-300 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={resForm.requires_coffee_break}
+                      onChange={(e) =>
+                        setResForm({ ...resForm, requires_coffee_break: e.target.checked })
+                      }
+                      className="rounded text-amber-500"
+                    />
+                    <Coffee className="w-4 h-4" />
+                    Solicitar Coffee Break / Serviço de Copa
+                  </label>
+                  {resForm.requires_coffee_break && (
+                    <input
+                      type="text"
+                      placeholder="Ex: Água mineral e garrafa de café para 8 pessoas às 14h"
+                      value={resForm.coffee_break_notes}
+                      onChange={(e) =>
+                        setResForm({ ...resForm, coffee_break_notes: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500"
+                    />
+                  )}
+                </div>
+
+                {/* Suporte de TI */}
+                <div className="bg-slate-950/40 border border-slate-800 rounded-xl p-3 space-y-2">
+                  <label className="flex items-center gap-2 text-xs text-cyan-300 font-semibold cursor-pointer">
                     <input
                       type="checkbox"
                       checked={resForm.requires_it_support}
                       onChange={(e) =>
-                        setResForm({
-                          ...resForm,
-                          requires_it_support: e.target.checked,
-                        })
+                        setResForm({ ...resForm, requires_it_support: e.target.checked })
                       }
-                      className="rounded text-blue-600"
+                      className="rounded text-cyan-500"
                     />
-                    <span>Requer apoio da TI para projeção/áudio</span>
+                    <Laptop className="w-4 h-4" />
+                    Solicitar Apoio Técnico de TI
                   </label>
+                  {resForm.requires_it_support && (
+                    <input
+                      type="text"
+                      placeholder="Ex: Auxílio para conexão HDMI do projetor e notebook reserva"
+                      value={resForm.it_support_notes}
+                      onChange={(e) =>
+                        setResForm({ ...resForm, it_support_notes: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500"
+                    />
+                  )}
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Pauta / Observações Adicionais
+                  Pauta / Observações Gerais
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Informações adicionais para a equipe..."
+                  placeholder="Informações sobre a reunião e documentos necessários..."
                   value={resForm.description}
                   onChange={(e) => setResForm({ ...resForm, description: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
@@ -1553,16 +2506,16 @@ export function MeetingRooms({
                 <button
                   type="button"
                   onClick={() => setShowReservationModal(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition"
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-900/40 transition"
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-900/40 transition cursor-pointer"
                 >
-                  {submitting ? 'Verificando...' : 'Confirmar Reserva'}
+                  {submitting ? 'Confirmando...' : 'Confirmar Reserva & Notificar'}
                 </button>
               </div>
             </form>

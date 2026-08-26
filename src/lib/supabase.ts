@@ -1458,6 +1458,12 @@ export interface PhysicalMeetingRoom {
   company?: Company | null;
 }
 
+export interface ExternalGuest {
+  name: string;
+  document?: string;
+  company?: string;
+}
+
 export interface PhysicalRoomReservation {
   id: string;
   room_id: string;
@@ -1469,7 +1475,15 @@ export interface PhysicalRoomReservation {
   end_time: string;
   status: 'confirmed' | 'cancelled' | 'completed';
   attendees_count?: number;
+  attendee_ids?: string[];
+  external_guests?: ExternalGuest[];
   requires_it_support?: boolean;
+  it_support_notes?: string | null;
+  requires_coffee_break?: boolean;
+  coffee_break_notes?: string | null;
+  virtual_room_url?: string | null;
+  checked_in_at?: string | null;
+  check_in_status?: 'pending' | 'checked_in' | 'no_show' | 'completed';
   notes?: string | null;
   created_at: string;
   updated_at: string;
@@ -1477,4 +1491,5 @@ export interface PhysicalRoomReservation {
   organizer?: Employee | null;
   company?: Company | null;
 }
+
 
