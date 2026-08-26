@@ -312,6 +312,8 @@ export function MeetingRooms({
       // Merge virtual rooms with all meetings that have Órbita Meet URLs
       const existingVR = (vRooms || []) as VirtualMeetingRoom[];
       const dynamicVR: VirtualMeetingRoom[] = [];
+      const now = new Date().getTime();
+      const ONE_HOUR_MS = 60 * 60 * 1000;
 
       unifiedReservations.forEach((r) => {
         if (r.virtual_room_url && r.virtual_room_url.includes('meet.jit.si/')) {
@@ -319,6 +321,20 @@ export function MeetingRooms({
             .split('meet.jit.si/')[1]
             .split('#')[0]
             .split('?')[0];
+
+          // Horário de término da reunião: r.end_time ou 1h após start_time
+          const endTimeMs = r.end_time
+            ? new Date(r.end_time).getTime()
+            : new Date(r.start_time).getTime() + ONE_HOUR_MS;
+
+          // A sala dinâmica da agenda expira exatamente 1 hora após o término da reunião
+          const expiresAtMs = endTimeMs + ONE_HOUR_MS;
+          const expiresAtIso = new Date(expiresAtMs).toISOString();
+
+          // Se a reunião terminou há mais de 1 hora, a sala não aparece mais no Órbita Meet
+          if (now > expiresAtMs) {
+            return;
+          }
 
           if (
             slug &&
@@ -335,6 +351,7 @@ export function MeetingRooms({
               description: `Reunião Órbita Meet: ${r.title} (${new Date(r.start_time).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})`,
               created_at: r.start_time,
               updated_at: r.updated_at || r.start_time,
+              expires_at: expiresAtIso,
             });
           }
         }
@@ -894,16 +911,28 @@ export function MeetingRooms({
     alert('Convite formatado copiado! Você pode colar no WhatsApp, E-mail ou Teams.');
   };
 
+  // Active (unexpired) Virtual Rooms
+  const activeVirtualRooms = useMemo(() => {
+    const now = currentTime.getTime();
+    return virtualRooms.filter((room) => {
+      if (room.expires_at) {
+        const exp = new Date(room.expires_at).getTime();
+        if (now > exp) return false;
+      }
+      return true;
+    });
+  }, [virtualRooms, currentTime]);
+
   // Filtered Virtual Rooms
   const filteredVirtualRooms = useMemo(() => {
-    return virtualRooms.filter((room) => {
+    return activeVirtualRooms.filter((room) => {
       const matchesSearch =
         room.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (room.description && room.description.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchesCategory = categoryFilter === 'todos' || room.category === categoryFilter;
       return matchesSearch && matchesCategory;
     });
-  }, [virtualRooms, searchQuery, categoryFilter]);
+  }, [activeVirtualRooms, searchQuery, categoryFilter]);
 
   // Filtered Physical Rooms
   const filteredPhysicalRooms = useMemo(() => {
@@ -1074,7 +1103,7 @@ export function MeetingRooms({
             <Video className="w-4 h-4" />
             Salas Virtuais (Órbita Meet)
             <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-xs bg-black/30 text-slate-200">
-              {virtualRooms.length}
+              {activeVirtualRooms.length}
             </span>
           </button>
 

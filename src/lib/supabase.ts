@@ -1514,13 +1514,14 @@ export interface VirtualMeetingRoom {
   name: string;
   slug: string;
   description?: string | null;
-  category: 'geral' | 'setor' | 'diretoria' | 'ti' | 'rapida';
+  category: 'geral' | 'setor' | 'diretoria' | 'ti' | 'rapida' | 'agenda';
   is_permanent: boolean;
   min_role_level: string;
   company_id?: string | null;
   created_by?: string | null;
   created_at: string;
   updated_at: string;
+  expires_at?: string | null;
   company?: Company | null;
   creator?: Employee | null;
 }
