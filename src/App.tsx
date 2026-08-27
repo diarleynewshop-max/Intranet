@@ -728,7 +728,7 @@ function App() {
         onInstallPwa={handleInstallPwa}
       />
 
-      <main className={`flex-1 lg:ml-72 min-h-screen pt-16 lg:pt-0 ${view === 'chat' ? 'pb-16 lg:pb-8' : 'pb-24 lg:pb-8'} overflow-x-hidden`}>
+      <main className={`flex-1 lg:ml-72 min-h-screen pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pt-0 ${view === 'chat' ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8' : 'pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8'} overflow-x-hidden`}>
         <div className={`${view === 'chat' ? 'p-0 sm:p-6 lg:p-8' : 'p-3.5 sm:p-6 lg:p-8'} max-w-7xl mx-auto`}>
           {view !== 'chat' ? (
             <GlobalSearch

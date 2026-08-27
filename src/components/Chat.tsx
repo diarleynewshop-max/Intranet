@@ -879,7 +879,7 @@ export function Chat({
       {/* ========================================================================= */}
       {/* 1. VISÃO MOBILE DEDICADA (< lg) — ESTILO WHATSAPP / SLACK NATIVO          */}
       {/* ========================================================================= */}
-      <div className="lg:hidden flex flex-col h-[calc(100dvh-4rem-4.25rem)] w-full bg-[#070d1e]">
+      <div className="lg:hidden flex flex-col h-[calc(100dvh-3.75rem-4.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-full bg-[#070d1e]">
         {!selectedGroupId ? (
           /* ------------------------------------------------------------------- */
           /* MOBILE VIEW: LISTA DE CONVERSAS & DIRETÓRIO                        */

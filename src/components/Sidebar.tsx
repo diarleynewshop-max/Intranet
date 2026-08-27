@@ -265,7 +265,7 @@ export function Sidebar({
   return (
     <>
       {/* 1. Mobile Top Header Bar */}
-      <header className="lg:hidden fixed top-0 left-0 right-0 z-40 bg-[#070d1e]/95 backdrop-blur-md border-b border-[#172545] px-3.5 h-16 flex items-center justify-between shadow-lg">
+      <header className="lg:hidden fixed top-0 left-0 right-0 z-40 bg-[#070d1e]/95 backdrop-blur-md border-b border-[#172545] px-3.5 pt-[env(safe-area-inset-top,0px)] h-[calc(3.5rem+env(safe-area-inset-top,0px))] flex items-center justify-between shadow-lg">
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => handleNav('dashboard')}>
           <OrbitaLogo size="sm" />
         </div>
@@ -344,8 +344,8 @@ export function Sidebar({
         </div>
       </header>
 
-      {/* 2. Mobile Bottom Navigation Tab Bar (Native App Style) */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070d1e]/95 backdrop-blur-lg border-t border-[#172545] px-2 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-2xl">
+      {/* 2. Mobile Bottom Navigation Tab Bar (Native App Style com Safe Area) */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#070d1e]/95 backdrop-blur-lg border-t border-[#172545] px-2 pt-1 pb-[max(0.65rem,calc(env(safe-area-inset-bottom,0px)+0.35rem))] flex items-center justify-around shadow-2xl">
         {primaryMobileTabs.map((tab) => {
           const Icon = tab.icon;
           const active = view === tab.id;
@@ -424,7 +424,7 @@ export function Sidebar({
       {/* 3. Mobile Backdrop Overlay */}
       {mobileOpen && (
         <div
-          className="lg:hidden fixed inset-0 top-16 bottom-0 bg-black/75 backdrop-blur-sm z-40 transition-opacity"
+          className="lg:hidden fixed inset-0 top-[calc(3.5rem+env(safe-area-inset-top,0px))] bottom-0 bg-black/75 backdrop-blur-sm z-40 transition-opacity"
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -436,7 +436,7 @@ export function Sidebar({
         }`}
       >
         {/* Header (Desktop + Mobile Drawer Top) */}
-        <div className="h-20 px-5 flex items-center justify-between border-b border-[#172545] shrink-0 bg-[#070d1e]">
+        <div className="h-20 pt-[env(safe-area-inset-top,0px)] px-5 flex items-center justify-between border-b border-[#172545] shrink-0 bg-[#070d1e]">
           <OrbitaLogo size="md" />
 
           {/* Desktop Notifications / Mobile Close */}
@@ -632,7 +632,7 @@ export function Sidebar({
 
         {/* Current user card footer */}
         {currentEmployee && (
-          <div className="p-3 border-t border-[#172545] shrink-0 bg-[#070d1e] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="p-3 border-t border-[#172545] shrink-0 bg-[#070d1e] pb-[max(0.75rem,calc(env(safe-area-inset-bottom,0px)+0.4rem))]">
             <div
               onClick={() => handleNav('profile')}
               role="button"

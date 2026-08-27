@@ -227,15 +227,15 @@ export function GlobalSearch({ currentEmployee, employees, onSelect }: GlobalSea
   const showResults = term.trim().length >= 2 && (results.length > 0 || loading);
 
   return (
-    <div ref={boxRef} className="relative mb-5">
+    <div ref={boxRef} className="relative mb-3 sm:mb-5">
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500" />
         <input
           type="text"
           value={term}
           onChange={(event) => setTerm(event.target.value)}
-          placeholder="Buscar colaborador, comunicado, evento, arquivo, chamado ou solicitacao..."
-          className="w-full h-11 pl-10 pr-10 rounded-2xl bg-[#0b1428] border border-[#172545] text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+          placeholder="Buscar colaborador, comunicado, evento, chamado..."
+          className="w-full h-9 sm:h-11 pl-9 sm:pl-10 pr-9 sm:pr-10 rounded-xl sm:rounded-2xl bg-[#0b1428] border border-[#172545] text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
         />
         {term && (
           <button
@@ -244,10 +244,10 @@ export function GlobalSearch({ currentEmployee, employees, onSelect }: GlobalSea
               setTerm('');
               setResults([]);
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-white"
+            className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-white"
             title="Limpar busca"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         )}
       </div>

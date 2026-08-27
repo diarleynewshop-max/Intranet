@@ -94,24 +94,24 @@ export function CampaignBanner({ currentEmployee, onActionClick }: CampaignBanne
 
   return (
     <div
-      className={`campaign-banner relative overflow-hidden rounded-xl sm:rounded-2xl border p-3 sm:p-5 shadow-xl transition-all ${style.bg} ${style.border}`}
+      className={`campaign-banner relative overflow-hidden rounded-xl sm:rounded-2xl border p-2.5 sm:p-5 shadow-xl transition-all ${style.bg} ${style.border}`}
     >
       <button
         onClick={() => setDismissed(true)}
-        className="absolute top-2.5 right-2.5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-black/30 transition-colors"
+        className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-black/30 transition-colors"
         title="Dispensar banner"
       >
         <X className="w-3.5 h-3.5" />
       </button>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
-        <div className="flex items-start gap-2.5 sm:gap-3.5 min-w-0">
-          <div className="p-2 sm:p-2.5 rounded-lg sm:rounded-xl bg-black/40 border border-white/10 shrink-0">
-            <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${style.iconColor}`} />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 pr-5 sm:pr-6">
+        <div className="flex items-start gap-2 sm:gap-3.5 min-w-0">
+          <div className="p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-black/40 border border-white/10 shrink-0">
+            <Icon className={`w-3.5 h-3.5 sm:w-5 sm:h-5 ${style.iconColor}`} />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 sm:gap-2 mb-0.5 sm:mb-1 flex-wrap">
-              <span className={`text-[9px] sm:text-[10px] font-bold px-2 py-0.2 rounded-full border uppercase ${style.badge}`}>
+              <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full border uppercase ${style.badge}`}>
                 Campanha Ativa
               </span>
               {banners.length > 1 && (
@@ -129,7 +129,7 @@ export function CampaignBanner({ currentEmployee, onActionClick }: CampaignBanne
               {current.title}
             </h3>
             {current.subtitle && (
-              <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5 max-w-2xl leading-relaxed line-clamp-2">
+              <p className="text-[10px] sm:text-xs text-slate-300 mt-0.5 max-w-2xl leading-relaxed line-clamp-1 sm:line-clamp-2">
                 {current.subtitle}
               </p>
             )}
@@ -142,14 +142,14 @@ export function CampaignBanner({ currentEmployee, onActionClick }: CampaignBanne
               onClick={() =>
                 setCurrentIndex((prev) => (prev - 1 + banners.length) % banners.length)
               }
-              className="p-1 sm:p-1.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-white transition-all cursor-pointer"
+              className="p-1 sm:p-1.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-white transition-all cursor-pointer active:scale-95"
               title="Campanha anterior"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </button>
             <button
               onClick={() => setCurrentIndex((prev) => (prev + 1) % banners.length)}
-              className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[11px] sm:text-xs font-semibold text-white transition-all flex items-center gap-1 cursor-pointer"
+              className="px-2 py-0.5 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-[10px] sm:text-xs font-semibold text-white transition-all flex items-center gap-1 cursor-pointer active:scale-95"
               title="Próxima campanha"
             >
               <span>Próximo</span>
