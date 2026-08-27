@@ -1,6 +1,25 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { positionOptions, supabase } from '@/lib/supabase';
-import { Lock, Mail, User, ShieldCheck, ArrowRight, CheckCircle2, Shield, FileText, Info, Scale, Building2, Briefcase, CalendarDays } from 'lucide-react';
+import {
+  Lock,
+  Mail,
+  User,
+  ShieldCheck,
+  ArrowRight,
+  CheckCircle2,
+  Shield,
+  FileText,
+  Info,
+  Scale,
+  Building2,
+  Briefcase,
+  CalendarDays,
+  Sparkles,
+  Megaphone,
+  Clock,
+  MessageSquare,
+  GraduationCap,
+} from 'lucide-react';
 import { OrbitaLogo } from './OrbitaLogo';
 
 const PrivacyPolicyModal = lazy(() => import('./LegalModals').then((m) => ({ default: m.PrivacyPolicyModal })));
@@ -200,11 +219,9 @@ export function Login({ initialMessage }: LoginProps) {
           password,
         });
         if (signInErr) throw signInErr;
-        // Sessão criada; o App reage via onAuthStateChange.
       }
     } catch (err: unknown) {
       if (!isSignUp && cleanEmail) {
-        // A função grava apenas um hash do e-mail e limita repetições; nunca senha.
         void supabase.rpc('audit_login_failure', { attempted_email: cleanEmail });
       }
       setError(getErrorMessage(err, 'Erro ao realizar autenticacao.'));
@@ -236,265 +253,392 @@ export function Login({ initialMessage }: LoginProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#030712] flex flex-col items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-screen bg-[#030712] flex items-center justify-center p-4 sm:p-6 lg:p-10 relative overflow-hidden">
       {/* Background Orbital Blur Ambient Lights */}
       <div className="absolute -top-40 -left-40 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-900/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-blue-900/10 rounded-full blur-[140px] pointer-events-none" />
 
-      {/* Main Container */}
-      <div className="max-w-md w-full relative z-10 space-y-4">
-        <div className="bg-[#0b1428]/90 backdrop-blur-xl rounded-3xl border border-[#172545] shadow-2xl shadow-black/80 overflow-hidden p-8">
-          {/* Header Branding */}
-          <div className="flex flex-col items-center text-center mb-6">
-            <OrbitaLogo size="xl" layout="vertical" showSubtitle={true} suffix="Intranet" />
-            <p className="text-xs text-slate-400 mt-3 max-w-xs">
-              Plataforma Corporativa de Comunicação, Agenda e Gestão de Equipes
+      {/* Split-Screen Main Container */}
+      <div className="max-w-6xl w-full relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center my-auto">
+        {/* ============================================================== */}
+        {/* LADO ESQUERDO: Apresentação Institucional e Logo Grande (PC)   */}
+        {/* ============================================================== */}
+        <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col space-y-6 text-left pr-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-semibold w-fit shadow-xs">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Plataforma Corporativa Integrada</span>
+          </div>
+
+          <div className="space-y-3">
+            <OrbitaLogo size="xl" layout="horizontal" showSubtitle={true} suffix="Intranet" className="origin-left scale-105 mb-2" />
+            <h2 className="text-3xl xl:text-4xl font-extrabold text-white tracking-tight leading-tight">
+              A conexão inteligente da sua empresa em uma <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-cyan-400 bg-clip-text text-transparent">única órbita</span>.
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed max-w-lg">
+              Comunicação interna ágil, governança corporativa, departamento pessoal, agenda de reuniões e gestão de pessoas unificadas em tempo real.
             </p>
           </div>
 
-          {/* Tab Toggle */}
-          <div className="flex rounded-xl bg-[#070d1e] p-1 mb-6 border border-[#172545]">
-            <button
-              type="button"
-              onClick={() => { setIsSignUp(false); setError(null); setSuccessMsg(null); }}
-              className={`flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all ${
-                !isSignUp ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Entrar
-            </button>
-            <button
-              type="button"
-              onClick={() => { setIsSignUp(true); setError(null); setSuccessMsg(null); }}
-              className={`flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all ${
-                isSignUp ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Cadastrar Conta
-            </button>
+          {/* Grid de 6 Pilares da Plataforma */}
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <div className="p-3.5 rounded-2xl bg-[#0b1428]/70 border border-[#172545] backdrop-blur-md space-y-1">
+              <div className="flex items-center gap-2 text-blue-400 font-bold text-xs">
+                <div className="p-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                  <Megaphone className="w-3.5 h-3.5" />
+                </div>
+                <span>Mural & Notícias</span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                Comunicados oficiais, aniversariantes e campanhas com alcance garantido.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#0b1428]/70 border border-[#172545] backdrop-blur-md space-y-1">
+              <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs">
+                <div className="p-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20">
+                  <CalendarDays className="w-3.5 h-3.5" />
+                </div>
+                <span>Google Agenda & Meet</span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                Sincronização bidirecional de eventos e salas de reunião virtuais e físicas.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#0b1428]/70 border border-[#172545] backdrop-blur-md space-y-1">
+              <div className="flex items-center gap-2 text-amber-400 font-bold text-xs">
+                <div className="p-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20">
+                  <Clock className="w-3.5 h-3.5" />
+                </div>
+                <span>Ponto & DP</span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                Bater ponto, espelho mensal, holerites em PDF e gestão de férias.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#0b1428]/70 border border-[#172545] backdrop-blur-md space-y-1">
+              <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
+                <div className="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                  <MessageSquare className="w-3.5 h-3.5" />
+                </div>
+                <span>Chat & Canais</span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                Mensagens 1:1, grupos de setor, atas de reunião e status de presença.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#0b1428]/70 border border-[#172545] backdrop-blur-md space-y-1">
+              <div className="flex items-center gap-2 text-purple-400 font-bold text-xs">
+                <div className="p-1.5 rounded-lg bg-purple-500/10 border border-purple-500/20">
+                  <GraduationCap className="w-3.5 h-3.5" />
+                </div>
+                <span>Universidade LMS & POPs</span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                Treinamentos com videoaulas, quizzes, certificados e procedimentos padrão.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#0b1428]/70 border border-[#172545] backdrop-blur-md space-y-1">
+              <div className="flex items-center gap-2 text-pink-400 font-bold text-xs">
+                <div className="p-1.5 rounded-lg bg-pink-500/10 border border-pink-500/20">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                </div>
+                <span>Diretoria & Riscos</span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                OKRs estratégicos, solicitações financeiras e auditorias de loja.
+              </p>
+            </div>
           </div>
 
-          {/* Google Sign-In via Google Identity Services */}
-          {!isSignUp && googleClientId && (
-            <div className="mb-5">
-              <div id="googleButtonContainer" className="w-full flex justify-center min-h-[44px]"></div>
-              <div className="relative flex items-center justify-center my-4">
-                <div className="border-t border-[#172545] w-full"></div>
-                <span className="bg-[#0b1428] px-3 text-[11px] text-slate-400 font-semibold uppercase tracking-wider absolute">
-                  ou via credenciais
-                </span>
-              </div>
+          {/* Selo de Segurança e Criptografia */}
+          <div className="flex items-center gap-3 pt-2 text-xs text-slate-400">
+            <div className="flex items-center gap-1.5 text-emerald-400 font-medium">
+              <Shield className="w-4 h-4" />
+              <span>Conformidade LGPD</span>
             </div>
-          )}
-
-          {error && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+            <span>•</span>
+            <div className="flex items-center gap-1.5 text-blue-400 font-medium">
+              <Lock className="w-4 h-4" />
+              <span>Criptografia de Ponta</span>
             </div>
-          )}
+            <span>•</span>
+            <span className="text-slate-500">Acesso Corporativo Seguro</span>
+          </div>
+        </div>
 
-          {successMsg && (
-            <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{successMsg}</span>
+        {/* ============================================================== */}
+        {/* LADO DIREITO: Card de Login / Cadastro e Compliance             */}
+        {/* ============================================================== */}
+        <div className="w-full lg:col-span-6 xl:col-span-5 max-w-md mx-auto space-y-4">
+          <div className="bg-[#0b1428]/90 backdrop-blur-xl rounded-3xl border border-[#172545] shadow-2xl shadow-black/80 overflow-hidden p-6 sm:p-8">
+            {/* Header Branding no Mobile (oculto no desktop já que a esquerda tem a logo grande) */}
+            <div className="flex flex-col items-center text-center mb-6 lg:hidden">
+              <OrbitaLogo size="xl" layout="vertical" showSubtitle={true} suffix="Intranet" />
+              <p className="text-xs text-slate-400 mt-3 max-w-xs">
+                Plataforma Corporativa de Comunicação, Agenda e Gestão de Equipes
+              </p>
             </div>
-          )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {isSignUp && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Nome Completo</label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Seu nome completo"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
-                  />
+            {/* Cabeçalho exclusivo para Desktop no topo do card */}
+            <div className="hidden lg:block mb-5">
+              <h3 className="text-xl font-bold text-white tracking-tight">
+                {isSignUp ? 'Criar Solicitação de Acesso' : 'Acesse sua Conta'}
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                {isSignUp
+                  ? 'Preencha seus dados corporativos para solicitar cadastro.'
+                  : 'Entre com sua conta Google autorizada ou credenciais.'}
+              </p>
+            </div>
+
+            {/* Tab Toggle */}
+            <div className="flex rounded-xl bg-[#070d1e] p-1 mb-5 border border-[#172545]">
+              <button
+                type="button"
+                onClick={() => { setIsSignUp(false); setError(null); setSuccessMsg(null); }}
+                className={`flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all ${
+                  !isSignUp ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Entrar
+              </button>
+              <button
+                type="button"
+                onClick={() => { setIsSignUp(true); setError(null); setSuccessMsg(null); }}
+                className={`flex-1 py-2.5 text-xs font-semibold rounded-lg transition-all ${
+                  isSignUp ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Cadastrar Conta
+              </button>
+            </div>
+
+            {/* Google Sign-In via Google Identity Services */}
+            {!isSignUp && googleClientId && (
+              <div className="mb-5">
+                <div id="googleButtonContainer" className="w-full flex justify-center min-h-[44px]"></div>
+                <div className="relative flex items-center justify-center my-4">
+                  <div className="border-t border-[#172545] w-full"></div>
+                  <span className="bg-[#0b1428] px-3 text-[11px] text-slate-400 font-semibold uppercase tracking-wider absolute">
+                    ou via credenciais
+                  </span>
                 </div>
               </div>
             )}
 
-            {isSignUp && (
-              <>
+            {error && (
+              <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{successMsg}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {isSignUp && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Empresa onde trabalha</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Nome Completo</label>
                   <div className="relative">
-                    <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                     <input
                       type="text"
                       required
-                      placeholder="Nome da empresa"
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Seu nome completo"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
                       className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
                     />
                   </div>
                 </div>
+              )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {isSignUp && (
+                <>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">CNPJ da empresa</label>
-                    <input
-                      type="text"
-                      required
-                      inputMode="numeric"
-                      maxLength={18}
-                      placeholder="00.000.000/0000-00"
-                      value={companyCnpj}
-                      onChange={(e) => setCompanyCnpj(formatCNPJ(e.target.value))}
-                      className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">CPF</label>
-                    <input
-                      type="text"
-                      required
-                      inputMode="numeric"
-                      maxLength={14}
-                      placeholder="000.000.000-00"
-                      value={cpf}
-                      onChange={(e) => setCpf(formatCPF(e.target.value))}
-                      className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Data de nascimento</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">Empresa onde trabalha</label>
                     <div className="relative">
-                      <CalendarDays className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                       <input
-                        type="date"
+                        type="text"
                         required
-                        value={birthDate}
-                        onChange={(e) => setBirthDate(e.target.value)}
-                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
+                        placeholder="Nome da empresa"
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
                       />
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Cargo</label>
-                    <div className="relative">
-                      <Briefcase className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                      <select
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">CNPJ da empresa</label>
+                      <input
+                        type="text"
                         required
-                        value={position}
-                        onChange={(e) => setPosition(e.target.value)}
-                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
-                      >
-                        <option value="">Selecione</option>
-                        {positionOptions.map((option) => (
-                          <option key={option} value={option}>{option}</option>
-                        ))}
-                      </select>
+                        inputMode="numeric"
+                        maxLength={18}
+                        placeholder="00.000.000/0000-00"
+                        value={companyCnpj}
+                        onChange={(e) => setCompanyCnpj(formatCNPJ(e.target.value))}
+                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">CPF</label>
+                      <input
+                        type="text"
+                        required
+                        inputMode="numeric"
+                        maxLength={14}
+                        placeholder="000.000.000-00"
+                        value={cpf}
+                        onChange={(e) => setCpf(formatCPF(e.target.value))}
+                        className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                      />
                     </div>
                   </div>
-                </div>
-              </>
-            )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">E-mail Corporativo</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                <input
-                  type="email"
-                  required
-                  placeholder="seu.email@empresa.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
-                />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">Data de nascimento</label>
+                      <div className="relative">
+                        <CalendarDays className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <input
+                          type="date"
+                          required
+                          value={birthDate}
+                          onChange={(e) => setBirthDate(e.target.value)}
+                          className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">Cargo</label>
+                      <div className="relative">
+                        <Briefcase className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                        <select
+                          required
+                          value={position}
+                          onChange={(e) => setPosition(e.target.value)}
+                          className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
+                        >
+                          <option value="">Selecione</option>
+                          {positionOptions.map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">E-mail Corporativo</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="seu.email@empresa.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                  />
+                </div>
               </div>
-            </div>
+
+              {!isSignUp && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Senha de Acesso</label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                    <input
+                      type="password"
+                      required
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2 mt-2 disabled:opacity-50 active:scale-[0.98] cursor-pointer"
+              >
+                {loading ? 'Aguarde...' : isSignUp ? 'Enviar Cadastro' : 'Entrar na Órbita'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
 
             {!isSignUp && (
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Senha de Acesso</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
-                />
+              <div className="mt-6 pt-5 border-t border-[#172545] text-center">
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={loading}
+                  className="text-xs text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
+                >
+                  Esqueci minha senha
+                </button>
               </div>
-            </div>
             )}
+          </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2 mt-2 disabled:opacity-50"
-            >
-              {loading ? 'Aguarde...' : isSignUp ? 'Enviar Cadastro' : 'Entrar na Órbita'}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-
-          {!isSignUp && (
-            <div className="mt-6 pt-5 border-t border-[#172545] text-center">
+          {/* Public Informational & Compliance Section for Google Verification */}
+          <div className="bg-[#0b1428]/60 backdrop-blur-md rounded-2xl border border-[#172545]/60 p-4 text-xs text-slate-400 space-y-2">
+            <div className="flex items-center gap-2 text-slate-200 font-semibold">
+              <Info className="w-4 h-4 text-blue-400 shrink-0" />
+              <span>Sobre o Órbita Intranet</span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              O <strong>Órbita Intranet</strong> é uma plataforma integrada de gestão empresarial e comunicação interna corporativa. A integração com o <strong>Google Agenda</strong> permite sincronizar compromissos, reuniões e eventos corporativos com a conta Google dos colaboradores.
+            </p>
+            <div className="pt-2 border-t border-[#172545]/40 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <button
                 type="button"
-                onClick={handleForgotPassword}
-                disabled={loading}
-                className="text-xs text-blue-400 hover:underline disabled:opacity-50"
+                onClick={() => setShowPrivacyModal(true)}
+                className="text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
-                Esqueci minha senha
+                <Shield className="w-3.5 h-3.5" /> Política de Privacidade
               </button>
+              <button
+                type="button"
+                onClick={() => setShowLgpdModal(true)}
+                className="text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Scale className="w-3.5 h-3.5" /> LGPD
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTermsModal(true)}
+                className="text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" /> Termos de Uso
+              </button>
+              <span className="text-slate-500">Contato: diarley.newshop@gmail.com</span>
             </div>
-          )}
-        </div>
-
-        {/* Public Informational & Compliance Section for Google Verification */}
-        <div className="bg-[#0b1428]/60 backdrop-blur-md rounded-2xl border border-[#172545]/60 p-4 text-xs text-slate-400 space-y-2">
-          <div className="flex items-center gap-2 text-slate-200 font-semibold">
-            <Info className="w-4 h-4 text-blue-400 shrink-0" />
-            <span>Sobre o Órbita Intranet</span>
           </div>
-          <p className="text-[11px] leading-relaxed text-slate-400">
-            O <strong>Órbita Intranet</strong> é uma plataforma integrada de gestão empresarial e comunicação interna corporativa. A integração com o <strong>Google Agenda</strong> permite sincronizar compromissos, reuniões e eventos corporativos com a conta Google dos colaboradores.
-          </p>
-          <div className="pt-2 border-t border-[#172545]/40 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setShowPrivacyModal(true)}
-              className="text-blue-400 hover:underline flex items-center gap-1"
-            >
-              <Shield className="w-3.5 h-3.5" /> Política de Privacidade
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowLgpdModal(true)}
-              className="text-emerald-400 hover:underline flex items-center gap-1"
-            >
-              <Scale className="w-3.5 h-3.5" /> LGPD
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowTermsModal(true)}
-              className="text-blue-400 hover:underline flex items-center gap-1"
-            >
-              <FileText className="w-3.5 h-3.5" /> Termos de Uso
-            </button>
-            <span className="text-slate-500">Contato: diarley.newshop@gmail.com</span>
-          </div>
-        </div>
 
-        {/* Developer Copyright / Credits */}
-        <div className="text-center text-xs text-slate-500 pt-1 pb-4">
-          <p>Aplicativo feito por <span className="text-slate-400 font-medium">Diarley Duarte</span></p>
+          {/* Developer Copyright / Credits */}
+          <div className="text-center text-xs text-slate-500 pt-1 pb-4">
+            <p>Aplicativo feito por <span className="text-slate-400 font-medium">Diarley Duarte</span></p>
+          </div>
         </div>
       </div>
 
