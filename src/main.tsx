@@ -1,20 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Capacitor } from '@capacitor/core';
-import { StatusBar, Style } from '@capacitor/status-bar';
 import App from './App.tsx';
 import './index.css';
-
-// Inicialização segura do StatusBar em ambiente nativo (Android / iOS)
-if (Capacitor.isNativePlatform()) {
-  try {
-    StatusBar.setStyle({ style: Style.Dark });
-    StatusBar.setBackgroundColor({ color: '#070d1e' });
-    StatusBar.setOverlaysWebView({ overlay: false });
-  } catch (err) {
-    console.warn('StatusBar init error:', err);
-  }
-}
 
 // Registro de Service Worker para suporte PWA
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
