@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Bell,
   MessageSquare,
@@ -90,6 +90,17 @@ export function NotificationsModal({
     }
   }, [notifications, activeFilter]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const handleQuickRsvp = async (e: React.MouseEvent, eventId: string, status: 'accepted' | 'declined', notifId: string) => {
@@ -113,8 +124,14 @@ export function NotificationsModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-end p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-[#0b1428] w-full max-w-md rounded-3xl shadow-2xl border border-[#172545] overflow-hidden flex flex-col mt-12 sm:mt-14">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-start justify-end p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in cursor-pointer"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#0b1428] w-full max-w-md rounded-3xl shadow-2xl border border-[#172545] overflow-hidden flex flex-col mt-12 sm:mt-14 cursor-default"
+      >
         {/* Header */}
         <div className="p-4 border-b border-[#172545] flex items-center justify-between bg-[#070d1e]">
           <div className="flex items-center gap-2.5">
