@@ -279,6 +279,7 @@ export interface ChatMessage {
   group_id: string;
   sender_id: string;
   message: string;
+  content?: string;
   message_type?: 'text' | 'meeting_invite' | 'image' | 'file';
   meeting_reservation_id?: string | null;
   attachment_url?: string | null;
@@ -356,6 +357,9 @@ export interface FormTopicSubmission {
   submitted_file_url: string;
   submitted_file_name: string;
   submitted_storage_path?: string | null;
+  file_url?: string;
+  file_name?: string;
+  submitted_at?: string;
   file_size?: number | null;
   notes?: string | null;
   status: 'enviado' | 'aprovado' | 'necessita_ajuste' | 'rejeitado';
@@ -417,34 +421,6 @@ export interface FormResponse {
   values: Record<string, unknown>;
   submitted_at: string;
   employee?: Employee | null;
-}
-
-export interface ChatGroup {
-  id: string;
-  name: string;
-  is_direct?: boolean;
-  created_by: string | null;
-  created_at: string;
-  updated_at?: string;
-}
-
-export interface ChatGroupMember {
-  id: string;
-  group_id: string;
-  employee_id: string;
-  joined_at: string;
-  employee?: Employee | null;
-}
-
-export interface ChatMessage {
-  id: string;
-  group_id: string;
-  sender_id: string | null;
-  content: string;
-  attachment_url?: string | null;
-  attachment_name?: string | null;
-  created_at: string;
-  sender?: Employee | null;
 }
 
 // --- Pagamentos & Orçamentos ---
@@ -700,16 +676,21 @@ export interface HrOnboardingChecklist {
   id: string;
   employee_id: string;
   company_id?: string | null;
+  mentor_id?: string | null;
   start_date: string;
   probation_45_date?: string | null;
   probation_90_date?: string | null;
-  probation_status: 'em_andamento' | 'aprovado_45' | 'efetivado_90' | 'desligado';
+  probation_status?: 'em_andamento' | 'aprovado_45' | 'efetivado_90' | 'desligado';
+  status?: 'planejado' | 'em_andamento' | 'concluido' | 'cancelado';
+  progress_percent?: number;
   tasks: HrOnboardingTask[];
+  items?: HrOnboardingItem[];
   notes?: string | null;
   created_at: string;
   updated_at?: string;
   employee?: Employee | null;
   company?: Company | null;
+  mentor?: Employee | null;
 }
 
 export interface HrClimateSurvey {
@@ -1219,34 +1200,6 @@ export interface BenefitPartner {
   created_at: string;
 }
 
-// --- RH: Treinamentos & LMS ---
-export interface RhTraining {
-  id: string;
-  title: string;
-  category: 'onboarding' | 'vendas' | 'lideranca' | 'seguranca' | 'sistemas' | 'institucional';
-  description: string;
-  cover_url?: string | null;
-  video_url?: string | null;
-  doc_url?: string | null;
-  duration_minutes: number;
-  target_role?: string | null;
-  created_by?: string | null;
-  created_at: string;
-  creator?: Employee | null;
-  enrollment?: RhTrainingEnrollment | null;
-}
-
-export interface RhTrainingEnrollment {
-  id: string;
-  training_id: string;
-  employee_id: string;
-  progress_percent: number;
-  completed: boolean;
-  score?: number | null;
-  completed_at?: string | null;
-  created_at: string;
-}
-
 // --- GRIS: Denúncias Anônimas & POPs ---
 export interface GrisWhistleblowerReport {
   id: string;
@@ -1276,7 +1229,7 @@ export interface GrisStandardProcedure {
   title: string;
   category: 'operacoes' | 'lojas' | 'financeiro' | 'rh' | 'ti' | 'seguranca' | 'compliance';
   version: string;
-  document_url: string;
+  document_url?: string | null;
   summary?: string | null;
   content?: string | null;
   min_role_level?: 'todos' | 'operador' | 'supervisor' | 'gerente' | 'admin' | string | null;
@@ -1576,5 +1529,41 @@ export interface PhysicalRoomReservation {
   organizer?: Employee | null;
   company?: Company | null;
 }
+export interface HrOnboardingItem {
+  id: string;
+  checklist_id: string;
+  category: 'documentacao' | 'acessos_ti' | 'termos_lgpd' | 'equipamentos' | 'treinamento_lms' | 'integracao_equipe';
+  title: string;
+  description?: string | null;
+  is_completed: boolean;
+  completed_at?: string | null;
+  completed_by?: string | null;
+  due_date?: string | null;
+  display_order: number;
+  created_at: string;
+}
 
+export interface EmailTemplate {
+  id: string;
+  code: string;
+  title: string;
+  subject: string;
+  category: string;
+  html_body: string;
+  variables: string[];
+  is_active: boolean;
+  updated_at?: string;
+  created_at: string;
+}
 
+export interface EmailDispatchLog {
+  id: string;
+  template_code?: string | null;
+  recipient_email: string;
+  recipient_name?: string | null;
+  subject: string;
+  status: 'pendente' | 'enviado' | 'falha' | 'simulado';
+  error_message?: string | null;
+  metadata?: Record<string, any>;
+  created_at: string;
+}

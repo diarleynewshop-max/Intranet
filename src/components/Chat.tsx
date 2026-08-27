@@ -819,9 +819,9 @@ export function Chat({
             <button
               type="button"
               onClick={() => {
-                if (onOpenVideoRoom) {
+                if (onOpenVideoRoom && m.metadata?.virtual_room_url) {
                   onOpenVideoRoom(m.metadata.virtual_room_url, m.metadata.title);
-                } else {
+                } else if (m.metadata?.virtual_room_url) {
                   window.open(m.metadata.virtual_room_url, '_blank');
                 }
               }}
@@ -836,12 +836,12 @@ export function Chat({
             type="button"
             onClick={() =>
               exportICS(
-                m.metadata.title,
-                m.metadata.start_time,
-                m.metadata.end_time,
-                m.metadata.location,
-                m.metadata.description,
-                m.metadata.virtual_room_url
+                m.metadata?.title || 'Reunião',
+                m.metadata?.start_time || new Date().toISOString(),
+                m.metadata?.end_time || new Date().toISOString(),
+                m.metadata?.location || '',
+                m.metadata?.description || '',
+                m.metadata?.virtual_room_url || ''
               )
             }
             className="py-1.5 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition flex items-center gap-1 cursor-pointer active:scale-95"
@@ -855,12 +855,12 @@ export function Chat({
             type="button"
             onClick={() =>
               copyMeetingInvite(
-                m.metadata.title,
-                m.metadata.start_time,
-                m.metadata.end_time,
-                m.metadata.location,
-                m.metadata.meeting_minutes,
-                m.metadata.virtual_room_url
+                m.metadata?.title || 'Reunião',
+                m.metadata?.start_time || new Date().toISOString(),
+                m.metadata?.end_time || new Date().toISOString(),
+                m.metadata?.location || '',
+                m.metadata?.meeting_minutes || '',
+                m.metadata?.virtual_room_url || ''
               )
             }
             className="py-1.5 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition flex items-center gap-1 cursor-pointer active:scale-95"
@@ -1296,7 +1296,7 @@ export function Chat({
                                 : 'bg-[#0b1428] border border-[#1e2d54] text-slate-100 rounded-bl-xs shadow-xs'
                             }`}
                           >
-                            {m.message || m.content}
+                            {m.message || (m as any).content}
                           </div>
                         )}
 
@@ -1784,7 +1784,7 @@ export function Chat({
                                     : 'bg-[#0b1428] border border-[#1e2d54] text-slate-100 rounded-bl-xs shadow-sm'
                                 }`}
                               >
-                                {m.message || m.content}
+                                {m.message || (m as any).content}
                               </div>
                             )}
 

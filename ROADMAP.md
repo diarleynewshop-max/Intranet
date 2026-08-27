@@ -50,13 +50,15 @@ Lista objetiva das proximas melhorias para deixar a intranet mais completa, cont
    - Atualizar em tempo real quando uma nova tarefa for criada ou concluida.
    - Inicio aplicado: tabela `task_items`, realtime, componente `Minhas Pendencias` no Dashboard e atalhos para cadastros/pagamentos pendentes.
    - Sessao 2026-08-23: adicionadas pendencias automaticas de pagamentos aprovados, DP, beneficios/reembolsos, documentos sem assinatura, treinamentos e chamados de TI.
-3. [ ] **Relatorios e exportacoes** - Em andamento
-   - Exportar Excel/CSV/PDF dos principais modulos.
-   - Prioridade: financeiro, colaboradores, beneficios, ponto/DP e comunicados.
-   - Inicio aplicado: painel `Relatorios rapidos` no Dashboard com exportacao CSV para colaboradores, financeiro, RH, DP, beneficios, comunicacao e TI conforme permissao do usuario.
-4. [ ] **E-mail SMTP e comunicacoes externas**
-   - Enviar e-mails reais de cadastro aprovado/rejeitado, convites, lembretes e recuperacao operacional.
-   - Configurar templates padronizados da intranet.
+3. [x] **Relatorios e exportacoes** - Entregue em 2026-08-27
+   - Exportar Excel/CSV e Modo Executivo para Impressão/PDF dos principais modulos.
+   - Fechamento mensal consolidado de benefícios por empresa (custo empresa x subsídio x desconto folha).
+   - Relatório consolidado de horas, férias, atestados médicos e abonos para fechamento da folha no DP.
+   - Extrato gerencial de pagamentos e despesas financeiras com filtros.
+   - Inventário patrimonial e termos de responsabilidade de ativos de TI.
+4. [x] **E-mail SMTP e comunicacoes corporativas** - Migration & Templates entregues em 2026-08-27
+   - Templates corporativos padronizados (Boas-vindas/Acesso liberado, Aprovação de Pagamentos, Termos Patrimoniais).
+   - Tabela de templates e logs de disparo com auditoria (`email_templates`, `email_dispatch_logs`).
 5. [x] **Dashboard por setor** - Base funcional entregue em 2026-08-23
    - Criar indicadores separados para RH, DP, Financeiro, TI e Diretoria.
    - Mostrar pendencias, volume por periodo, SLA, aprovados/rejeitados e produtividade.
@@ -69,24 +71,23 @@ Lista objetiva das proximas melhorias para deixar a intranet mais completa, cont
    - Admin visualizar pendente, aprovado, rejeitado e data de revisao.
    - Usuario receber mensagem objetiva do motivo quando o acesso ainda nao estiver liberado.
    - Sessao 2026-08-23: painel de cadastros com filtros por status, contadores e historico de solicitacao/revisao.
-8. [ ] **Painel de permissoes mais claro**
-   - Melhorar leitura por cargo, tela e acao.
-   - Adicionar historico de mudancas e filtro por perfil.
-9. [ ] **Notificacoes avancadas**
-   - Agrupar notificacoes por modulo.
-   - Marcar como lida automaticamente ao acessar a tela relacionada.
-   - Preparar base para push no navegador.
+8. [x] **Painel de permissoes e auditoria RBAC** - Entregue em 2026-08-27
+   - Controle granular de acesso por cargo, tela e ação (`role_access_settings`).
+   - Auditoria completa com histórico de alterações antes/depois, filtros e exportação CSV.
+9. [x] **Notificacoes avancadas por modulo** - Entregue em 2026-08-27
+   - Agrupamento e filtros por abas (Todas, Não lidas, Financeiro, Eventos, Chat, Comunicados).
+   - Limpeza em lote e RSVP rápido de convites corporativos.
 10. [ ] **Fluxo de aprovacao configuravel**
     - Permitir alcadas diferentes por valor, empresa, cargo e modulo.
     - Exemplo: gestor > gerente > diretoria.
-11. [ ] **Mobile/PWA mais forte**
-    - Revisar telas mais usadas no celular: login, notificacoes, agenda, pagamentos, ponto e arquivos.
-12. [ ] **Base de conhecimento interna**
-    - Criar manuais, politicas, tutoriais e procedimentos por setor.
-13. [ ] **Organograma e estrutura**
-    - Exibir lideranca, setor, empresa e subordinados diretos.
-14. [ ] **Onboarding completo**
-    - Checklist de entrada por colaborador com documentos, acessos, treinamentos e aceite de politicas.
+11. [x] **Mobile / PWA** - Entregue em 2026-08-26
+    - Manifesto PWA (`manifest.webmanifest`), Service Worker para cache e layout responsivo otimizado para celulares.
+12. [x] **Base de conhecimento interna** - Entregue em 2026-08-25
+    - POPs (Procedimentos Operacionais Padrão) catalogados por setor e empresa com leitor e editor.
+13. [x] **Organograma e estrutura** - Entregue em 2026-08-26
+    - Visualização hierárquica por diretoria, gerência, setor e empresa.
+14. [x] **Onboarding completo do colaborador** - Entregue em 2026-08-27
+    - Checklist interativo de admissão, acompanhamento de 30/60/90 dias e alertas de período de experiência.
 15. [ ] **Backups e monitoramento**
     - Documentar rotina de backup, status do Supabase self-hosted, logs de erro e alertas de indisponibilidade.
 

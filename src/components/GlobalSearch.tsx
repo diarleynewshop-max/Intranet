@@ -66,7 +66,7 @@ export function GlobalSearch({ currentEmployee, employees, onSelect }: GlobalSea
       const like = `%${query}%`;
       const next: SearchResult[] = [];
 
-      const jobs: Array<Promise<void>> = [];
+      const jobs: Array<PromiseLike<void> | Promise<void>> = [];
 
       if (canAccessView(currentEmployee.role, 'announcements' as ViewAccessKey)) {
         jobs.push(

@@ -1764,12 +1764,13 @@ export function Calendar({
                                 if (onOpenVideoRoom && ev.location) {
                                   onOpenVideoRoom(ev.location, ev.title);
                                 } else {
+                                  const loc = ev.location || '';
                                   window.open(
-                                    ev.location.includes('meet.jit.si')
-                                      ? `${ev.location}#userInfo.displayName="${encodeURIComponent(
+                                    loc.includes('meet.jit.si')
+                                      ? `${loc}#userInfo.displayName="${encodeURIComponent(
                                           currentEmployee?.name || 'Colaborador Órbita'
                                         )}"`
-                                      : ev.location,
+                                      : loc,
                                     '_blank'
                                   );
                                 }

@@ -701,6 +701,7 @@ export function MeetingRooms({
         room_id: '',
         title: '',
         description: '',
+        meeting_minutes: '',
         date: new Date().toISOString().split('T')[0],
         start_time: '09:00',
         end_time: '10:00',

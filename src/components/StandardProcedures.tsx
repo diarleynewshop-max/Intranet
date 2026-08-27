@@ -30,6 +30,7 @@ import {
 import {
   supabase,
   type Employee,
+  type EmployeeRole,
   type GrisStandardProcedure,
   type GrisProcedureAcknowledgment,
   roleLabels,
@@ -65,6 +66,7 @@ const DEFAULT_POPS: GrisStandardProcedure[] = [
     min_role_level: 'todos',
     target_companies: ['Loja 1', 'Loja 2', 'Loja 3'],
     target_positions: ['Operador de Caixa', 'Supervisor', 'Gerente', 'Fiscal de Loja'],
+    document_url: null,
     created_at: new Date().toISOString(),
   },
   {
@@ -86,6 +88,7 @@ const DEFAULT_POPS: GrisStandardProcedure[] = [
     min_role_level: 'todos',
     target_companies: [],
     target_positions: ['Estoquista', 'Repositor', 'Supervisor', 'Gerente'],
+    document_url: null,
     created_at: new Date().toISOString(),
   },
   {
@@ -106,6 +109,7 @@ const DEFAULT_POPS: GrisStandardProcedure[] = [
     min_role_level: 'todos',
     target_companies: [],
     target_positions: [],
+    document_url: null,
     created_at: new Date().toISOString(),
   },
 ];
@@ -161,7 +165,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
   const canManagePops = Boolean(
     currentEmployee &&
     (['admin', 'gerente', 'supervisor'].includes(currentEmployee.role) ||
-     hasPermission(currentEmployee.role, 'manage_gri') ||
+     hasPermission(currentEmployee.role, 'manage_risks') ||
      hasPermission(currentEmployee.role, 'manage_trainings'))
   );
 
@@ -185,7 +189,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
         setProcedures(popData as GrisStandardProcedure[]);
       } else {
         setProcedures(DEFAULT_POPS);
-        supabase.from('gris_standard_procedures').upsert(DEFAULT_POPS).catch(() => {});
+        Promise.resolve(supabase.from('gris_standard_procedures').upsert(DEFAULT_POPS)).catch(() => {});
       }
 
       if (ackData) {
@@ -239,7 +243,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
 
       // 2. Target Store check (if specified, employee must match)
       if (pop.target_companies && pop.target_companies.length > 0) {
-        const empCompany = (currentEmployee.company || currentEmployee.unit || (currentEmployee as any).store_id || '').toLowerCase();
+        const empCompany = (currentEmployee.company?.name || (currentEmployee as any).unit || (currentEmployee as any).store_id || '').toLowerCase();
         if (empCompany) {
           const matches = pop.target_companies.some(
             (c) => c.toLowerCase() === empCompany || empCompany.includes(c.toLowerCase()) || c.toLowerCase().includes(empCompany)
@@ -335,13 +339,14 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
 
       // Save signature for future quick signing if not saved
       if (!savedSignature) {
-        await supabase
-          .from('employee_signatures')
-          .insert({
-            employee_id: currentEmployee.id,
-            signature_data: signatureDataUrl,
-          })
-          .catch(() => {});
+        Promise.resolve(
+          supabase
+            .from('employee_signatures')
+            .insert({
+              employee_id: currentEmployee.id,
+              signature_data: signatureDataUrl,
+            })
+        ).catch(() => {});
         setSavedSignature(signatureDataUrl);
       }
 
@@ -674,7 +679,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                   <div className="flex items-center gap-1.5 flex-wrap pt-1 text-[10px]">
                     {pop.min_role_level && pop.min_role_level !== 'todos' && (
                       <span className="bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded">
-                        Nível {roleLabels[pop.min_role_level as any] || pop.min_role_level}+
+                        Nível {roleLabels[pop.min_role_level as EmployeeRole] || pop.min_role_level}+
                       </span>
                     )}
                     {pop.target_companies && pop.target_companies.length > 0 && (
@@ -830,7 +835,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
               <div>
                 <span className="text-slate-400 block text-[10px] uppercase font-bold">Nível Mínimo</span>
                 <span className="font-semibold text-white">
-                  {roleLabels[selectedPop.min_role_level as any] || selectedPop.min_role_level || 'Geral'}
+                  {roleLabels[selectedPop.min_role_level as EmployeeRole] || selectedPop.min_role_level || 'Geral'}
                 </span>
               </div>
             </div>

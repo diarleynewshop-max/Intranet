@@ -40,6 +40,7 @@ import {
 import {
   supabase,
   type Employee,
+  type EmployeeRole,
   type RhTraining,
   type RhTrainingEnrollment,
   type RhTrainingLesson,
@@ -82,7 +83,7 @@ export const DEFAULT_CORPORATE_TRAININGS: RhTraining[] = [
   {
     id: 'a0000000-0000-0000-0000-000000000101',
     title: 'Manual do Operador de Caixa: Atendimento, Sangria e Fechamento',
-    category: 'operacional',
+    category: 'sistemas',
     description:
       'Guia essencial para operadores: abertura de gaveta, registro ágil de itens, formas de pagamento (PIX, TEF, Cartão), procedimentos de sangria e fechamento cego sem quebra.',
     content_type: 'multimidia',
@@ -153,7 +154,7 @@ Antes de liberar o primeiro cliente na fila, siga o checklist obrigatório:
   {
     id: 'a0000000-0000-0000-0000-000000000102',
     title: 'Livro de Regras: Organização, Reposição e Precificação de Seção',
-    category: 'operacional',
+    category: 'sistemas',
     description:
       'Padrão visual corporativo Órbita: aplicação da regra PEPS (Primeiro que Entra, Primeiro que Sai), etiquetagem correta, facing de produtos e limpeza de gôndolas.',
     content_type: 'texto',
@@ -323,7 +324,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
       if (!t.is_mandatory) return false;
       if (!currentEmployee) return true;
 
-      const empCompany = (currentEmployee.company || currentEmployee.unit || (currentEmployee as any).store_id || '').toLowerCase();
+      const empCompany = (currentEmployee.company?.name || (currentEmployee as any).unit || (currentEmployee as any).store_id || '').toLowerCase();
       const empPosition = (currentEmployee.position || currentEmployee.role || '').toLowerCase();
 
       const matchesStore =
@@ -350,8 +351,8 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
     const set = new Set<string>(['Loja 1', 'Loja 2', 'Loja 3', 'Matriz', 'Centro de Distribuição']);
     trainings.forEach((t) => (t.target_companies || []).forEach((c) => set.add(c)));
     employees.forEach((e) => {
-      if (e.company) set.add(e.company);
-      if (e.unit) set.add(e.unit);
+      if (e.company) set.add(typeof e.company === 'string' ? e.company : (e.company as any).name);
+      if ((e as any).unit) set.add((e as any).unit);
     });
     return Array.from(set).filter(Boolean);
   }, [trainings, employees]);
@@ -413,11 +414,11 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
 
         // Auto-seed no banco em background se faltar os padrão
         if (missingDefaults.length > 0) {
-          supabase.from('rh_trainings').upsert(DEFAULT_CORPORATE_TRAININGS).catch(() => {});
+          Promise.resolve(supabase.from('rh_trainings').upsert(DEFAULT_CORPORATE_TRAININGS)).catch(() => {});
         }
       } else {
         setTrainings(DEFAULT_CORPORATE_TRAININGS);
-        supabase.from('rh_trainings').upsert(DEFAULT_CORPORATE_TRAININGS).catch(() => {});
+        Promise.resolve(supabase.from('rh_trainings').upsert(DEFAULT_CORPORATE_TRAININGS)).catch(() => {});
       }
 
       // 3. Mesclar inscrições do Supabase com localStorage
@@ -451,7 +452,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
   // Open Course Viewer
   const handleOpenCourse = (training: RhTraining) => {
     if (!canAccessTraining(currentEmployee?.role, training.min_role_level)) {
-      alert(`🔒 Curso Restrito: Este treinamento é exclusivo para colaboradores de nível ${roleLabels[training.min_role_level as any] || training.min_role_level} ou superior.`);
+      alert(`🔒 Curso Restrito: Este treinamento é exclusivo para colaboradores de nível ${roleLabels[training.min_role_level as EmployeeRole] || training.min_role_level} ou superior.`);
       return;
     }
 
@@ -1029,7 +1030,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   {isLocked ? (
                     <span className="px-2.5 py-1 rounded-lg bg-red-950/90 text-red-300 border border-red-700/50 text-[10px] font-bold flex items-center gap-1 shadow-lg">
                       <Lock className="w-3 h-3" />
-                      Nível {roleLabels[t.min_role_level as any] || t.min_role_level}+
+                      Nível {roleLabels[t.min_role_level as EmployeeRole] || t.min_role_level}+
                     </span>
                   ) : isCompleted ? (
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-500/90 text-white text-[10px] font-bold flex items-center gap-1 shadow-lg backdrop-blur-xs">
@@ -1100,7 +1101,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <div className="flex items-center justify-between gap-2">
                     {isLocked ? (
                       <span className="text-xs text-red-400 font-semibold flex items-center gap-1">
-                        <Lock className="w-3.5 h-3.5" /> Requer cargo {roleLabels[t.min_role_level as any] || t.min_role_level}
+                        <Lock className="w-3.5 h-3.5" /> Requer cargo {roleLabels[t.min_role_level as EmployeeRole] || t.min_role_level}
                       </span>
                     ) : isCompleted ? (
                       <button

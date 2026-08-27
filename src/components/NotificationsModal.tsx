@@ -1,5 +1,19 @@
-import React, { useState } from 'react';
-import { Bell, MessageSquare, Megaphone, Calendar, Receipt, Check, X, Clock, CheckCircle2, RefreshCw } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import {
+  Bell,
+  MessageSquare,
+  Megaphone,
+  Calendar,
+  Receipt,
+  Check,
+  X,
+  Clock,
+  CheckCircle2,
+  RefreshCw,
+  Filter,
+  Layers,
+  Sparkles,
+} from 'lucide-react';
 import type { View } from '@/App';
 
 export interface NotificationItem {
@@ -32,6 +46,8 @@ interface NotificationsModalProps {
   onRsvp?: (eventId: string, status: 'accepted' | 'declined', notificationId?: string) => Promise<void>;
 }
 
+type NotifFilter = 'todas' | 'nao_lidas' | 'financeiro' | 'eventos' | 'chat' | 'comunicados';
+
 export function NotificationsModal({
   isOpen,
   onClose,
@@ -42,10 +58,39 @@ export function NotificationsModal({
   onRsvp,
 }: NotificationsModalProps) {
   const [loadingEventId, setLoadingEventId] = useState<string | null>(null);
-
-  if (!isOpen) return null;
+  const [activeFilter, setActiveFilter] = useState<NotifFilter>('todas');
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const counts = useMemo(() => {
+    return {
+      todas: notifications.length,
+      nao_lidas: notifications.filter((n) => !n.read).length,
+      financeiro: notifications.filter((n) => n.type === 'payment').length,
+      eventos: notifications.filter((n) => n.type === 'event').length,
+      chat: notifications.filter((n) => n.type === 'chat').length,
+      comunicados: notifications.filter((n) => n.type === 'announcement' || n.type === 'general').length,
+    };
+  }, [notifications]);
+
+  const filteredNotifications = useMemo(() => {
+    switch (activeFilter) {
+      case 'nao_lidas':
+        return notifications.filter((n) => !n.read);
+      case 'financeiro':
+        return notifications.filter((n) => n.type === 'payment');
+      case 'eventos':
+        return notifications.filter((n) => n.type === 'event');
+      case 'chat':
+        return notifications.filter((n) => n.type === 'chat');
+      case 'comunicados':
+        return notifications.filter((n) => n.type === 'announcement' || n.type === 'general');
+      default:
+        return notifications;
+    }
+  }, [notifications, activeFilter]);
+
+  if (!isOpen) return null;
 
   const handleQuickRsvp = async (e: React.MouseEvent, eventId: string, status: 'accepted' | 'declined', notifId: string) => {
     e.stopPropagation();
@@ -58,9 +103,18 @@ export function NotificationsModal({
     }
   };
 
+  const filterTabs: { id: NotifFilter; label: string; count: number }[] = [
+    { id: 'todas', label: 'Todas', count: counts.todas },
+    { id: 'nao_lidas', label: 'Não Lidas', count: counts.nao_lidas },
+    { id: 'financeiro', label: 'Financeiro', count: counts.financeiro },
+    { id: 'eventos', label: 'Eventos', count: counts.eventos },
+    { id: 'chat', label: 'Chat', count: counts.chat },
+    { id: 'comunicados', label: 'Comunicados', count: counts.comunicados },
+  ];
+
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-end p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-[#0b1428] w-full max-w-sm rounded-3xl shadow-2xl border border-[#172545] overflow-hidden flex flex-col mt-12 sm:mt-14">
+      <div className="bg-[#0b1428] w-full max-w-md rounded-3xl shadow-2xl border border-[#172545] overflow-hidden flex flex-col mt-12 sm:mt-14">
         {/* Header */}
         <div className="p-4 border-b border-[#172545] flex items-center justify-between bg-[#070d1e]">
           <div className="flex items-center gap-2.5">
@@ -68,9 +122,9 @@ export function NotificationsModal({
               <Bell className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-white text-sm">Notificações</h3>
+              <h3 className="font-bold text-white text-sm">Notificações Corporativas</h3>
               <p className="text-xs text-slate-400">
-                {unreadCount > 0 ? `${unreadCount} não lida(s)` : 'Todas as notificações lidas'}
+                {unreadCount > 0 ? `${unreadCount} pendente(s) de leitura` : 'Tudo em dia'}
               </p>
             </div>
           </div>
@@ -80,11 +134,11 @@ export function NotificationsModal({
               <button
                 type="button"
                 onClick={onMarkAllAsRead}
-                className="p-1.5 text-xs text-blue-400 hover:bg-blue-950/40 rounded-lg font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2.5 py-1 text-xs text-blue-400 hover:bg-blue-950/40 rounded-lg font-medium flex items-center gap-1 transition-colors cursor-pointer border border-blue-800/40"
                 title="Marcar todas como lidas"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Limpar</span>
+                <span>Limpar todas</span>
               </button>
             )}
             <button
@@ -97,15 +151,45 @@ export function NotificationsModal({
           </div>
         </div>
 
+        {/* Categories Bar */}
+        <div className="px-3 py-2 bg-[#081024] border-b border-[#172545] flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+          {filterTabs.map((tab) => {
+            const active = activeFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveFilter(tab.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition-all cursor-pointer ${
+                  active
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-400 hover:text-white hover:bg-[#142347]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.count > 0 && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      active ? 'bg-white/20 text-white' : 'bg-[#172545] text-slate-300'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Content */}
         <div className="max-h-[420px] overflow-y-auto divide-y divide-[#172545]">
-          {notifications.length === 0 ? (
+          {filteredNotifications.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-sm">
               <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              Nenhuma notificação no momento.
+              Nenhuma notificação encontrada nesta categoria.
             </div>
           ) : (
-            notifications.map((item) => {
+            filteredNotifications.map((item) => {
               const iconMap = {
                 announcement: <Megaphone className="w-4 h-4 text-amber-400" />,
                 chat: <MessageSquare className="w-4 h-4 text-blue-400" />,
@@ -175,7 +259,7 @@ export function NotificationsModal({
                             type="button"
                             onClick={(e) => handleQuickRsvp(e, item.metadata!.event_id!, 'accepted', item.id)}
                             disabled={isLoading}
-                            className="flex items-center gap-1 px-3 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-bold transition-all shadow cursor-pointer disabled:opacity-50"
+                            className="flex items-center gap-1 px-3 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
                           >
                             {isLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
                             Aceitar Convite

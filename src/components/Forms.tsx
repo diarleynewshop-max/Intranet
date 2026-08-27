@@ -732,14 +732,14 @@ function TopicWorkspace({
             <div className="flex items-center gap-3">
               <FileCheck2 className="w-6 h-6 text-emerald-400" />
               <div>
-                <span className="font-bold block text-white">{mySubmission.file_name}</span>
+                <span className="font-bold block text-white">{mySubmission.submitted_file_name || mySubmission.file_name}</span>
                 <span className="text-slate-400 text-[11px]">
-                  Enviado em {new Date(mySubmission.submitted_at).toLocaleDateString('pt-BR')} às {new Date(mySubmission.submitted_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                  Enviado em {new Date(mySubmission.created_at || mySubmission.submitted_at || '').toLocaleDateString('pt-BR')} às {new Date(mySubmission.created_at || mySubmission.submitted_at || '').toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
             </div>
             <a
-              href={mySubmission.file_url}
+              href={mySubmission.submitted_file_url || mySubmission.file_url}
               target="_blank"
               rel="noreferrer"
               download
@@ -835,19 +835,19 @@ function TopicWorkspace({
                       <tr key={sub.id} className="hover:bg-[#070d1e]/60 transition-colors">
                         <td className="py-3 px-3 font-semibold text-white">{emp?.name || 'Colaborador'}</td>
                         <td className="py-3 px-3 text-slate-300">
-                          {emp?.company || emp?.unit || 'Loja'} · {emp?.position || emp?.role}
+                          {emp?.company?.name || (emp as any)?.unit || 'Loja'} · {emp?.position || emp?.role}
                         </td>
                         <td className="py-3 px-3 text-blue-300 font-mono flex items-center gap-1.5">
                           <FileSpreadsheet className="w-3.5 h-3.5 text-blue-400" />
-                          <span>{sub.file_name}</span>
+                          <span>{sub.submitted_file_name || sub.file_name}</span>
                         </td>
                         <td className="py-3 px-3 text-slate-400">
-                          {new Date(sub.submitted_at).toLocaleDateString('pt-BR')} {new Date(sub.submitted_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(sub.created_at || sub.submitted_at || '').toLocaleDateString('pt-BR')} {new Date(sub.created_at || sub.submitted_at || '').toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
                         </td>
                         <td className="py-3 px-3 text-slate-400 max-w-xs truncate">{sub.notes || '-'}</td>
                         <td className="py-3 px-3 text-right">
                           <a
-                            href={sub.file_url}
+                            href={sub.submitted_file_url || sub.file_url}
                             target="_blank"
                             rel="noreferrer"
                             download

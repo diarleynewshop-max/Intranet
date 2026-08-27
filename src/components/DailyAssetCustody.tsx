@@ -655,8 +655,8 @@ export function DailyAssetCustody({
                 {activeCheckouts.map((checkout) => {
                   const Icon = checkout.asset ? assetIcons[checkout.asset.type] || Smartphone : Smartphone;
                   const overdue = isOverdue(checkout.checked_out_at);
-                  const assetCompany = checkout.asset?.company || (checkout.asset?.company_id ? companies.find((c) => c.id === checkout.asset.company_id) : null) || checkout.company;
-                  const recipientCompany = checkout.employee?.company_id ? companies.find((c) => c.id === checkout.employee.company_id) : null;
+                  const assetCompany = checkout.asset?.company || (checkout.asset?.company_id ? companies.find((c) => c.id === checkout.asset?.company_id) : null) || checkout.company;
+                  const recipientCompany = checkout.employee?.company_id ? companies.find((c) => c.id === checkout.employee?.company_id) : null;
                   const isInterCompany = Boolean(assetCompany && recipientCompany && assetCompany.id !== recipientCompany.id);
 
                   return (
@@ -1010,8 +1010,8 @@ export function DailyAssetCustody({
                     {filteredHistory.map((item) => {
                       const Icon = item.asset ? assetIcons[item.asset.type] || Smartphone : Smartphone;
                       const isStillInUse = item.status === 'em_uso';
-                      const assetComp = item.company || item.asset?.company || (item.asset?.company_id ? companies.find((c) => c.id === item.asset.company_id) : null);
-                      const empComp = item.employee?.company_id ? companies.find((c) => c.id === item.employee.company_id) : null;
+                      const assetComp = item.company || item.asset?.company || (item.asset?.company_id ? companies.find((c) => c.id === item.asset?.company_id) : null);
+                      const empComp = item.employee?.company_id ? companies.find((c) => c.id === item.employee?.company_id) : null;
                       const isInter = Boolean(assetComp && empComp && assetComp.id !== empComp.id);
 
                       return (

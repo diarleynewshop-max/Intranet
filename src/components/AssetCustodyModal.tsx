@@ -366,7 +366,7 @@ export function AssetCustodyModal({ asset, currentEmployee, employees, custodyCy
   );
   const [employeeId, setEmployeeId] = useState(initialEmpId);
   const [name, setName] = useState(custodyCycle?.recipient_name || initialEmp?.name || '');
-  const [cpf, setCpf] = useState(custodyCycle?.recipient_cpf || initialEmp?.cpf || '');
+  const [cpf, setCpf] = useState(custodyCycle?.recipient_cpf || (initialEmp as any)?.cpf || '');
   const [details, setDetails] = useState<AssetDetails>({ brand_model: asset.brand_model || '', serial_number: asset.serial_number || '', imei: asset.imei || '', serial_not_applicable: false, asset_metadata: { ...(asset.asset_metadata || {}) } });
   const [accessories, setAccessories] = useState<string[]>([]);
   const [accessoryInput, setAccessoryInput] = useState('');
@@ -525,15 +525,16 @@ export async function openOrRegenerateTermPdf(term: ItAssetCustodyTerm, print = 
           created_at: term.created_at,
         };
 
-        let issuer: Employee = term.issuer || {
+        let issuer: Employee = term.issuer || ({
           id: term.issuer_employee_id,
           name: 'Responsável TI',
           role: 'admin',
           email: '',
           department: 'TI',
+          position: 'TI',
           created_at: term.created_at,
-          status: 'ativo',
-        };
+          account_status: 'aprovado',
+        } as unknown as Employee);
 
         if (!term.issuer && term.issuer_employee_id) {
           const { data: emp } = await supabase.from('employees').select('*').eq('id', term.issuer_employee_id).single();
