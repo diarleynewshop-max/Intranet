@@ -12,6 +12,12 @@ const config: CapacitorConfig = {
     allowMixedContent: true,
     backgroundColor: '#030712',
   },
+  ios: {
+    backgroundColor: '#030712',
+    contentInset: 'always',
+    allowsLinkPreview: false,
+    scrollEnabled: true,
+  },
 };
 
 export default config;
