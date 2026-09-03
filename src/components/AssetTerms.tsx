@@ -118,21 +118,7 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
       });
 
       if (rpcError) {
-        const isFunctionNotFound =
-          rpcError.code === 'PGRST202' ||
-          rpcError.message?.toLowerCase().includes('could not find the function') ||
-          rpcError.message?.toLowerCase().includes('does not exist');
-
-        if (isFunctionNotFound) {
-          const { error: directError } = await supabase
-            .from('it_assets')
-            .delete()
-            .eq('id', asset.id);
-
-          if (directError) throw directError;
-        } else {
-          throw rpcError;
-        }
+        throw rpcError;
       }
 
       await recordAuditLog({
