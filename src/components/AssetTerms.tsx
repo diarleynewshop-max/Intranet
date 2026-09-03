@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ClipboardSignature, History, PackageCheck, RotateCcw, Search } from 'lucide-react';
+import { ClipboardSignature, History, PackageCheck, RotateCcw, Search, Trash2, AlertTriangle, X } from 'lucide-react';
 import { AssetCustodyModal, AssetTermActions } from './AssetCustodyModal';
 import { IntercompanyAssetMovements } from './IntercompanyAssetMovements';
 import { supabase, type Company, type Employee, type ItAsset, type ItAssetCustodyCycle, type ItAssetCustodyTerm } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
+import { recordAuditLog } from '@/lib/audit';
 
 interface Props {
   currentEmployee: Employee;
@@ -32,7 +33,18 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
   const [loading, setLoading] = useState(true);
   const [assetForTerm, setAssetForTerm] = useState<ItAsset | null>(null);
   const [cycleForReturn, setCycleForReturn] = useState<ItAssetCustodyCycle | null>(null);
+  const [assetToDelete, setAssetToDelete] = useState<ItAsset | null>(null);
+  const [isDeletingAsset, setIsDeletingAsset] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const canManageTerms = hasPermission(currentEmployee.role, 'manage_it');
+  const isTiUser = Boolean(
+    /\bti\b|tecnologia|informática|informatica|suporte/i.test(
+      `${currentEmployee.position || ''} ${currentEmployee.department || ''}`
+    )
+  );
+  const isSuperAdmin = currentEmployee.role === 'admin';
+  const canDeleteAsset = isSuperAdmin || isTiUser;
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -84,6 +96,71 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
   }, [assets, search]);
 
   const visibleTerms = useMemo(() => terms.filter((term) => term.status !== 'rascunho'), [terms]);
+
+  const handleDeleteAsset = async (asset: ItAsset) => {
+    if (!canDeleteAsset) {
+      alert('Apenas usuários da equipe de TI ou Administradores têm permissão para excluir dispositivos.');
+      return;
+    }
+
+    const activeCycle = activeCycleByAsset.get(asset.id);
+    if (activeCycle && activeCycle.status === 'em_posse') {
+      alert(`O dispositivo "${asset.name}" está em posse ativa de ${activeCycle.recipient_name} com termo assinado. Faça a devolução antes de excluí-lo.`);
+      return;
+    }
+
+    setIsDeletingAsset(true);
+    setDeleteError(null);
+
+    try {
+      const { error: rpcError } = await supabase.rpc('delete_it_asset', {
+        p_asset_id: asset.id,
+      });
+
+      if (rpcError) {
+        const isFunctionNotFound =
+          rpcError.code === 'PGRST202' ||
+          rpcError.message?.toLowerCase().includes('could not find the function') ||
+          rpcError.message?.toLowerCase().includes('does not exist');
+
+        if (isFunctionNotFound) {
+          const { error: directError } = await supabase
+            .from('it_assets')
+            .delete()
+            .eq('id', asset.id);
+
+          if (directError) throw directError;
+        } else {
+          throw rpcError;
+        }
+      }
+
+      await recordAuditLog({
+        actorEmployeeId: currentEmployee?.id,
+        action: 'it_assets.delete',
+        entityType: 'it_assets',
+        entityId: asset.id,
+        summary: `Dispositivo "${asset.name}" (${asset.asset_tag}) excluído do inventário de TI`,
+        metadata: {
+          asset_tag: asset.asset_tag,
+          name: asset.name,
+          type: asset.type,
+          serial_number: asset.serial_number,
+        },
+      });
+
+      setAssets((prev) => prev.filter((a) => a.id !== asset.id));
+      setAssetToDelete(null);
+      alert(`Dispositivo "${asset.name}" (${asset.asset_tag}) excluído com sucesso!`);
+    } catch (err: any) {
+      console.error('Erro ao excluir dispositivo:', err);
+      const msg = err.message || err.details || 'Falha desconhecida no banco de dados.';
+      setDeleteError(msg);
+      alert('Erro ao excluir dispositivo: ' + msg);
+    } finally {
+      setIsDeletingAsset(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -139,7 +216,19 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
                         <p className="mt-1 text-xs text-slate-400">{asset.brand_model || 'Modelo nao informado'} - {asset.serial_number || 'Serie nao informada'}</p>
                         <p className="mt-1 text-xs text-blue-300">{asset.company?.name || 'Loja nao informada'}</p>
                       </div>
-                      <span className="rounded-full border border-[#1e2d54] bg-[#070d1e] px-2 py-1 text-[10px] font-bold uppercase text-slate-300">{statusLabel[asset.status]}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full border border-[#1e2d54] bg-[#070d1e] px-2 py-1 text-[10px] font-bold uppercase text-slate-300">{statusLabel[asset.status]}</span>
+                        {canDeleteAsset && (
+                          <button
+                            type="button"
+                            onClick={() => { setDeleteError(null); setAssetToDelete(asset); }}
+                            title="Excluir dispositivo (TI / Super Admin)"
+                            className="p-1 text-slate-400 hover:text-red-400 hover:bg-red-500/15 rounded-lg transition-all border border-transparent hover:border-red-500/30 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="mt-4 border-t border-[#172545] pt-4">
                       {activeCycle ? (
@@ -185,6 +274,119 @@ export function AssetTerms({ currentEmployee, employees }: Props) {
       {canManageTerms && <IntercompanyAssetMovements assets={assets} currentEmployee={currentEmployee} onChanged={() => void loadData()} />}
 
       {assetForTerm && <AssetCustodyModal asset={assetForTerm} currentEmployee={currentEmployee} employees={employees} custodyCycle={cycleForReturn} onClose={() => { setAssetForTerm(null); setCycleForReturn(null); }} onDone={() => { setAssetForTerm(null); setCycleForReturn(null); void loadData(); }} />}
+
+      {/* Modal de Confirmação de Exclusão de Dispositivo */}
+      {assetToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#0b1428] border border-red-500/30 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-scaleUp">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-red-500/15 border border-red-500/30 rounded-2xl flex items-center justify-center text-red-400 shrink-0">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold text-white">Excluir Dispositivo de TI</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Ação restrita à equipe de TI e Administradores.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setAssetToDelete(null); setDeleteError(null); }}
+                disabled={isDeletingAsset}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/60 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="bg-[#070d1e] rounded-2xl p-4 border border-[#1e2d54] space-y-2 text-xs">
+              <div className="flex justify-between items-center pb-2 border-b border-[#172545]">
+                <span className="text-slate-400">Patrimônio:</span>
+                <span className="font-mono font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
+                  {assetToDelete.asset_tag}
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-400">Nome / Identificação:</span>
+                <span className="text-white font-semibold">{assetToDelete.name}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-400">Modelo:</span>
+                <span className="text-slate-300">{assetToDelete.brand_model || 'Não informado'}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-400">Nº de Série:</span>
+                <span className="text-slate-300 font-mono">{assetToDelete.serial_number || 'Não informado'}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-400">Loja / Empresa:</span>
+                <span className="text-slate-300 font-medium">{assetToDelete.company?.name || 'Não informada'}</span>
+              </div>
+            </div>
+
+            {(() => {
+              const activeCycle = activeCycleByAsset.get(assetToDelete.id);
+              const isBlocked = Boolean(activeCycle && activeCycle.status === 'em_posse');
+
+              if (isBlocked) {
+                return (
+                  <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-2.5 text-amber-300 text-xs">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+                    <div>
+                      <span className="font-bold">Equipamento em posse ativa!</span>
+                      <p className="mt-0.5 text-slate-300">
+                        Este dispositivo está sob posse de <strong>{activeCycle?.recipient_name}</strong> com termo ativo assinado. Realize a devolução formal antes de poder excluí-lo.
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="p-3.5 bg-red-500/10 border border-red-500/20 rounded-xl flex items-start gap-2.5 text-red-300 text-xs">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+                  <p>
+                    Tem certeza de que deseja excluir este dispositivo permanentemente do inventário? Esta ação não pode ser desfeita.
+                  </p>
+                </div>
+              );
+            })()}
+
+            {deleteError && (
+              <div className="p-3 bg-red-900/30 border border-red-700/50 rounded-xl text-red-300 text-xs">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex justify-end items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => { setAssetToDelete(null); setDeleteError(null); }}
+                disabled={isDeletingAsset}
+                className="px-4 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+              >
+                Cancelar
+              </button>
+              {(() => {
+                const activeCycle = activeCycleByAsset.get(assetToDelete.id);
+                const isBlocked = Boolean(activeCycle && activeCycle.status === 'em_posse');
+
+                return (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteAsset(assetToDelete)}
+                    disabled={isDeletingAsset || isBlocked}
+                    className="px-5 py-2.5 bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl shadow-lg shadow-red-600/30 transition-all flex items-center gap-2 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    {isDeletingAsset ? 'Excluindo...' : 'Confirmar Exclusão'}
+                  </button>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
