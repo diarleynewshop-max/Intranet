@@ -10,6 +10,7 @@ import type { NotificationItem } from '@/components/NotificationsModal';
 import { Upload, Check, Shield, Scale, FileText } from 'lucide-react';
 import { canAccessView, setRoleAccessSettings, type ViewAccessKey } from '@/lib/permissions';
 import { recordAuditLog } from '@/lib/audit';
+import { useI18n, translations } from '@/lib/i18n';
 
 // Lazy Loaded Modules (Code-Splitting para alta performance)
 const Dashboard = lazy(() => import('@/components/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -66,16 +67,19 @@ function getSavedTheme(): AppTheme {
 }
 
 function formatRelativeTime(dateStr: string): string {
+  const lang = (typeof window !== 'undefined' ? (window.localStorage.getItem('orbita-language') as 'pt' | 'en' | 'zh') : null) || 'pt';
   const diffMs = Date.now() - new Date(dateStr).getTime();
   const diffSec = Math.floor(diffMs / 1000);
-  if (diffSec < 60) return 'Agora';
+  const tTime = translations[lang]?.time || translations.pt.time;
+
+  if (diffSec < 60) return tTime.now;
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `Há ${diffMin} min`;
+  if (diffMin < 60) return tTime.minAgo.replace('{count}', String(diffMin));
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `Há ${diffHours}h`;
+  if (diffHours < 24) return tTime.hoursAgo.replace('{count}', String(diffHours));
   const diffDays = Math.floor(diffHours / 24);
-  if (diffDays === 1) return 'Ontem';
-  return `Há ${diffDays} dias`;
+  if (diffDays === 1) return tTime.yesterday;
+  return tTime.daysAgo.replace('{count}', String(diffDays));
 }
 
 function formatNotification(n: DbNotification): NotificationItem {
@@ -92,6 +96,7 @@ function formatNotification(n: DbNotification): NotificationItem {
 }
 
 function App() {
+  const { t } = useI18n();
   const [view, setView] = useState<View>('dashboard');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null);
@@ -694,7 +699,7 @@ function App() {
       <div className="min-h-screen bg-[#030712] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-slate-400 text-sm font-medium">Carregando Órbita...</p>
+          <p className="text-slate-400 text-sm font-medium">{t('common.loadingApp')}</p>
         </div>
       </div>
     );
@@ -851,9 +856,9 @@ function App() {
             {view === 'profile' && (
               <div className="space-y-6">
                 <div>
-                  <h1 className="text-2xl font-bold text-white tracking-tight">Meu Perfil</h1>
+                  <h1 className="text-2xl font-bold text-white tracking-tight">{t('profile.title')}</h1>
                   <p className="text-slate-400 mt-1 text-sm">
-                    Gerencie suas informações pessoais e assinatura digital no sistema Órbita.
+                    {t('profile.subtitle')}
                   </p>
                 </div>
 

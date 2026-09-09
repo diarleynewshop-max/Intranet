@@ -34,6 +34,8 @@ import type { View } from '@/App';
 import { type Employee, roleLabels, roleColors } from '@/lib/supabase';
 import { canAccessView, hasPermission, isStandardEmployee, type ViewAccessKey } from '@/lib/permissions';
 import { OrbitaLogo } from './OrbitaLogo';
+import { useI18n } from '@/lib/i18n';
+import { LanguageSelector } from './LanguageSelector';
 
 interface SidebarProps {
   view: View;
@@ -78,6 +80,7 @@ export function Sidebar({
   canInstallPwa = false,
   onInstallPwa,
 }: SidebarProps) {
+  const { t, language } = useI18n();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moduleSearch, setModuleSearch] = useState('');
 
@@ -88,53 +91,53 @@ export function Sidebar({
     const groups: NavGroup[] = [
       {
         id: 'overview',
-        title: 'Visão Geral & Mural',
+        title: t('nav.groupOverview'),
         items: [
-          { id: 'dashboard', label: 'Início & Painel', shortLabel: 'Início', icon: LayoutDashboard, desc: 'Visão geral da empresa' },
-          { id: 'announcements', label: 'Comunicados & Mural', shortLabel: 'Mural', icon: Megaphone, desc: 'Notícias, avisos e campanhas' },
-          { id: 'calendar', label: 'Agenda Corporativa', shortLabel: 'Agenda', icon: CalendarDays, desc: 'Eventos e convites Google' },
-          { id: 'meetings', label: 'Salas de Reunião & Meet', shortLabel: 'Reuniões', icon: Video, desc: 'Salas virtuais Meet e reservas físicas' },
-          { id: 'chat', label: 'Chat Interno', shortLabel: 'Chat', icon: MessageSquare, desc: 'Mensagens diretas e canais' },
+          { id: 'dashboard', label: t('nav.dashboard'), shortLabel: t('nav.dashboardShort'), icon: LayoutDashboard, desc: t('nav.dashboardDesc') },
+          { id: 'announcements', label: t('nav.announcements'), shortLabel: t('nav.announcementsShort'), icon: Megaphone, desc: t('nav.announcementsDesc') },
+          { id: 'calendar', label: t('nav.calendar'), shortLabel: t('nav.calendarShort'), icon: CalendarDays, desc: t('nav.calendarDesc') },
+          { id: 'meetings', label: t('nav.meetings'), shortLabel: t('nav.meetingsShort'), icon: Video, desc: t('nav.meetingsDesc') },
+          { id: 'chat', label: t('nav.chat'), shortLabel: t('nav.chatShort'), icon: MessageSquare, desc: t('nav.chatDesc') },
         ],
       },
       {
         id: 'people',
-        title: isStandard ? 'Meu Autoatendimento' : 'Gestão de Pessoas',
+        title: isStandard ? t('nav.groupPersonal') : t('nav.groupPersonal'),
         items: [
           {
             id: 'dp',
-            label: isStandard ? 'Meu Ponto & Holerites' : 'Departamento Pessoal (DP)',
-            shortLabel: 'DP',
+            label: isStandard ? t('nav.dp') : t('nav.dp'),
+            shortLabel: t('nav.dpShort'),
             icon: Clock,
-            desc: isStandard ? 'Bater ponto, espelho e holerites' : 'Férias, holerites, ponto e atestados',
+            desc: t('nav.dpDesc'),
           },
           {
             id: 'benefits',
-            label: isStandard ? 'Meus Benefícios & Reembolsos' : 'Benefícios & Empresas',
-            shortLabel: 'Benefícios',
+            label: t('nav.benefits'),
+            shortLabel: t('nav.benefitsShort'),
             icon: Gift,
-            desc: isStandard ? 'Planos de saúde, VR/VA e reembolsos' : 'Gestão de benefícios e reembolsos',
+            desc: t('nav.benefitsDesc'),
           },
           {
             id: 'trainings',
-            label: isStandard ? 'Meus Cursos & Certificados' : 'Universidade Corporativa & LMS',
-            shortLabel: 'Cursos',
+            label: t('nav.trainings'),
+            shortLabel: t('nav.trainingsShort'),
             icon: GraduationCap,
-            desc: isStandard ? 'Cursos, manuais, videoaulas e certificados' : 'Gestão de cursos, quizzes e certificações',
+            desc: t('nav.trainingsDesc'),
           },
           {
             id: 'pops',
-            label: isStandard ? 'Meus POPs & Manuais' : 'POPs & Procedimentos Padrão',
-            shortLabel: 'POPs',
+            label: t('nav.pops'),
+            shortLabel: t('nav.popsShort'),
             icon: BookOpen,
-            desc: 'Instruções de trabalho e manuais operacionais com assinatura',
+            desc: t('nav.popsDesc'),
           },
           {
             id: 'rh',
-            label: isStandard ? 'Vagas & Oportunidades' : 'Recursos Humanos (RH)',
-            shortLabel: 'RH',
+            label: t('nav.rh'),
+            shortLabel: t('nav.rhShort'),
             icon: Briefcase,
-            desc: isStandard ? 'Oportunidades internas e vagas' : 'Vagas, recrutamento, clima e performance',
+            desc: t('nav.rhDesc'),
           },
         ],
       },
@@ -144,20 +147,20 @@ export function Sidebar({
     const governanceItems: NavItem[] = [
       {
         id: 'payments',
-        label: isStandard ? 'Minhas Solicitações' : 'Pagamentos & Custos',
-        shortLabel: 'Pagamentos',
+        label: t('nav.payments'),
+        shortLabel: t('nav.paymentsShort'),
         icon: Receipt,
-        desc: isStandard ? 'Solicitar e acompanhar reembolsos' : 'Orçamentos e autorizações financeiras',
+        desc: t('nav.paymentsDesc'),
       },
     ];
 
     if (hasPermission(currentEmployee?.role, 'view_executive')) {
       governanceItems.push({
         id: 'executive',
-        label: 'Diretoria & Governança',
-        shortLabel: 'Diretoria',
+        label: t('nav.executive'),
+        shortLabel: t('nav.executiveShort'),
         icon: Landmark,
-        desc: 'OKRs, atas e indicadores executivos',
+        desc: t('nav.executiveDesc'),
         requiredAction: 'view_executive',
       });
     }
@@ -165,42 +168,42 @@ export function Sidebar({
     if (hasPermission(currentEmployee?.role, 'manage_risks')) {
       governanceItems.push({
         id: 'gris',
-        label: 'Gestão de Riscos (GRIS)',
-        shortLabel: 'Riscos',
+        label: t('nav.gris'),
+        shortLabel: t('nav.grisShort'),
         icon: ShieldAlert,
-        desc: 'Compliance e auditorias de loja',
+        desc: t('nav.grisDesc'),
         requiredAction: 'manage_risks',
       });
     }
 
     groups.push({
       id: 'governance',
-      title: isStandard ? 'Solicitações Financeiras' : 'Finanças & Governança',
+      title: t('nav.groupGovernance'),
       items: governanceItems,
     });
 
     // Operações e Tecnologia
     const operationsItems: NavItem[] = [
-      { id: 'asset_terms', label: 'Termos Patrimoniais', shortLabel: 'Termos', icon: ClipboardSignature, desc: 'Entrega, devolução e PDFs de ativos' },
-      { id: 'it', label: 'TI & Suporte Técnico', shortLabel: 'TI', icon: Headphones, desc: 'Chamados e inventário de TI' },
-      { id: 'forms', label: 'Formulários & Arquivos', shortLabel: 'Formulários', icon: FileText, desc: 'Repositório e assinaturas' },
-      { id: 'employees', label: 'Funcionários', shortLabel: 'Equipe', icon: Users, desc: 'Diretório e organograma' },
+      { id: 'asset_terms', label: t('nav.asset_terms'), shortLabel: t('nav.asset_termsShort'), icon: ClipboardSignature, desc: t('nav.asset_termsDesc') },
+      { id: 'it', label: t('nav.it'), shortLabel: t('nav.itShort'), icon: Headphones, desc: t('nav.itDesc') },
+      { id: 'forms', label: t('nav.forms'), shortLabel: t('nav.formsShort'), icon: FileText, desc: t('nav.formsDesc') },
+      { id: 'employees', label: t('nav.employees'), shortLabel: t('nav.employeesShort'), icon: Users, desc: t('nav.employeesDesc') },
     ];
 
     if (hasPermission(currentEmployee?.role, 'manage_companies') || !isStandard) {
       operationsItems.push({
         id: 'companies',
-        label: 'Empresas & Lojas',
-        shortLabel: 'Empresas',
+        label: t('nav.companies'),
+        shortLabel: t('nav.companiesShort'),
         icon: Store,
-        desc: 'Unidades e filiais',
+        desc: t('nav.companiesDesc'),
         requiredAction: 'manage_companies',
       });
     }
 
     groups.push({
       id: 'operations',
-      title: 'Operações & Tecnologia',
+      title: t('nav.groupManagement'),
       items: operationsItems,
     });
 
@@ -210,18 +213,18 @@ export function Sidebar({
         items: group.items.filter((item) => canAccessView(currentEmployee?.role, item.id as ViewAccessKey)),
       }))
       .filter((group) => group.items.length > 0);
-  }, [currentEmployee?.role, isStandard]);
+  }, [currentEmployee?.role, isStandard, t, language]);
 
   // Quick bottom navigation items on mobile: Início, Chat, Mural, Reunião, Módulos
   const primaryMobileTabs = useMemo(() => {
     const tabs: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-      { id: 'dashboard', label: 'Início', icon: LayoutDashboard },
-      { id: 'chat', label: 'Chat', icon: MessageSquare },
-      { id: 'announcements', label: 'Mural', icon: Megaphone },
-      { id: 'meetings', label: 'Reunião', icon: Video },
+      { id: 'dashboard', label: t('nav.dashboardShort'), icon: LayoutDashboard },
+      { id: 'chat', label: t('nav.chatShort'), icon: MessageSquare },
+      { id: 'announcements', label: t('nav.announcementsShort'), icon: Megaphone },
+      { id: 'meetings', label: t('nav.meetingsShort'), icon: Video },
     ];
     return tabs.filter((tab) => canAccessView(currentEmployee?.role, tab.id as ViewAccessKey));
-  }, [currentEmployee?.role]);
+  }, [currentEmployee?.role, t, language]);
 
   const handleNav = (v: View) => {
     setView(v);
@@ -276,17 +279,21 @@ export function Sidebar({
               type="button"
               onClick={onToggleTheme}
               className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 transition-all"
-              title={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+              title={theme === 'dark' ? t('header.useThemeLight') : t('header.useThemeDark')}
             >
               {theme === 'dark' ? <Sun className="w-5 h-5 text-amber-300" /> : <Moon className="w-5 h-5 text-blue-500" />}
             </button>
           )}
+
+          {/* Seletor de Idioma Mobile */}
+          <LanguageSelector variant="compact" showIcon={false} />
+
           {/* Notifications Button */}
           <button
             type="button"
             onClick={onOpenNotifications}
             className="p-2 rounded-xl text-slate-300 hover:bg-[#142347] active:scale-95 relative transition-all"
-            title="Notificações"
+            title={t('header.notifications')}
           >
             <Bell className="w-5 h-5 text-slate-200" />
             {unreadNotificationsCount > 0 && (
@@ -413,7 +420,7 @@ export function Sidebar({
               !isPrimaryTabActive || mobileOpen ? 'font-bold text-white' : 'text-slate-400'
             }`}
           >
-            Módulos
+            {t('nav.modules')}
           </span>
           {(!isPrimaryTabActive || mobileOpen) && (
             <span className="w-1 h-1 rounded-full bg-indigo-400 mt-0.5" />
@@ -444,7 +451,7 @@ export function Sidebar({
             <button
               onClick={onOpenNotifications}
               className="hidden lg:flex relative p-2 text-slate-400 hover:text-white hover:bg-[#142347] rounded-xl transition-colors"
-              title="Notificações"
+              title={t('header.notifications')}
             >
               <Bell className="w-5 h-5" />
               {unreadNotificationsCount > 0 && (
@@ -459,7 +466,7 @@ export function Sidebar({
             <button
               onClick={() => setMobileOpen(false)}
               className="lg:hidden p-2 text-slate-400 hover:text-white hover:bg-[#142347] rounded-xl transition-colors"
-              title="Fechar menu"
+              title={t('header.closeMenu')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -474,7 +481,7 @@ export function Sidebar({
               type="text"
               value={moduleSearch}
               onChange={(e) => setModuleSearch(e.target.value)}
-              placeholder="Buscar setor ou módulo..."
+              placeholder={t('nav.searchModulePlaceholder')}
               className="w-full pl-9 pr-8 py-2 bg-[#091124] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
             />
             {moduleSearch && (
@@ -624,7 +631,7 @@ export function Sidebar({
                 className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-blue-600/20 to-indigo-600/20 hover:from-blue-600/30 hover:to-indigo-600/30 border border-blue-500/30 text-blue-300 transition-all shadow-sm"
               >
                 <DownloadCloud className="w-4 h-4 text-blue-400 shrink-0" />
-                <span>Instalar App Órbita</span>
+                <span>{t('header.installApp')}</span>
               </button>
             </div>
           )}
@@ -672,7 +679,7 @@ export function Sidebar({
                     roleColors[currentEmployee.role]
                   }`}
                 >
-                  {roleLabels[currentEmployee.role]}
+                  {t(`roles.${currentEmployee.role}`) || roleLabels[currentEmployee.role]}
                 </span>
               </div>
               {onLogout && (
@@ -683,25 +690,28 @@ export function Sidebar({
                     onLogout();
                   }}
                   className="p-2 text-slate-400 hover:text-red-400 hover:bg-red-950/40 rounded-lg transition-colors shrink-0"
-                  title="Sair / Trocar Conta"
+                  title={t('header.logoutTooltip')}
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
               )}
             </div>
-            {onToggleTheme && (
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#172545] bg-[#091124] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-[#121f3f] hover:text-white"
-                title={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
-              >
-                {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-blue-500" />}
-                {theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
-              </button>
-            )}
-            <div className="text-center text-[10px] text-slate-500 pt-0.5">
-              Aplicativo feito por <span className="text-slate-400 font-medium">Diarley Duarte</span>
+            <div className="mt-2 flex items-center gap-2">
+              {onToggleTheme && (
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#172545] bg-[#091124] px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-[#121f3f] hover:text-white transition-all shadow-xs"
+                  title={theme === 'dark' ? t('header.useThemeLight') : t('header.useThemeDark')}
+                >
+                  {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-blue-500" />}
+                  <span>{theme === 'dark' ? t('header.themeLight') : t('header.themeDark')}</span>
+                </button>
+              )}
+              <LanguageSelector variant="compact" />
+            </div>
+            <div className="text-center text-[10px] text-slate-500 pt-1.5">
+              {t('common.developedBy')} <span className="text-slate-400 font-medium">Diarley Duarte</span>
             </div>
           </div>
         )}

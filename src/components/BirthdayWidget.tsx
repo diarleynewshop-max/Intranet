@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Cake, Sparkles, Send, Gift, Calendar, Store, Filter } from 'lucide-react';
 import { type Employee, type Company, supabase } from '@/lib/supabase';
+import { useI18n } from '@/lib/i18n';
 
 interface BirthdayWidgetProps {
   employees: Employee[];
@@ -15,6 +16,7 @@ export function BirthdayWidget({
   currentEmployee,
   onSendWish,
 }: BirthdayWidgetProps) {
+  const { t } = useI18n();
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('todos');
   const [filterMode, setFilterMode] = useState<'mes' | 'hoje'>('mes');
   const [sendingWishTo, setSendingWishTo] = useState<string | null>(null);
@@ -130,14 +132,14 @@ export function BirthdayWidget({
           </div>
           <div>
             <h2 className="font-bold text-slate-200 text-xs sm:text-sm flex items-center gap-1.5">
-              Aniversariantes do Mês
+              {t('birthdayWidget.title')}
               {todayCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-pink-500/20 text-pink-300 text-[10px] font-bold border border-pink-500/30 animate-pulse">
-                  🎉 {todayCount} hoje!
+                  🎉 {todayCount} {t('birthdayWidget.filterToday')}
                 </span>
               )}
             </h2>
-            <p className="text-[10px] sm:text-xs text-slate-400">Celebre e felicite seus colegas de equipe</p>
+            <p className="text-[10px] sm:text-xs text-slate-400">{t('birthdayWidget.subtitle')}</p>
           </div>
         </div>
 
@@ -152,7 +154,7 @@ export function BirthdayWidget({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              Mês Todo
+              {t('birthdayWidget.filterMonth')}
             </button>
             <button
               onClick={() => setFilterMode('hoje')}
@@ -162,7 +164,7 @@ export function BirthdayWidget({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              Hoje
+              {t('birthdayWidget.filterToday')}
             </button>
           </div>
 
@@ -172,7 +174,7 @@ export function BirthdayWidget({
               onChange={(e) => setSelectedCompanyId(e.target.value)}
               className="bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-[11px] sm:text-xs rounded-lg px-2 py-1 focus:outline-none focus:border-blue-500 max-w-[130px] sm:max-w-[160px] truncate"
             >
-              <option value="todos">Todas Lojas</option>
+              <option value="todos">{t('birthdayWidget.filterAll')}</option>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -189,8 +191,8 @@ export function BirthdayWidget({
           <Gift className="w-6 h-6 text-slate-600 mx-auto mb-1.5 opacity-50" />
           <p className="text-[11px] sm:text-xs text-slate-400">
             {filterMode === 'hoje'
-              ? 'Nenhum aniversariante no dia de hoje.'
-              : 'Nenhum aniversariante encontrado neste mês.'}
+              ? t('birthdayWidget.noBirthdaysToday')
+              : t('birthdayWidget.noBirthdaysMonth')}
           </p>
         </div>
       ) : (
@@ -266,7 +268,7 @@ export function BirthdayWidget({
                     }`}
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span className="hidden md:inline">Parabéns</span>
+                    <span className="hidden md:inline">{t('birthdayWidget.sendWish')}</span>
                   </button>
                 )}
               </div>

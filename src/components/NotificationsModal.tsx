@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { View } from '@/App';
+import { useI18n } from '@/lib/i18n';
 
 export interface NotificationItem {
   id: string;
@@ -57,6 +58,7 @@ export function NotificationsModal({
   onSelectNotification,
   onRsvp,
 }: NotificationsModalProps) {
+  const { t } = useI18n();
   const [loadingEventId, setLoadingEventId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<NotifFilter>('todas');
 
@@ -115,12 +117,12 @@ export function NotificationsModal({
   };
 
   const filterTabs: { id: NotifFilter; label: string; count: number }[] = [
-    { id: 'todas', label: 'Todas', count: counts.todas },
-    { id: 'nao_lidas', label: 'Não Lidas', count: counts.nao_lidas },
-    { id: 'financeiro', label: 'Financeiro', count: counts.financeiro },
-    { id: 'eventos', label: 'Eventos', count: counts.eventos },
-    { id: 'chat', label: 'Chat', count: counts.chat },
-    { id: 'comunicados', label: 'Comunicados', count: counts.comunicados },
+    { id: 'todas', label: t('notificationsModal.all'), count: counts.todas },
+    { id: 'nao_lidas', label: t('notificationsModal.unread'), count: counts.nao_lidas },
+    { id: 'financeiro', label: t('notificationsModal.financial'), count: counts.financeiro },
+    { id: 'eventos', label: t('notificationsModal.events'), count: counts.eventos },
+    { id: 'chat', label: t('notificationsModal.chat'), count: counts.chat },
+    { id: 'comunicados', label: t('notificationsModal.announcements'), count: counts.comunicados },
   ];
 
   return (
@@ -139,9 +141,9 @@ export function NotificationsModal({
               <Bell className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-white text-sm">Notificações Corporativas</h3>
+              <h3 className="font-bold text-white text-sm">{t('notificationsModal.title')}</h3>
               <p className="text-xs text-slate-400">
-                {unreadCount > 0 ? `${unreadCount} pendente(s) de leitura` : 'Tudo em dia'}
+                {unreadCount > 0 ? t('notificationsModal.pendingCount', { count: unreadCount }) : t('notificationsModal.everythingUpToDate')}
               </p>
             </div>
           </div>
@@ -152,10 +154,10 @@ export function NotificationsModal({
                 type="button"
                 onClick={onMarkAllAsRead}
                 className="px-2.5 py-1 text-xs text-blue-400 hover:bg-blue-950/40 rounded-lg font-medium flex items-center gap-1 transition-colors cursor-pointer border border-blue-800/40"
-                title="Marcar todas como lidas"
+                title={t('notificationsModal.markAllRead')}
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Limpar todas</span>
+                <span>{t('notificationsModal.markAllRead')}</span>
               </button>
             )}
             <button
@@ -203,7 +205,7 @@ export function NotificationsModal({
           {filteredNotifications.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-sm">
               <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              Nenhuma notificação encontrada nesta categoria.
+              {t('notificationsModal.noNotifications')}
             </div>
           ) : (
             filteredNotifications.map((item) => {
@@ -279,7 +281,7 @@ export function NotificationsModal({
                             className="flex items-center gap-1 px-3 py-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
                           >
                             {isLoading ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-                            Aceitar Convite
+                            {t('notificationsModal.rsvpAccept')}
                           </button>
                           <button
                             type="button"
@@ -287,7 +289,7 @@ export function NotificationsModal({
                             disabled={isLoading}
                             className="px-2.5 py-1 bg-[#142347] hover:bg-red-950/60 text-slate-300 hover:text-red-300 border border-[#1e2d54] rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
                           >
-                            Recusar
+                            {t('notificationsModal.rsvpDecline')}
                           </button>
                         </>
                       )}

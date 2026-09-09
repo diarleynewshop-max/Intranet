@@ -35,6 +35,7 @@ import {
 } from '@/lib/supabase';
 import type { View } from '@/App';
 import { canAccessView, type ViewAccessKey } from '@/lib/permissions';
+import { useI18n } from '@/lib/i18n';
 import { CampaignBanner } from './CampaignBanner';
 import { BirthdayWidget } from './BirthdayWidget';
 import { TaskCenter } from './TaskCenter';
@@ -50,6 +51,7 @@ interface DashboardProps {
 }
 
 export function Dashboard({ employees, currentEmployee, unreadCountsByView = {}, setView, onStartDirectChat }: DashboardProps) {
+  const { t } = useI18n();
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -100,21 +102,21 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
   }, [currentEmployee]);
 
   const stats = [
-    { label: 'Orçamentos Pendentes', value: pendingPaymentsCount, icon: Receipt, color: 'from-emerald-600 to-teal-600', view: 'payments' as View },
-    { label: 'Próximos Eventos', value: events.length, icon: CalendarDays, color: 'from-cyan-500 to-blue-600', view: 'calendar' as View },
-    { label: 'Vagas Abertas (RH)', value: openJobsCount, icon: Briefcase, color: 'from-indigo-600 to-purple-600', view: 'rh' as View },
-    { label: 'Equipe em Órbita', value: employees.length, icon: Users, color: 'from-pink-600 to-rose-600', view: 'employees' as View },
+    { label: t('dashboard.statsPendingPayments'), value: pendingPaymentsCount, icon: Receipt, color: 'from-emerald-600 to-teal-600', view: 'payments' as View },
+    { label: t('dashboard.statsUpcomingEvents'), value: events.length, icon: CalendarDays, color: 'from-cyan-500 to-blue-600', view: 'calendar' as View },
+    { label: t('dashboard.statsOpenJobs'), value: openJobsCount, icon: Briefcase, color: 'from-indigo-600 to-purple-600', view: 'rh' as View },
+    { label: t('dashboard.statsTeam'), value: employees.length, icon: Users, color: 'from-pink-600 to-rose-600', view: 'employees' as View },
   ].filter((item) => canAccessView(currentEmployee?.role, item.view as ViewAccessKey));
 
   const quickActions = [
-    { label: 'Férias & Holerites (DP)', icon: Palmtree, view: 'dp' as View },
-    { label: 'Vagas de Carreira (RH)', icon: Briefcase, view: 'rh' as View },
-    { label: 'Meus Benefícios & Reembolsos', icon: Gift, view: 'benefits' as View },
-    { label: 'Novo Orçamento', icon: Receipt, view: 'payments' as View },
-    { label: 'Novo Comunicado', icon: Megaphone, view: 'announcements' as View },
-    { label: 'Novo Evento', icon: CalendarDays, view: 'calendar' as View },
-    { label: 'Gestão de Riscos (GRIS)', icon: ShieldAlert, view: 'gris' as View },
-    { label: 'Painel da Diretoria', icon: Landmark, view: 'executive' as View },
+    { label: t('dashboard.actionDp'), icon: Palmtree, view: 'dp' as View },
+    { label: t('dashboard.actionRh'), icon: Briefcase, view: 'rh' as View },
+    { label: t('dashboard.actionBenefits'), icon: Gift, view: 'benefits' as View },
+    { label: t('dashboard.actionNewPayment'), icon: Receipt, view: 'payments' as View },
+    { label: t('dashboard.actionNewAnnouncement'), icon: Megaphone, view: 'announcements' as View },
+    { label: t('dashboard.actionNewEvent'), icon: CalendarDays, view: 'calendar' as View },
+    { label: t('dashboard.actionGris'), icon: ShieldAlert, view: 'gris' as View },
+    { label: t('dashboard.actionExecutive'), icon: Landmark, view: 'executive' as View },
   ].filter((item) => canAccessView(currentEmployee?.role, item.view as ViewAccessKey));
 
   // Check for urgent or pinned announcement for top alert banner
@@ -253,7 +255,7 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
       {/* Quick Actions */}
       <div>
         <h2 className="text-xs sm:text-base font-bold text-slate-200 mb-2 flex items-center gap-2">
-          Ações & Setores Rápidos
+          {t('dashboard.quickActionsTitle')}
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-3">
           {quickActions.map((a) => {
@@ -299,15 +301,15 @@ export function Dashboard({ employees, currentEmployee, unreadCountsByView = {},
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-slate-200 flex items-center gap-2 text-sm">
               <TrendingUp className="w-4 h-4 text-blue-400" />
-              Comunicados do Mural
+              {t('dashboard.feedTitle')}
             </h2>
             <button onClick={() => setView('announcements')} className="text-xs text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1">
-              <span>Mural completo</span>
+              <span>{t('dashboard.viewAll')}</span>
               <ChevronRight className="w-3 h-3" />
             </button>
           </div>
           {announcements.length === 0 ? (
-            <p className="text-xs text-slate-500 py-8 text-center">Nenhum comunicado cadastrado ainda.</p>
+            <p className="text-xs text-slate-500 py-8 text-center">{t('dashboard.noAnnouncements')}</p>
           ) : (
             <div className="space-y-3">
               {announcements.slice(0, 5).map((a) => (

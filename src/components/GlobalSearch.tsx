@@ -3,6 +3,7 @@ import { Briefcase, CalendarDays, FileText, Megaphone, Receipt, Search, Ticket, 
 import type { View } from '@/App';
 import { supabase, type Employee } from '@/lib/supabase';
 import { canAccessView, type ViewAccessKey } from '@/lib/permissions';
+import { useI18n } from '@/lib/i18n';
 
 type SearchResult = {
   id: string;
@@ -24,6 +25,7 @@ function normalizeSearch(value: string) {
 }
 
 export function GlobalSearch({ currentEmployee, employees, onSelect }: GlobalSearchProps) {
+  const { t } = useI18n();
   const [term, setTerm] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -234,7 +236,7 @@ export function GlobalSearch({ currentEmployee, employees, onSelect }: GlobalSea
           type="text"
           value={term}
           onChange={(event) => setTerm(event.target.value)}
-          placeholder="Buscar colaborador, comunicado, evento, chamado..."
+          placeholder={t('search.placeholder')}
           className="w-full h-9 sm:h-11 pl-9 sm:pl-10 pr-9 sm:pr-10 rounded-xl sm:rounded-2xl bg-[#0b1428] border border-[#172545] text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
         />
         {term && (
@@ -254,8 +256,8 @@ export function GlobalSearch({ currentEmployee, employees, onSelect }: GlobalSea
 
       {showResults && (
         <div className="absolute z-40 mt-2 w-full rounded-2xl bg-[#0b1428] border border-[#172545] shadow-2xl overflow-hidden">
-          {loading && <p className="p-4 text-xs text-slate-500">Buscando...</p>}
-          {!loading && results.length === 0 && <p className="p-4 text-xs text-slate-500">Nenhum resultado encontrado.</p>}
+          {loading && <p className="p-4 text-xs text-slate-500">{t('search.searching')}</p>}
+          {!loading && results.length === 0 && <p className="p-4 text-xs text-slate-500">{t('search.noResults')} "{term}"</p>}
           {!loading &&
             results.map((result) => {
               const Icon = result.icon;

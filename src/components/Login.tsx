@@ -21,6 +21,8 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import { OrbitaLogo } from './OrbitaLogo';
+import { useI18n } from '@/lib/i18n';
+import { LanguageSelector } from './LanguageSelector';
 
 const PrivacyPolicyModal = lazy(() => import('./LegalModals').then((m) => ({ default: m.PrivacyPolicyModal })));
 const TermsModal = lazy(() => import('./LegalModals').then((m) => ({ default: m.TermsModal })));
@@ -93,6 +95,7 @@ const formatCNPJ = (value: string) => {
 };
 
 export function Login({ initialMessage }: LoginProps) {
+  const { t } = useI18n();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -254,6 +257,11 @@ export function Login({ initialMessage }: LoginProps) {
 
   return (
     <div className="min-h-screen bg-[#030712] flex items-center justify-center p-4 sm:p-6 lg:p-10 relative overflow-hidden">
+      {/* Seletor Flutuante de Idioma no Topo */}
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-8 z-30 flex items-center gap-2">
+        <LanguageSelector variant="segmented" />
+      </div>
+
       {/* Background Orbital Blur Ambient Lights */}
       <div className="absolute -top-40 -left-40 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
@@ -267,16 +275,16 @@ export function Login({ initialMessage }: LoginProps) {
         <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col space-y-6 text-left pr-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-semibold w-fit shadow-xs">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Plataforma Corporativa Integrada</span>
+            <span>{t('login.platformBadge')}</span>
           </div>
 
           <div className="space-y-3">
             <OrbitaLogo size="xl" layout="horizontal" showSubtitle={true} suffix="Intranet" className="origin-left scale-105 mb-2" />
             <h2 className="text-3xl xl:text-4xl font-extrabold text-white tracking-tight leading-tight">
-              A conexão inteligente da sua empresa em uma <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-cyan-400 bg-clip-text text-transparent">única órbita</span>.
+              {t('login.heroTitlePart1')} <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-cyan-400 bg-clip-text text-transparent">{t('login.heroTitleHighlight')}</span>.
             </h2>
             <p className="text-sm text-slate-300 leading-relaxed max-w-lg">
-              Comunicação interna ágil, governança corporativa, departamento pessoal, agenda de reuniões e gestão de pessoas unificadas em tempo real.
+              {t('login.heroDesc')}
             </p>
           </div>
 
@@ -287,10 +295,10 @@ export function Login({ initialMessage }: LoginProps) {
                 <div className="p-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20">
                   <Megaphone className="w-3.5 h-3.5" />
                 </div>
-                <span>Mural & Notícias</span>
+                <span>{t('login.pilarMuralTitle')}</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-normal">
-                Comunicados oficiais, aniversariantes e campanhas com alcance garantido.
+                {t('login.pilarMuralDesc')}
               </p>
             </div>
 
@@ -299,10 +307,10 @@ export function Login({ initialMessage }: LoginProps) {
                 <div className="p-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20">
                   <CalendarDays className="w-3.5 h-3.5" />
                 </div>
-                <span>Google Agenda & Meet</span>
+                <span>{t('login.pilarAgendaTitle')}</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-normal">
-                Sincronização bidirecional de eventos e salas de reunião virtuais e físicas.
+                {t('login.pilarAgendaDesc')}
               </p>
             </div>
 
@@ -311,10 +319,10 @@ export function Login({ initialMessage }: LoginProps) {
                 <div className="p-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20">
                   <Clock className="w-3.5 h-3.5" />
                 </div>
-                <span>Ponto & DP</span>
+                <span>{t('login.pilarDpTitle')}</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-normal">
-                Bater ponto, espelho mensal, holerites em PDF e gestão de férias.
+                {t('login.pilarDpDesc')}
               </p>
             </div>
 
@@ -323,10 +331,10 @@ export function Login({ initialMessage }: LoginProps) {
                 <div className="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
                   <MessageSquare className="w-3.5 h-3.5" />
                 </div>
-                <span>Chat & Canais</span>
+                <span>{t('login.pilarChatTitle')}</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-normal">
-                Mensagens 1:1, grupos de setor, atas de reunião e status de presença.
+                {t('login.pilarChatDesc')}
               </p>
             </div>
 
@@ -335,10 +343,10 @@ export function Login({ initialMessage }: LoginProps) {
                 <div className="p-1.5 rounded-lg bg-purple-500/10 border border-purple-500/20">
                   <GraduationCap className="w-3.5 h-3.5" />
                 </div>
-                <span>Universidade LMS & POPs</span>
+                <span>{t('login.pilarLmsTitle')}</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-normal">
-                Treinamentos com videoaulas, quizzes, certificados e procedimentos padrão.
+                {t('login.pilarLmsDesc')}
               </p>
             </div>
 
@@ -347,10 +355,10 @@ export function Login({ initialMessage }: LoginProps) {
                 <div className="p-1.5 rounded-lg bg-pink-500/10 border border-pink-500/20">
                   <ShieldCheck className="w-3.5 h-3.5" />
                 </div>
-                <span>Diretoria & Riscos</span>
+                <span>{t('login.pilarGrisTitle')}</span>
               </div>
               <p className="text-[11px] text-slate-400 leading-normal">
-                OKRs estratégicos, solicitações financeiras e auditorias de loja.
+                {t('login.pilarGrisDesc')}
               </p>
             </div>
           </div>
@@ -387,12 +395,12 @@ export function Login({ initialMessage }: LoginProps) {
             {/* Cabeçalho exclusivo para Desktop no topo do card */}
             <div className="hidden lg:block mb-5">
               <h3 className="text-xl font-bold text-white tracking-tight">
-                {isSignUp ? 'Criar Solicitação de Acesso' : 'Acesse sua Conta'}
+                {isSignUp ? t('login.requestTitle') : t('login.welcomeTitle')}
               </h3>
               <p className="text-xs text-slate-400 mt-1">
                 {isSignUp
-                  ? 'Preencha seus dados corporativos para solicitar cadastro.'
-                  : 'Entre com sua conta Google autorizada ou credenciais.'}
+                  ? t('login.requestSubtitle')
+                  : t('login.welcomeSubtitle')}
               </p>
             </div>
 
@@ -405,7 +413,7 @@ export function Login({ initialMessage }: LoginProps) {
                   !isSignUp ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Entrar
+                {t('login.tabSignIn')}
               </button>
               <button
                 type="button"
@@ -414,7 +422,7 @@ export function Login({ initialMessage }: LoginProps) {
                   isSignUp ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Cadastrar Conta
+                {t('login.tabSignUp')}
               </button>
             </div>
 
@@ -425,7 +433,7 @@ export function Login({ initialMessage }: LoginProps) {
                 <div className="relative flex items-center justify-center my-4">
                   <div className="border-t border-[#172545] w-full"></div>
                   <span className="bg-[#0b1428] px-3 text-[11px] text-slate-400 font-semibold uppercase tracking-wider absolute">
-                    ou via credenciais
+                    {t('login.orDivider')}
                   </span>
                 </div>
               </div>
@@ -448,13 +456,13 @@ export function Login({ initialMessage }: LoginProps) {
             <form onSubmit={handleSubmit} className="space-y-4">
               {isSignUp && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Nome Completo</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">{t('login.fullNameLabel')}</label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                     <input
                       type="text"
                       required
-                      placeholder="Seu nome completo"
+                      placeholder={t('login.fullNamePlaceholder')}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
@@ -466,13 +474,13 @@ export function Login({ initialMessage }: LoginProps) {
               {isSignUp && (
                 <>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Empresa onde trabalha</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">{t('login.companyLabel')}</label>
                     <div className="relative">
                       <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                       <input
                         type="text"
                         required
-                        placeholder="Nome da empresa"
+                        placeholder={t('login.companyPlaceholder')}
                         value={companyName}
                         onChange={(e) => setCompanyName(e.target.value)}
                         className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
@@ -482,26 +490,26 @@ export function Login({ initialMessage }: LoginProps) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">CNPJ da empresa</label>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">{t('login.cnpjLabel')}</label>
                       <input
                         type="text"
                         required
                         inputMode="numeric"
                         maxLength={18}
-                        placeholder="00.000.000/0000-00"
+                        placeholder={t('login.cnpjPlaceholder')}
                         value={companyCnpj}
                         onChange={(e) => setCompanyCnpj(formatCNPJ(e.target.value))}
                         className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">CPF</label>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">{t('login.cpfLabel')}</label>
                       <input
                         type="text"
                         required
                         inputMode="numeric"
                         maxLength={14}
-                        placeholder="000.000.000-00"
+                        placeholder={t('login.cpfPlaceholder')}
                         value={cpf}
                         onChange={(e) => setCpf(formatCPF(e.target.value))}
                         className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
@@ -511,7 +519,7 @@ export function Login({ initialMessage }: LoginProps) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Data de nascimento</label>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">{t('login.birthDateLabel')}</label>
                       <div className="relative">
                         <CalendarDays className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <input
@@ -524,7 +532,7 @@ export function Login({ initialMessage }: LoginProps) {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Cargo</label>
+                      <label className="block text-xs font-semibold text-slate-300 mb-1">{t('login.positionLabel')}</label>
                       <div className="relative">
                         <Briefcase className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                         <select
@@ -533,7 +541,7 @@ export function Login({ initialMessage }: LoginProps) {
                           onChange={(e) => setPosition(e.target.value)}
                           className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-all"
                         >
-                          <option value="">Selecione</option>
+                          <option value="">{t('login.positionPlaceholder')}</option>
                           {positionOptions.map((option) => (
                             <option key={option} value={option}>{option}</option>
                           ))}
@@ -545,13 +553,13 @@ export function Login({ initialMessage }: LoginProps) {
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">E-mail Corporativo</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">{t('login.emailLabel')}</label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
                     type="email"
                     required
-                    placeholder="seu.email@empresa.com"
+                    placeholder={t('login.emailPlaceholder')}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
@@ -561,13 +569,13 @@ export function Login({ initialMessage }: LoginProps) {
 
               {!isSignUp && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Senha de Acesso</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">{t('login.passwordLabel')}</label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                     <input
                       type="password"
                       required
-                      placeholder="••••••••"
+                      placeholder={t('login.passwordPlaceholder')}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="w-full bg-[#070d1e] border border-[#1e2d54] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
@@ -581,7 +589,7 @@ export function Login({ initialMessage }: LoginProps) {
                 disabled={loading}
                 className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center justify-center gap-2 mt-2 disabled:opacity-50 active:scale-[0.98] cursor-pointer"
               >
-                {loading ? 'Aguarde...' : isSignUp ? 'Enviar Cadastro' : 'Entrar na Órbita'}
+                {loading ? t('common.loading') : isSignUp ? t('login.btnSignUp') : t('login.btnSignIn')}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>
@@ -594,7 +602,7 @@ export function Login({ initialMessage }: LoginProps) {
                   disabled={loading}
                   className="text-xs text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
                 >
-                  Esqueci minha senha
+                  {t('login.forgotPassword')}
                 </button>
               </div>
             )}
@@ -615,21 +623,21 @@ export function Login({ initialMessage }: LoginProps) {
                 onClick={() => setShowPrivacyModal(true)}
                 className="text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
-                <Shield className="w-3.5 h-3.5" /> Política de Privacidade
+                <Shield className="w-3.5 h-3.5" /> {t('login.privacyPolicy')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowLgpdModal(true)}
                 className="text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
-                <Scale className="w-3.5 h-3.5" /> LGPD
+                <Scale className="w-3.5 h-3.5" /> {t('login.lgpdNotice')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowTermsModal(true)}
                 className="text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
               >
-                <FileText className="w-3.5 h-3.5" /> Termos de Uso
+                <FileText className="w-3.5 h-3.5" /> {t('login.termsOfUse')}
               </button>
               <span className="text-slate-500">Contato: diarley.newshop@gmail.com</span>
             </div>
@@ -637,7 +645,7 @@ export function Login({ initialMessage }: LoginProps) {
 
           {/* Developer Copyright / Credits */}
           <div className="text-center text-xs text-slate-500 pt-1 pb-4">
-            <p>Aplicativo feito por <span className="text-slate-400 font-medium">Diarley Duarte</span></p>
+            <p>{t('common.developedBy')} <span className="text-slate-400 font-medium">Diarley Duarte</span></p>
           </div>
         </div>
       </div>
