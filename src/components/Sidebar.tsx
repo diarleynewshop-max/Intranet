@@ -286,7 +286,7 @@ export function Sidebar({
           )}
 
           {/* Seletor de Idioma Mobile */}
-          <LanguageSelector variant="compact" showIcon={false} />
+          <LanguageSelector variant="compact" direction="down" showIcon={false} />
 
           {/* Notifications Button */}
           <button
@@ -708,7 +708,7 @@ export function Sidebar({
                   <span>{theme === 'dark' ? t('header.themeLight') : t('header.themeDark')}</span>
                 </button>
               )}
-              <LanguageSelector variant="compact" />
+              <LanguageSelector variant="compact" direction="up" />
             </div>
             <div className="text-center text-[10px] text-slate-500 pt-1.5">
               {t('common.developedBy')} <span className="text-slate-400 font-medium">Diarley Duarte</span>

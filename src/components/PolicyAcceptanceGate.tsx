@@ -111,7 +111,7 @@ export function PolicyAcceptanceGate({ currentEmployee, onAccepted }: Props) {
                 </p>
               </div>
             </div>
-            <LanguageSelector variant="compact" />
+            <LanguageSelector variant="compact" direction="down" />
           </div>
         </header>
 
