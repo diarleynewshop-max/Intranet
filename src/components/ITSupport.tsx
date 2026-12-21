@@ -42,6 +42,8 @@ import { hasPermission } from '@/lib/permissions';
 import { recordAuditLog } from '@/lib/audit';
 import { AssetCustodyModal, AssetTermActions } from './AssetCustodyModal';
 import { DailyAssetCustody } from './DailyAssetCustody';
+import { useI18n } from '@/lib/i18n';
+import { getTicketTitleDisplay } from '@/lib/translations/it';
 
 interface ITSupportProps {
   currentEmployee: Employee | null;
@@ -101,6 +103,19 @@ const statusColors: Record<ItTicket['status'], string> = {
 };
 
 export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
+  const { t, locale, language } = useI18n();
+
+  const getCategoryLabel = (cat: ItTicket['category']) =>
+    t(`it.categories.${cat}`) || categoryLabels[cat] || cat;
+  const getPriorityLabel = (pri: ItTicket['priority']) =>
+    t(`it.priorities.${pri}`) || priorityLabels[pri] || pri;
+  const getStatusLabel = (st: ItTicket['status']) =>
+    t(`it.statuses.${st}`) || statusLabels[st] || st;
+  const getAssetStatusLabel = (st: string) =>
+    t(`it.assetStatuses.${st}`) || st;
+  const getAssetTypeLabel = (tp: string) =>
+    t(`it.assetTypes.${tp}`) || tp;
+
   const [activeTab, setActiveTab] = useState<ITTab>('chamados');
   const [loading, setLoading] = useState(true);
 
@@ -732,9 +747,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               <Headphones className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white tracking-tight">TI & Suporte / Helpdesk</h1>
+              <h1 className="text-2xl font-bold text-white tracking-tight">{t('it.title')}</h1>
               <p className="text-slate-400 text-sm mt-0.5">
-                Central de chamados técnicos, inventário de ativos corporativos e monitoramento de sistemas.
+                {t('it.subtitle')}
               </p>
             </div>
           </div>
@@ -746,7 +761,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-sm font-medium rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
-            Abrir Chamado de TI
+            {t('it.openTicket')}
           </button>
           {canManageIT && activeTab === 'ativos' && (
             <button
@@ -754,7 +769,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               className="px-4 py-2.5 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-200 text-sm font-medium rounded-xl transition-all flex items-center gap-2"
             >
               <HardDrive className="w-4 h-4 text-emerald-400" />
-              Novo Ativo / Equipamento
+              {t('it.newAsset')}
             </button>
           )}
         </div>
@@ -764,46 +779,46 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Chamados Abertos</span>
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">{t('it.kpi.openTickets')}</span>
             <div className="p-1 sm:p-2 bg-amber-500/10 rounded-lg sm:rounded-xl text-amber-400 border border-amber-500/20 shrink-0">
               <Clock className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
           <div>
             <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{openTicketsCount}</p>
-            <span className="text-[10px] sm:text-xs text-amber-400/80 mt-0.5 sm:mt-1 block truncate">Aguardando atendimento</span>
+            <span className="text-[10px] sm:text-xs text-amber-400/80 mt-0.5 sm:mt-1 block truncate">{t('it.kpi.waitingSupport')}</span>
           </div>
         </div>
 
         <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Chamados Críticos</span>
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">{t('it.kpi.criticalTickets')}</span>
             <div className="p-1 sm:p-2 bg-red-500/10 rounded-xl text-red-400 border border-red-500/20 shrink-0">
               <AlertTriangle className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
           <div>
             <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{criticalTicketsCount}</p>
-            <span className="text-[10px] sm:text-xs text-red-400/80 mt-0.5 sm:mt-1 block truncate">Alta prioridade / Urgência</span>
+            <span className="text-[10px] sm:text-xs text-red-400/80 mt-0.5 sm:mt-1 block truncate">{t('it.kpi.highPriority')}</span>
           </div>
         </div>
 
         <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Ativos em Uso</span>
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">{t('it.kpi.inUseAssets')}</span>
             <div className="p-1 sm:p-2 bg-blue-500/10 rounded-xl text-blue-400 border border-blue-500/20 shrink-0">
               <Laptop className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
           </div>
           <div>
             <p className="text-xl sm:text-3xl font-extrabold text-white mt-1 sm:mt-3">{inUseAssetsCount}</p>
-            <span className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 block truncate">Dispositivos distribuídos</span>
+            <span className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1 block truncate">{t('it.kpi.distributedDevices')}</span>
           </div>
         </div>
 
         <div className="bg-[#0b1428] rounded-xl sm:rounded-2xl border border-[#172545] p-2.5 sm:p-5 relative overflow-hidden flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">Status Geral</span>
+            <span className="text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider truncate">{t('it.kpi.generalStatus')}</span>
             <div className="p-1 sm:p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20 shrink-0">
               <Activity className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
             </div>
@@ -811,9 +826,9 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           <div>
             <div className="flex items-center gap-1.5 mt-1 sm:mt-3">
               <span className="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-emerald-500 animate-ping" />
-              <p className="text-sm sm:text-2xl font-bold text-emerald-400 truncate">100% Operacional</p>
+              <p className="text-sm sm:text-2xl font-bold text-emerald-400 truncate">{t('it.kpi.allOperational')}</p>
             </div>
-            <span className="text-[10px] sm:text-xs text-emerald-400/80 mt-0.5 sm:mt-1 block truncate">Serviços online</span>
+            <span className="text-[10px] sm:text-xs text-emerald-400/80 mt-0.5 sm:mt-1 block truncate">{t('it.kpi.servicesOnline')}</span>
           </div>
         </div>
       </div>
@@ -829,7 +844,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           }`}
         >
           <Headphones className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span>Chamados</span>
+          <span>{t('it.tabs.tickets')}</span>
           {openTicketsCount > 0 ? (
             <span className="flex items-center gap-1 ml-1">
               <span className="relative flex h-2 w-2">
@@ -856,7 +871,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           }`}
         >
           <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
-          <span>Controle Diário</span>
+          <span>{t('it.tabs.dailyCustody')}</span>
           <span className="ml-1 px-1.5 py-0.2 text-[10px] sm:text-xs bg-emerald-500/20 text-emerald-300 font-bold rounded-full border border-emerald-500/30">
             Pool
           </span>
@@ -871,7 +886,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           }`}
         >
           <HardDrive className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span>Inventário Ativos</span>
+          <span>{t('it.tabs.assets')}</span>
           <span className="ml-1 px-1.5 py-0.2 text-[10px] sm:text-xs bg-[#172545] rounded-full text-slate-300">
             {assets.length}
           </span>
@@ -886,7 +901,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
           }`}
         >
           <Server className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span>Status Page</span>
+          <span>{t('it.tabs.statusPage')}</span>
         </button>
       </div>
 
@@ -899,7 +914,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Buscar chamado por título, descrição, número ou solicitante..."
+                placeholder={t('it.ticketList.searchPlaceholder') || 'Buscar chamado...'}
                 value={ticketSearch}
                 onChange={(e) => setTicketSearch(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -912,13 +927,14 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 onChange={(e) => setFilterCategory(e.target.value)}
                 className="px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
               >
-                <option value="todos">Todas as Categorias</option>
-                <option value="hardware">Hardware</option>
-                <option value="software">Software</option>
-                <option value="rede">Rede & Internet</option>
-                <option value="email">E-mail</option>
-                <option value="impressora">Impressoras</option>
-                <option value="acessos">Acessos & Senhas</option>
+                <option value="todos">{t('it.ticketList.filterAllCategories')}</option>
+                <option value="hardware">{t('it.categories.hardware')}</option>
+                <option value="software">{t('it.categories.software')}</option>
+                <option value="rede">{t('it.categories.rede')}</option>
+                <option value="email">{t('it.categories.email')}</option>
+                <option value="impressora">{t('it.categories.impressora')}</option>
+                <option value="acessos">{t('it.categories.acessos')}</option>
+                <option value="outros">{t('it.categories.outros')}</option>
               </select>
 
               <select
@@ -926,10 +942,10 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500"
               >
-                <option value="todos">Todos os Status</option>
-                <option value="aberto">Abertos</option>
-                <option value="em_atendimento">Em Atendimento</option>
-                <option value="resolvido">Resolvidos</option>
+                <option value="todos">{t('it.ticketList.filterAllStatuses')}</option>
+                <option value="aberto">{t('it.statuses.aberto')}</option>
+                <option value="em_atendimento">{t('it.statuses.em_atendimento')}</option>
+                <option value="resolvido">{t('it.statuses.resolvido')}</option>
               </select>
 
               <div className="flex bg-[#070d1e] p-1 rounded-xl border border-[#1e2d54]">
@@ -940,7 +956,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     filterMine === 'all' ? 'bg-blue-600 text-white font-medium shadow-xs' : 'text-slate-400'
                   }`}
                 >
-                  Todos
+                  {t('it.ticketList.filterAll')}
                 </button>
                 <button
                   type="button"
@@ -949,7 +965,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     filterMine === 'mine' ? 'bg-blue-600 text-white font-medium shadow-xs' : 'text-slate-400'
                   }`}
                 >
-                  Meus Chamados
+                  {t('it.ticketList.filterMine')}
                 </button>
                 {canManageIT && (
                   <button
@@ -959,7 +975,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       filterMine === 'assigned' ? 'bg-blue-600 text-white font-medium shadow-xs' : 'text-slate-400'
                     }`}
                   >
-                    Atribuídos a Mim
+                    {t('it.ticketList.filterAssigned')}
                   </button>
                 )}
               </div>
@@ -968,12 +984,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
           {/* Ticket List */}
           {loading ? (
-            <div className="p-12 text-center text-slate-400">Carregando chamados...</div>
+            <div className="p-12 text-center text-slate-400">{t('common.loading')}</div>
           ) : filteredTickets.length === 0 ? (
             <div className="p-12 text-center bg-[#0b1428] rounded-2xl border border-[#172545] text-slate-400">
               <Headphones className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-              <p className="font-semibold text-slate-300">Nenhum chamado encontrado.</p>
-              <p className="text-xs text-slate-500 mt-1">Precisa de ajuda? Abra um novo chamado acima.</p>
+              <p className="font-semibold text-slate-300">{t('it.ticketList.emptyTitle')}</p>
+              <p className="text-xs text-slate-500 mt-1">{t('it.ticketList.emptyDesc')}</p>
             </div>
           ) : (
             <div className="grid gap-4">
@@ -998,20 +1014,20 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${priorityColors[ticket.priority]}`}
                             >
-                              {priorityLabels[ticket.priority]}
+                              {getPriorityLabel(ticket.priority)}
                             </span>
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusColors[ticket.status]}`}
                             >
-                              {statusLabels[ticket.status]}
+                              {getStatusLabel(ticket.status)}
                             </span>
                             <span className="text-xs text-slate-400">
-                              • {categoryLabels[ticket.category]}
+                              • {getCategoryLabel(ticket.category)}
                             </span>
                           </div>
 
                           <h3 className="text-base font-bold text-white group-hover:text-blue-300 transition-colors mt-1">
-                            {ticket.title}
+                            {getTicketTitleDisplay(ticket.title, t, language)}
                           </h3>
                           <p className="text-xs text-slate-400 line-clamp-2 mt-1">{ticket.description}</p>
                         </div>
@@ -1020,7 +1036,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       <div className="flex sm:flex-col items-end justify-between text-right text-xs text-slate-400 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#172545]">
                         <div className="flex items-center gap-2">
                           <span className="text-slate-300 font-medium">
-                            {ticket.requester?.name || 'Colaborador'}
+                            {ticket.requester?.name || t('it.ticketList.requester')}
                           </span>
                           {ticket.company && (
                             <span className="px-2 py-0.5 bg-[#070d1e] rounded text-[10px] text-slate-400 border border-[#1e2d54]">
@@ -1029,7 +1045,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                           )}
                         </div>
                         <span className="text-[11px] text-slate-500 mt-1">
-                          {new Date(ticket.created_at).toLocaleDateString('pt-BR', {
+                          {new Date(ticket.created_at).toLocaleDateString(locale, {
                             day: '2-digit',
                             month: '2-digit',
                             hour: '2-digit',
@@ -1065,7 +1081,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Buscar ativo por patrimônio (PAT-001), modelo, nome ou colaborador..."
+                placeholder={t('it.assetsTab.searchPlaceholder') || 'Buscar ativo por patrimônio, modelo, nome...'}
                 value={assetSearch}
                 onChange={(e) => setAssetSearch(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -1082,7 +1098,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Todos ({assets.length})
+                {t('it.allocation.todos')} ({assets.length})
               </button>
               <button
                 type="button"
@@ -1093,7 +1109,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                🔒 Fixos ({assets.filter((a) => (a.allocation_type || 'fixo') === 'fixo').length})
+                🔒 {t('it.allocation.fixo')} ({assets.filter((a) => (a.allocation_type || 'fixo') === 'fixo').length})
               </button>
               <button
                 type="button"
@@ -1104,7 +1120,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                🔄 Compartilhados ({assets.filter((a) => a.allocation_type === 'compartilhado').length})
+                🔄 {t('it.allocation.compartilhado')} ({assets.filter((a) => a.allocation_type === 'compartilhado').length})
               </button>
             </div>
           </div>
@@ -1142,14 +1158,14 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                           <button
                             type="button"
                             onClick={() => handleToggleAssetAllocation(asset)}
-                            title="Clique para alternar entre Fixo e Compartilhado (Pool)"
+                            title="Alternar alocação"
                             className={`text-[10px] font-bold px-2 py-0.5 rounded transition-all cursor-pointer hover:scale-105 active:scale-95 ${
                               isShared
                                 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
                                 : 'bg-blue-500/15 text-blue-300 border border-blue-500/30 hover:bg-blue-500/25'
                             }`}
                           >
-                            {isShared ? '🔄 Compartilhado' : '🔒 Fixo'}
+                            {isShared ? `🔄 ${t('it.allocation.compartilhado')}` : `🔒 ${t('it.allocation.fixo')}`}
                           </button>
                         ) : (
                           <span
@@ -1161,7 +1177,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                                 : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                             }`}
                           >
-                            {isShared ? '🔄 Compartilhado' : '🔒 Fixo'}
+                            {isShared ? `🔄 ${t('it.allocation.compartilhado')}` : `🔒 ${t('it.allocation.fixo')}`}
                           </span>
                         )}
                       </div>
@@ -1183,14 +1199,14 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       {hasActiveTerm ? (
                         <>
                           <ShieldCheck className="w-3 h-3" />
-                          <span>Em Uso (Termo Assinado)</span>
+                          <span>{t('it.assetStatuses.em_uso')} ({t('it.assetsTab.custodyTerm')})</span>
                         </>
                       ) : isShared && asset.status === 'em_uso' ? (
-                        'Em Uso (Pool)'
+                        `${t('it.assetStatuses.em_uso')} (Pool)`
                       ) : asset.status === 'manutencao' ? (
-                        'Manutenção'
+                        t('it.assetStatuses.manutencao')
                       ) : (
-                        'Disponível'
+                        t('it.assetStatuses.disponivel')
                       )}
                     </span>
                     {canDeleteAsset && (
@@ -1200,7 +1216,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                           setDeleteError(null);
                           setAssetToDelete(asset);
                         }}
-                        title="Excluir dispositivo (TI / Super Admin)"
+                        title={t('it.assetsTab.deleteAsset')}
                         className="p-1 text-slate-400 hover:text-red-400 hover:bg-red-500/15 rounded-lg transition-all border border-transparent hover:border-red-500/30 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1211,15 +1227,15 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
                 <div className="bg-[#070d1e] rounded-xl p-3 border border-[#1e2d54] space-y-2 text-xs">
                   <div className="flex justify-between text-slate-400">
-                    <span>Modelo:</span>
-                    <span className="text-slate-200 font-medium">{asset.brand_model || 'Não informado'}</span>
+                    <span>{t('it.assetsTab.model')}:</span>
+                    <span className="text-slate-200 font-medium">{asset.brand_model || '—'}</span>
                   </div>
                   <div className="flex justify-between text-slate-400">
-                    <span>Nº Série:</span>
+                    <span>{t('it.assetsTab.serial')}:</span>
                     <span className="text-slate-200 font-mono">{asset.serial_number || 'N/D'}</span>
                   </div>
                   <div className="flex justify-between items-center text-slate-400">
-                    <span>Dono / Titular:</span>
+                    <span>{t('it.assetsTab.assignedTo')}:</span>
                     {hasActiveTerm ? (
                       <span className="font-bold text-emerald-300 flex items-center gap-1.5">
                         <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
@@ -1231,7 +1247,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       </span>
                     ) : (
                       <span className="text-slate-400 italic text-[11px]">
-                        Disponível (Exige termo assinado)
+                        {t('it.assetsTab.notAssigned')}
                       </span>
                     )}
                   </div>
@@ -1239,12 +1255,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     <div className="flex justify-between text-slate-400 pt-1 border-t border-[#172545]">
                       <span className="text-slate-500">Último a usar:</span>
                       <span className="text-slate-300 font-medium">
-                        {employees.find((e) => e.id === asset.last_used_by)?.name || 'Colaborador'}
+                        {employees.find((e) => e.id === asset.last_used_by)?.name || t('it.ticketList.requester')}
                       </span>
                     </div>
                   )}
                   <div className="flex justify-between items-center text-slate-400">
-                    <span>Loja / Filial:</span>
+                    <span>{t('it.newAssetModal.company')}:</span>
                     {canManageIT && !hasActiveTerm ? (
                       <select
                         value={asset.company_id || ''}
@@ -1259,7 +1275,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                         ))}
                       </select>
                     ) : (
-                      <span className="text-slate-300 font-semibold">{asset.company?.name || 'Sem loja'}</span>
+                      <span className="text-slate-300 font-semibold">{asset.company?.name || '—'}</span>
                     )}
                   </div>
                 </div>
@@ -1273,7 +1289,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                           className="flex-1 flex items-center justify-center gap-2 py-2 px-3 bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-bold rounded-xl transition-all cursor-pointer"
                         >
                           <Smartphone className="w-3.5 h-3.5" />
-                          Ir para Retirada & Devolução
+                          {t('it.tabs.dailyCustody')}
                         </button>
                         <button
                           type="button"
@@ -1281,7 +1297,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                           title="Mudar alocação para Fixo"
                           className="py-2 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-400 hover:text-white rounded-xl text-xs font-medium transition-all cursor-pointer"
                         >
-                          🔒 Fixo
+                          🔒 {t('it.allocation.fixo')}
                         </button>
                       </div>
                     ) : hasActiveTerm ? (
@@ -1304,7 +1320,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                           className="flex-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-3.5 py-2.5 text-xs font-bold text-white disabled:opacity-40 transition-all cursor-pointer shadow-md flex items-center justify-center gap-1.5"
                         >
                           <ClipboardSignature className="w-4 h-4" />
-                          <span>Entregar e assinar termo</span>
+                          <span>{t('it.assetsTab.custodyTerm')}</span>
                         </button>
                         <button
                           type="button"
@@ -1325,7 +1341,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
         </div>
       )}
 
-      {/* TAB 3: STATUS PAGE */}
+      {/* TAB 4: STATUS PAGE */}
       {activeTab === 'status_page' && (
         <div className="space-y-6">
           <div className="bg-gradient-to-r from-emerald-950/40 via-[#0b1428] to-blue-950/30 border border-emerald-500/30 rounded-2xl p-6 shadow-xl flex items-center justify-between flex-wrap gap-4">
@@ -1334,15 +1350,15 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 <CheckCircle2 className="w-7 h-7" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white">Todos os Sistemas Operacionais</h3>
+                <h3 className="text-lg font-bold text-white">{t('it.statusPageTab.title')}</h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Monitoramento contínuo da infraestrutura, banco de dados, e-mails e PDVs.
+                  {t('it.statusPageTab.subtitle')}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 text-xs text-emerald-400 font-mono bg-emerald-500/10 px-3 py-1.5 rounded-xl border border-emerald-500/20">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-              Última checagem em tempo real
+              {t('it.statusPageTab.updatedAt')}
             </div>
           </div>
 
@@ -1358,19 +1374,19 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                   </div>
                   <div>
                     <h4 className="text-base font-bold text-white">{sys.service_name}</h4>
-                    <p className="text-xs text-slate-400 mt-0.5">{sys.incident_message || 'Operando normalmente'}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">{sys.incident_message || t('it.systemStatus.operacional')}</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-6">
                   <div className="text-right">
-                    <span className="text-xs text-slate-500 block">Disponibilidade</span>
+                    <span className="text-xs text-slate-500 block">{language === 'zh' ? '可用性' : language === 'en' ? 'Availability' : 'Disponibilidade'}</span>
                     <span className="text-sm font-mono font-bold text-emerald-400">{sys.uptime_percent}%</span>
                   </div>
 
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
                     <CheckCircle2 className="w-4 h-4" />
-                    Operacional
+                    {t('it.systemStatus.operacional')}
                   </div>
                 </div>
               </div>
@@ -1386,11 +1402,11 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             <div className="flex items-center justify-between border-b border-[#172545] pb-4">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                  <Headphones className="w-5 h-5" />
+                  <Headphones className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Abrir Chamado de Suporte TI</h3>
-                  <p className="text-xs text-slate-400">Relate o incidente ou solicitação de equipamento</p>
+                  <h3 className="text-lg font-bold text-white">{t('it.newTicketModal.title')}</h3>
+                  <p className="text-xs text-slate-400">{t('it.newTicketModal.subtitle')}</p>
                 </div>
               </div>
               <button
@@ -1404,12 +1420,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             <form onSubmit={handleCreateTicket} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Título do Chamado *
+                  {t('it.newTicketModal.subject')}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Impressora da loja não conecta ou computador travando"
+                  placeholder={t('it.newTicketModal.subjectPlaceholder') || 'Ex: Computador travando...'}
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
@@ -1418,39 +1434,39 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Categoria *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newTicketModal.category')}</label>
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                   >
-                    <option value="hardware">Hardware / Equipamento</option>
-                    <option value="software">Software / Programa</option>
-                    <option value="rede">Rede & Internet</option>
-                    <option value="email">E-mail</option>
-                    <option value="impressora">Impressora / Periférico</option>
-                    <option value="acessos">Acessos & Senhas</option>
-                    <option value="outros">Outros</option>
+                    <option value="hardware">{t('it.categories.hardware')}</option>
+                    <option value="software">{t('it.categories.software')}</option>
+                    <option value="rede">{t('it.categories.rede')}</option>
+                    <option value="email">{t('it.categories.email')}</option>
+                    <option value="impressora">{t('it.categories.impressora')}</option>
+                    <option value="acessos">{t('it.categories.acessos')}</option>
+                    <option value="outros">{t('it.categories.outros')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Prioridade *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newTicketModal.priority')}</label>
                   <select
                     value={newPriority}
                     onChange={(e) => setNewPriority(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                   >
-                    <option value="baixa">Baixa (Dúvidas / Não afeta trabalho)</option>
-                    <option value="media">Média (Rotina normal com lentidão)</option>
-                    <option value="alta">Alta (Impede atividade de colaborador)</option>
-                    <option value="critica">Crítica (Loja parada / Sem vendas)</option>
+                    <option value="baixa">{t('it.priorities.baixa')}</option>
+                    <option value="media">{t('it.priorities.media')}</option>
+                    <option value="alta">{t('it.priorities.alta')}</option>
+                    <option value="critica">{t('it.priorities.critica')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Loja / Empresa</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newTicketModal.company')}</label>
                 <select
                   value={newCompanyId}
                   onChange={(e) => setNewCompanyId(e.target.value)}
@@ -1467,12 +1483,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Descrição Detalhada do Problema *
+                  {t('it.newTicketModal.description')}
                 </label>
                 <textarea
                   required
                   rows={4}
-                  placeholder="Descreva o que ocorreu, mensagens de erro que apareceram e o que já tentou fazer..."
+                  placeholder={t('it.newTicketModal.descriptionPlaceholder') || 'Descreva o problema...'}
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 resize-none"
@@ -1485,14 +1501,14 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                   onClick={() => setShowNewTicketModal(false)}
                   className="px-5 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 font-medium text-sm rounded-xl transition-all"
                 >
-                  Cancelar
+                  {t('it.newTicketModal.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={creatingTicket}
                   className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-sm rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50 flex items-center gap-2"
                 >
-                  {creatingTicket ? 'Abrindo Chamado...' : 'Confirmar & Abrir Chamado'}
+                  {creatingTicket ? t('it.newTicketModal.submitting') : t('it.newTicketModal.submit')}
                 </button>
               </div>
             </form>
@@ -1508,20 +1524,20 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-mono font-bold text-blue-400">
-                    Chamado #{selectedTicket.ticket_number || '000'}
+                    #{selectedTicket.ticket_number || '000'}
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${priorityColors[selectedTicket.priority]}`}
                   >
-                    {priorityLabels[selectedTicket.priority]}
+                    {getPriorityLabel(selectedTicket.priority)}
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusColors[selectedTicket.status]}`}
                   >
-                    {statusLabels[selectedTicket.status]}
+                    {getStatusLabel(selectedTicket.status)}
                   </span>
                 </div>
-                <h3 className="text-lg font-bold text-white mt-1">{selectedTicket.title}</h3>
+                <h3 className="text-lg font-bold text-white mt-1">{getTicketTitleDisplay(selectedTicket.title, t, language)}</h3>
               </div>
               <button
                 onClick={() => setSelectedTicket(null)}
@@ -1534,15 +1550,15 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             {/* Ticket Info Box */}
             <div className="bg-[#070d1e] rounded-2xl p-4 border border-[#1e2d54] space-y-2 text-xs">
               <div className="flex justify-between text-slate-400">
-                <span>Solicitante:</span>
+                <span>{t('it.ticketList.requester')}:</span>
                 <span className="text-slate-200 font-semibold">{selectedTicket.requester?.name}</span>
               </div>
               <div className="flex justify-between text-slate-400">
-                <span>Categoria:</span>
-                <span className="text-slate-200">{categoryLabels[selectedTicket.category]}</span>
+                <span>{t('it.ticketModal.category')}</span>
+                <span className="text-slate-200">{getCategoryLabel(selectedTicket.category)}</span>
               </div>
               <div className="pt-2 border-t border-[#172545] text-slate-300">
-                <span className="font-semibold text-slate-400 block mb-1">Descrição Inicial:</span>
+                <span className="font-semibold text-slate-400 block mb-1">{t('it.ticketModal.descriptionTitle')}:</span>
                 {selectedTicket.description}
               </div>
             </div>
@@ -1550,14 +1566,14 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             {/* IT Admin Status Controls */}
             {canManageIT && (
               <div className="flex items-center justify-between gap-2 p-3 bg-blue-950/30 rounded-xl border border-blue-800/40 text-xs">
-                <span className="font-semibold text-blue-300">Ações Técnicas de TI:</span>
+                <span className="font-semibold text-blue-300">{t('it.ticketModal.changeStatus')}</span>
                 <div className="flex items-center gap-2">
                   {selectedTicket.status !== 'em_atendimento' && (
                     <button
                       onClick={() => handleUpdateTicketStatus(selectedTicket.id, 'em_atendimento')}
                       className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium transition-all"
                     >
-                      Assumir Atendimento
+                      {t('it.statuses.em_atendimento')}
                     </button>
                   )}
                   {selectedTicket.status !== 'resolvido' && (
@@ -1565,7 +1581,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                       onClick={() => handleUpdateTicketStatus(selectedTicket.id, 'resolvido')}
                       className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium transition-all"
                     >
-                      Marcar como Resolvido
+                      {t('it.statuses.resolvido')}
                     </button>
                   )}
                 </div>
@@ -1576,7 +1592,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             <div className="flex-1 overflow-y-auto space-y-3 p-3 bg-[#070d1e] rounded-2xl border border-[#1e2d54] min-h-[160px] max-h-[260px]">
               {ticketMessages.length === 0 ? (
                 <div className="text-center text-slate-500 text-xs py-8">
-                  Nenhuma mensagem técnica ainda. Inicie a conversa abaixo.
+                  {t('it.ticketModal.chatTitle')}
                 </div>
               ) : (
                 ticketMessages.map((msg) => {
@@ -1591,12 +1607,12 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                         }`}
                       >
                         <span className="font-bold block text-[10px] opacity-75 mb-0.5">
-                          {msg.sender?.name || 'Usuário'}
+                          {msg.sender?.name || t('it.ticketList.requester')}
                         </span>
                         {msg.message}
                       </div>
                       <span className="text-[10px] text-slate-500 mt-1">
-                        {new Date(msg.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(msg.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
                   );
@@ -1609,7 +1625,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               <form onSubmit={handleSendMessage} className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Escreva uma mensagem ou instrução técnica..."
+                  placeholder={t('it.ticketModal.typeMessagePlaceholder') || 'Digite sua mensagem...'}
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   className="flex-1 px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
@@ -1624,7 +1640,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               </form>
             ) : (
               <div className="p-3 bg-emerald-950/40 rounded-xl border border-emerald-800/40 text-center text-xs text-emerald-300 font-medium">
-                Chamado concluído e resolvido.
+                {t('it.statuses.resolvido')}
               </div>
             )}
           </div>
@@ -1641,8 +1657,8 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                   <Laptop className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Cadastrar Ativo de TI</h3>
-                  <p className="text-xs text-slate-400">Patrimônio, notebooks, monitores e periféricos</p>
+                  <h3 className="text-lg font-bold text-white">{t('it.newAssetModal.title')}</h3>
+                  <p className="text-xs text-slate-400">{t('it.newAssetModal.subtitle')}</p>
                 </div>
               </div>
               <button
@@ -1656,43 +1672,41 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             <form onSubmit={handleCreateAsset} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Código Patrimônio *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newAssetModal.tag')}</label>
                   <input
                     type="text"
                     required
-                    placeholder="Ex: PAT-0102"
+                    placeholder={t('it.newAssetModal.tagPlaceholder') || 'Ex: PAT-0102'}
                     value={newAssetTag}
                     onChange={(e) => setNewAssetTag(e.target.value)}
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 uppercase font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Tipo de Ativo *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newAssetModal.type')}</label>
                   <select
                     value={newAssetType}
                     onChange={(e) => setNewAssetType(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                   >
-                    <option value="notebook">Notebook</option>
-                    <option value="desktop">Computador Desktop</option>
-                    <option value="monitor">Monitor</option>
-                    <option value="celular">Smartphone / Celular</option>
+                    <option value="notebook">{t('it.assetTypes.notebook')}</option>
+                    <option value="desktop">{t('it.assetTypes.desktop')}</option>
+                    <option value="monitor">{t('it.assetTypes.monitor')}</option>
+                    <option value="celular">{t('it.assetTypes.celular')}</option>
                     <option value="chip">Chip 4G / Linha</option>
-                    <option value="impressora">Impressora</option>
-                    <option value="rede">Equipamento de Rede</option>
-                    <option value="ferramenta">Ferramenta</option>
-                    <option value="chave">Chave</option>
-                    <option value="outro">Outro Periférico</option>
+                    <option value="impressora">{t('it.assetTypes.impressora')}</option>
+                    <option value="rede">{t('it.assetTypes.rede')}</option>
+                    <option value="outro">{t('it.assetTypes.outro')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Nome do Dispositivo *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newAssetModal.name')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Dell Inspiron i5 16GB"
+                  placeholder={t('it.newAssetModal.namePlaceholder') || 'Ex: Dell Inspiron i5 16GB'}
                   value={newAssetName}
                   onChange={(e) => setNewAssetName(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
@@ -1701,20 +1715,20 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Marca / Modelo</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newAssetModal.model')}</label>
                   <input
                     type="text"
-                    placeholder="Ex: Dell / Latitude 3420"
+                    placeholder={t('it.newAssetModal.modelPlaceholder') || 'Ex: Dell / Latitude 3420'}
                     value={newAssetModel}
                     onChange={(e) => setNewAssetModel(e.target.value)}
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Número de Série</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newAssetModal.serial')}</label>
                   <input
                     type="text"
-                    placeholder="Ex: CN-028374-11"
+                    placeholder={t('it.newAssetModal.serialPlaceholder') || 'Ex: CN-028374-11'}
                     value={newAssetSerial}
                     onChange={(e) => setNewAssetSerial(e.target.value)}
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 font-mono"
@@ -1725,7 +1739,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               {/* Allocation Type Selection */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Tipo de Alocação do Equipamento *
+                  {t('it.newAssetModal.allocation')}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
@@ -1738,7 +1752,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     }`}
                   >
                     <div className="flex items-center gap-1.5 font-bold text-xs text-white">
-                      <span>🔒 Fixo / Individual</span>
+                      <span>🔒 {t('it.allocation.fixo')}</span>
                     </div>
                     <p className="text-[10px] text-slate-400 mt-1">
                       Equipamento exclusivo de 1 colaborador.
@@ -1755,17 +1769,17 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                     }`}
                   >
                     <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-300">
-                      <span>🔄 Compartilhado / Diário</span>
+                      <span>🔄 {t('it.allocation.compartilhado')}</span>
                     </div>
                     <p className="text-[10px] text-slate-400 mt-1">
-                      Celulares, coletores e notebooks do Pool de Retirada Diária.
+                      Pool de Retirada Diária rotativa.
                     </p>
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Empresa responsável *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('it.newAssetModal.company')}</label>
                 <select
                   required
                   value={newAssetCompany}
@@ -1779,31 +1793,20 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Dono / Colaborador Titular (Opcional)
+                  {t('it.newAssetModal.assignedTo')}
                 </label>
                 <select
                   value={newAssetAssignedTo}
                   onChange={(e) => setNewAssetAssignedTo(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                 >
-                  <option value="">Sem titular fixo (Disponível no estoque/base)</option>
+                  <option value="">{t('it.newAssetModal.noneAssigned')}</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.name} ({emp.role} {emp.company_id ? `• ${companies.find((c) => c.id === emp.company_id)?.name || ''}` : ''})
                     </option>
                   ))}
                 </select>
-                <p className="text-[10px] text-slate-400 mt-1">
-                  Defina quem é o colaborador titular/proprietário deste equipamento desde o cadastro.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-blue-500/25 bg-blue-950/20 p-3 text-xs text-blue-100">
-                {newAssetAllocation === 'fixo' ? (
-                  <>Itens <strong>Fixos</strong> são vinculados diretamente ao colaborador titular ou através de termo formal.</>
-                ) : (
-                  <>Itens <strong>Compartilhados</strong> ficam disponíveis no <em>Balcão de Retirada Diária</em> para a equipe pegar e devolver diariamente sem burocracia.</>
-                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
@@ -1812,14 +1815,14 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                   onClick={() => setShowNewAssetModal(false)}
                   className="px-5 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 font-medium text-sm rounded-xl transition-all"
                 >
-                  Cancelar
+                  {t('it.newAssetModal.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingAsset}
                   className="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm rounded-xl shadow-lg shadow-emerald-600/30 transition-all disabled:opacity-50"
                 >
-                  {savingAsset ? 'Salvando...' : 'Cadastrar Ativo'}
+                  {savingAsset ? t('it.newAssetModal.submitting') : t('it.newAssetModal.submit')}
                 </button>
               </div>
             </form>
@@ -1835,8 +1838,8 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
               <Star className="w-8 h-8 fill-blue-400" />
             </div>
             <div>
-              <h3 className="text-xl font-bold text-white">Como foi seu atendimento?</h3>
-              <p className="text-xs text-slate-400 mt-1">Avalie a resolução do seu chamado de suporte</p>
+              <h3 className="text-xl font-bold text-white">{t('it.ratingModal.title')}</h3>
+              <p className="text-xs text-slate-400 mt-1">{t('it.ratingModal.subtitle')}</p>
             </div>
 
             <div className="flex items-center justify-center gap-2 py-2">
@@ -1858,7 +1861,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
 
             <textarea
               rows={3}
-              placeholder="Deixe um comentário ou elogio opcional..."
+              placeholder={t('it.ratingModal.feedbackPlaceholder') || 'Deixe um comentário opcional...'}
               value={ratingFeedback}
               onChange={(e) => setRatingFeedback(e.target.value)}
               className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 resize-none text-left"
@@ -1870,7 +1873,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 onClick={() => setShowRatingModal(false)}
                 className="px-4 py-2 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 text-sm font-medium rounded-xl"
               >
-                Pular
+                {t('it.ratingModal.cancel')}
               </button>
               <button
                 type="button"
@@ -1878,7 +1881,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 disabled={savingRating}
                 className="px-6 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-600/30"
               >
-                {savingRating ? 'Enviando...' : 'Enviar Avaliação'}
+                {savingRating ? t('it.ratingModal.saving') : t('it.ratingModal.submit')}
               </button>
             </div>
           </div>
@@ -1904,7 +1907,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 <Trash2 className="w-6 h-6" />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-lg font-bold text-white">Excluir Dispositivo de TI</h3>
+                <h3 className="text-lg font-bold text-white">{t('it.assetsTab.deleteAsset')}</h3>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Ação restrita à equipe de TI e Administradores.
                 </p>
@@ -1925,26 +1928,26 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
             {/* Detalhes do Dispositivo */}
             <div className="bg-[#070d1e] rounded-2xl p-4 border border-[#1e2d54] space-y-2 text-xs">
               <div className="flex justify-between items-center pb-2 border-b border-[#172545]">
-                <span className="text-slate-400">Patrimônio:</span>
+                <span className="text-slate-400">{t('it.assetsTab.tag')}:</span>
                 <span className="font-mono font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
                   {assetToDelete.asset_tag}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-400">Nome / Identificação:</span>
+                <span className="text-slate-400">{t('it.assetsTab.name')}:</span>
                 <span className="text-white font-semibold">{assetToDelete.name}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-400">Modelo:</span>
-                <span className="text-slate-300">{assetToDelete.brand_model || 'Não informado'}</span>
+                <span className="text-slate-400">{t('it.assetsTab.model')}:</span>
+                <span className="text-slate-300">{assetToDelete.brand_model || '—'}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-400">Nº de Série:</span>
-                <span className="text-slate-300 font-mono">{assetToDelete.serial_number || 'Não informado'}</span>
+                <span className="text-slate-400">{t('it.assetsTab.serial')}:</span>
+                <span className="text-slate-300 font-mono">{assetToDelete.serial_number || 'N/D'}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-slate-400">Loja / Empresa:</span>
-                <span className="text-slate-300 font-medium">{assetToDelete.company?.name || 'Não informada'}</span>
+                <span className="text-slate-400">{t('it.newAssetModal.company')}:</span>
+                <span className="text-slate-300 font-medium">{assetToDelete.company?.name || '—'}</span>
               </div>
             </div>
 
@@ -1993,7 +1996,7 @@ export function ITSupport({ currentEmployee, employees }: ITSupportProps) {
                 disabled={isDeletingAsset}
                 className="px-4 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl transition-all cursor-pointer"
               >
-                Cancelar
+                {t('it.newAssetModal.cancel')}
               </button>
               {(() => {
                 const activeCycle = activeCycleByAsset.get(assetToDelete.id);

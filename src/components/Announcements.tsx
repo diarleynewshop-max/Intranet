@@ -54,6 +54,7 @@ import { BirthdayWidget } from './BirthdayWidget';
 import { RichTextEditor, RichContentRenderer } from './RichTextEditor';
 import { PollWidget } from './PollWidget';
 import { KudosWidget } from './KudosWidget';
+import { useI18n } from '@/lib/i18n';
 
 interface Props {
   currentEmployee: Employee | null;
@@ -71,6 +72,59 @@ const EMOJI_OPTIONS = [
 ];
 
 export function Announcements({ currentEmployee }: Props) {
+  const { t, locale } = useI18n();
+
+  // Helper para tradução dinâmica de campanhas corporativas conhecidas
+  const getCampaignDisplay = useCallback(
+    (camp: CampaignBannerType) => {
+      if (camp.title.includes('Outubro Rosa')) {
+        return {
+          title: t('announcements.seededCampaigns.outubroRosaTitle'),
+          subtitle: t('announcements.seededCampaigns.outubroRosaSub'),
+        };
+      }
+      if (camp.title.includes('Crescimento Interno')) {
+        return {
+          title: t('announcements.seededCampaigns.crescimentoTitle'),
+          subtitle: t('announcements.seededCampaigns.crescimentoSub'),
+        };
+      }
+      if (camp.title.includes('Segurança no Trabalho') || camp.title.includes('Gestão de Riscos')) {
+        return {
+          title: t('announcements.seededCampaigns.segurancaTitle'),
+          subtitle: t('announcements.seededCampaigns.segurancaSub'),
+        };
+      }
+      if (camp.title.includes('Novembro Azul')) {
+        return {
+          title: t('announcements.seededCampaigns.novembroAzulTitle'),
+          subtitle: t('announcements.seededCampaigns.novembroAzulSub'),
+        };
+      }
+      return {
+        title: camp.title,
+        subtitle: camp.subtitle,
+      };
+    },
+    [t]
+  );
+
+  const getCategoryLabel = useCallback(
+    (cat?: string | null) => {
+      if (!cat) return '';
+      return t(`announcements.categories.${cat}`);
+    },
+    [t]
+  );
+
+  const getPriorityLabel = useCallback(
+    (p?: string | null) => {
+      if (!p) return '';
+      return t(`announcements.priorities.${p}`);
+    },
+    [t]
+  );
+
   // Navigation Tabs
   const [activeTab, setActiveTab] = useState<'feed' | 'birthdays' | 'kudos' | 'campaigns' | 'polls'>('feed');
 
@@ -653,7 +707,7 @@ export function Announcements({ currentEmployee }: Props) {
           badge: 'bg-pink-500/20 text-pink-300 border-pink-500/40',
           bg: 'bg-gradient-to-br from-pink-950/40 via-[#0b1428] to-[#070d1e]',
           icon: Heart,
-          label: 'Outubro Rosa',
+          label: t('announcements.campaignTypes.outubro_rosa'),
         };
       case 'novembro_azul':
         return {
@@ -661,7 +715,7 @@ export function Announcements({ currentEmployee }: Props) {
           badge: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
           bg: 'bg-gradient-to-br from-blue-950/40 via-[#0b1428] to-[#070d1e]',
           icon: Shield,
-          label: 'Novembro Azul',
+          label: t('announcements.campaignTypes.novembro_azul'),
         };
       case 'treinamento':
         return {
@@ -669,7 +723,7 @@ export function Announcements({ currentEmployee }: Props) {
           badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
           bg: 'bg-gradient-to-br from-amber-950/40 via-[#0b1428] to-[#070d1e]',
           icon: Award,
-          label: 'Treinamento & Segurança',
+          label: t('announcements.campaignTypes.treinamento'),
         };
       default:
         return {
@@ -677,7 +731,7 @@ export function Announcements({ currentEmployee }: Props) {
           badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
           bg: 'bg-gradient-to-br from-indigo-950/40 via-[#0b1428] to-[#070d1e]',
           icon: Sparkles,
-          label: 'Institucional / Geral',
+          label: t('announcements.campaignTypes.geral'),
         };
     }
   };
@@ -694,10 +748,10 @@ export function Announcements({ currentEmployee }: Props) {
             <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-lg shadow-blue-600/30 text-white">
               <Megaphone className="w-6 h-6" />
             </div>
-            Comunicados & Mural Corporativo
+            {t('announcements.title')}
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Mural oficial da Órbita: notícias, contratações, novas regras, aniversariantes e campanhas ativas.
+            {t('announcements.subtitle')}
           </p>
         </div>
 
@@ -705,20 +759,20 @@ export function Announcements({ currentEmployee }: Props) {
           {isManagerOrAdmin && (
             <button
               onClick={() => setShowCampaignForm(true)}
-              className="flex items-center gap-2 px-3.5 py-2.5 bg-[#0b1428] hover:bg-[#121f3f] text-pink-400 border border-pink-500/30 rounded-xl font-semibold transition-all text-xs shadow-md shadow-pink-950/20"
+              className="flex items-center gap-2 px-3.5 py-2.5 bg-[#0b1428] hover:bg-[#121f3f] text-pink-400 border border-pink-500/30 rounded-xl font-semibold transition-all text-xs shadow-md shadow-pink-950/20 cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-pink-400" />
-              Nova Campanha
+              {t('announcements.newCampaign')}
             </button>
           )}
 
           {canCreate && (
             <button
               onClick={() => setShowForm(true)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-semibold shadow-lg shadow-blue-600/30 transition-all text-xs"
+              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-semibold shadow-lg shadow-blue-600/30 transition-all text-xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              Novo Comunicado
+              {t('announcements.newAnnouncement')}
             </button>
           )}
         </div>
@@ -728,14 +782,14 @@ export function Announcements({ currentEmployee }: Props) {
       <div className="flex items-center gap-2 border-b border-[#172545] pb-2 overflow-x-auto no-scrollbar flex-nowrap">
         <button
           onClick={() => setActiveTab('feed')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
             activeTab === 'feed'
               ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
           }`}
         >
           <Layers className="w-4 h-4" />
-          <span>Feed de Comunicados ({filteredItems.length})</span>
+          <span>{t('announcements.tabs.feed')} ({filteredItems.length})</span>
           {items.filter((a) => a.priority === 'urgente').length > 0 && (
             <span className="flex items-center gap-1">
               <span className="relative flex h-2 w-2">
@@ -751,50 +805,50 @@ export function Announcements({ currentEmployee }: Props) {
 
         <button
           onClick={() => setActiveTab('campaigns')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
             activeTab === 'campaigns'
               ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
           }`}
         >
           <Sparkles className="w-4 h-4" />
-          <span>Campanhas & Endomarketing ({activeCampaignsCount} ativas)</span>
+          <span>{t('announcements.tabs.campaigns')} ({t('announcements.tabs.campaignsActiveCount', { count: activeCampaignsCount })})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('birthdays')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
             activeTab === 'birthdays'
               ? 'bg-pink-600 text-white shadow-md shadow-pink-600/30'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
           }`}
         >
           <PartyPopper className="w-4 h-4" />
-          <span>Aniversariantes do Mês</span>
+          <span>{t('announcements.tabs.birthdays')}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('kudos')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
             activeTab === 'kudos'
               ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
           }`}
         >
           <Award className="w-4 h-4" />
-          <span>Mural de Elogios & Kudos</span>
+          <span>{t('announcements.tabs.kudos')}</span>
         </button>
 
         <button
           onClick={() => setActiveTab('polls')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 ${
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
             activeTab === 'polls'
               ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30'
               : 'text-slate-400 hover:text-slate-200 hover:bg-[#0b1428]'
           }`}
         >
           <BarChart3 className="w-4 h-4" />
-          <span>Enquetes & Votações</span>
+          <span>{t('announcements.tabs.polls')}</span>
         </button>
       </div>
 
@@ -825,10 +879,10 @@ export function Announcements({ currentEmployee }: Props) {
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-indigo-400" />
-                  Gerenciamento de Campanhas & Endomarketing
+                  {t('announcements.campaigns.title')}
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  Ative ou desative campanhas para controlar a exibição no topo do Dashboard e no Mural oficial.
+                  {t('announcements.campaigns.subtitle')}
                 </p>
               </div>
 
@@ -837,44 +891,44 @@ export function Announcements({ currentEmployee }: Props) {
                 <div className="flex items-center bg-[#070d1e] p-1 rounded-xl border border-[#1e2d54]">
                   <button
                     onClick={() => setCampaignFilterStatus('todos')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       campaignFilterStatus === 'todos'
                         ? 'bg-blue-600 text-white shadow-xs'
                         : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    Todas ({campaigns.length})
+                    {t('announcements.campaigns.filterAll')} ({campaigns.length})
                   </button>
                   <button
                     onClick={() => setCampaignFilterStatus('ativas')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                       campaignFilterStatus === 'ativas'
                         ? 'bg-emerald-600 text-white shadow-xs'
                         : 'text-emerald-400 hover:text-emerald-300'
                     }`}
                   >
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    Ativas ({activeCampaignsCount})
+                    {t('announcements.campaigns.filterActive')} ({activeCampaignsCount})
                   </button>
                   <button
                     onClick={() => setCampaignFilterStatus('inativas')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       campaignFilterStatus === 'inativas'
                         ? 'bg-slate-700 text-white shadow-xs'
                         : 'text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    Desativadas ({inactiveCampaignsCount})
+                    {t('announcements.campaigns.filterInactive')} ({inactiveCampaignsCount})
                   </button>
                 </div>
 
                 {isManagerOrAdmin && (
                   <button
                     onClick={() => setShowCampaignForm(true)}
-                    className="px-4 py-2 bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-pink-600/20 flex items-center gap-2"
+                    className="px-4 py-2 bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-pink-600/20 flex items-center gap-2 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
-                    Nova Campanha
+                    {t('announcements.newCampaign')}
                   </button>
                 )}
               </div>
@@ -942,9 +996,9 @@ export function Announcements({ currentEmployee }: Props) {
 
                       {/* Title & Subtitle */}
                       <div>
-                        <h3 className="text-base font-bold text-white tracking-tight">{c.title}</h3>
-                        {c.subtitle && (
-                          <p className="text-xs text-slate-300 mt-1 leading-relaxed">{c.subtitle}</p>
+                        <h3 className="text-base font-bold text-white tracking-tight">{getCampaignDisplay(c).title}</h3>
+                        {getCampaignDisplay(c).subtitle && (
+                          <p className="text-xs text-slate-300 mt-1 leading-relaxed">{getCampaignDisplay(c).subtitle}</p>
                         )}
                       </div>
 
@@ -962,25 +1016,25 @@ export function Announcements({ currentEmployee }: Props) {
                       {/* Footer Actions: Ativar / Desativar Switch */}
                       <div className="pt-3 border-t border-[#172545] flex items-center justify-between flex-wrap gap-2 text-xs">
                         <span className="text-[11px] text-slate-500">
-                          {new Date(c.created_at).toLocaleDateString('pt-BR')}
+                          {new Date(c.created_at).toLocaleDateString(locale)}
                         </span>
 
                         {isManagerOrAdmin ? (
                           <button
                             onClick={() => handleToggleCampaignActive(c.id, c.active)}
                             disabled={isToggling}
-                            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm ${
+                            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs transition-all shadow-sm cursor-pointer ${
                               c.active
                                 ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30'
                                 : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
                             }`}
                           >
                             <Power className="w-3.5 h-3.5" />
-                            <span>{c.active ? 'Campanha Ativada' : 'Ativar Campanha'}</span>
+                            <span>{c.active ? t('announcements.campaigns.btnActive') : t('announcements.campaigns.btnActivate')}</span>
                           </button>
                         ) : (
                           <span className="text-[11px] text-slate-400 font-medium">
-                            {c.active ? 'Exibição Ativa' : 'Pausada pela Gestão'}
+                            {c.active ? t('announcements.campaigns.statusActive') : t('announcements.campaigns.statusInactive')}
                           </span>
                         )}
                       </div>
@@ -1043,7 +1097,7 @@ export function Announcements({ currentEmployee }: Props) {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Pesquisar comunicados, notícias, pessoas, regras..."
+                  placeholder={t('announcements.feed.searchPlaceholder')}
                   className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
                 />
               </div>
@@ -1054,9 +1108,9 @@ export function Announcements({ currentEmployee }: Props) {
                 <select
                   value={selectedCompanyId}
                   onChange={(e) => setSelectedCompanyId(e.target.value)}
-                  className="bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500"
+                  className="bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500 cursor-pointer"
                 >
-                  <option value="todos">Todas as Lojas</option>
+                  <option value="todos">{t('announcements.feed.allCompanies')}</option>
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -1071,14 +1125,14 @@ export function Announcements({ currentEmployee }: Props) {
                 <select
                   value={selectedPriority}
                   onChange={(e) => setSelectedPriority(e.target.value)}
-                  className="bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500"
+                  className="bg-[#070d1e] border border-[#1e2d54] rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500 cursor-pointer"
                 >
-                  <option value="todos">Todas as Prioridades</option>
-                  <option value="fixados">📌 Apenas Fixados</option>
-                  <option value="urgente">🚨 Urgente / Alerta</option>
-                  <option value="alta">Alta</option>
-                  <option value="media">Média</option>
-                  <option value="baixa">Baixa</option>
+                  <option value="todos">{t('announcements.priorities.todos')}</option>
+                  <option value="fixados">📌 {t('announcements.feed.pinnedBadge')}</option>
+                  <option value="urgente">🚨 {t('announcements.priorities.urgente')}</option>
+                  <option value="alta">{t('announcements.priorities.alta')}</option>
+                  <option value="media">{t('announcements.priorities.media')}</option>
+                  <option value="baixa">{t('announcements.priorities.baixa')}</option>
                 </select>
               </div>
             </div>
@@ -1087,13 +1141,13 @@ export function Announcements({ currentEmployee }: Props) {
             <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-1">
               <button
                 onClick={() => setSelectedCategory('todos')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                   selectedCategory === 'todos'
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200'
                 }`}
               >
-                Todas Categorias
+                {t('announcements.categories.todos')}
               </button>
 
               {(
@@ -1112,14 +1166,14 @@ export function Announcements({ currentEmployee }: Props) {
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-blue-600 text-white shadow-xs'
                         : 'bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {renderCategoryIcon(cat)}
-                    <span>{categoryLabels[cat]}</span>
+                    <span>{getCategoryLabel(cat)}</span>
                   </button>
                 );
               })}
@@ -1130,14 +1184,14 @@ export function Announcements({ currentEmployee }: Props) {
           {loading ? (
             <div className="text-center py-20 text-slate-500 flex flex-col items-center gap-3">
               <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin" />
-              <span className="text-xs">Carregando feed de comunicados...</span>
+              <span className="text-xs">{t('common.loading')}</span>
             </div>
           ) : filteredItems.length === 0 ? (
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-12 text-center shadow-xl">
               <Megaphone className="w-12 h-12 text-slate-600 mx-auto mb-3 opacity-40" />
-              <p className="text-slate-300 font-semibold text-sm">Nenhum comunicado encontrado.</p>
+              <p className="text-slate-300 font-semibold text-sm">{t('announcements.feed.noAnnouncementsFound')}</p>
               <p className="text-slate-500 text-xs mt-1">
-                Tente ajustar os filtros ou publique um novo comunicado corporativo.
+                {t('announcements.feed.noAnnouncementsDesc')}
               </p>
             </div>
           ) : (
@@ -1175,7 +1229,7 @@ export function Announcements({ currentEmployee }: Props) {
                         {a.is_pinned && (
                           <span className="flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 uppercase">
                             <Pin className="w-3 h-3" />
-                            Fixado
+                            {t('announcements.feed.pinnedBadge')}
                           </span>
                         )}
 
@@ -1187,7 +1241,7 @@ export function Announcements({ currentEmployee }: Props) {
                             }`}
                           >
                             {renderCategoryIcon(a.category)}
-                            {categoryLabels[a.category] || a.category}
+                            {getCategoryLabel(a.category)}
                           </span>
                         )}
 
@@ -1197,7 +1251,7 @@ export function Announcements({ currentEmployee }: Props) {
                             priorityColors[a.priority] || priorityColors.media
                           }`}
                         >
-                          {priorityLabels[a.priority] || a.priority}
+                          {getPriorityLabel(a.priority)}
                         </span>
 
                         {/* Target Store / Department Badge */}
@@ -1367,10 +1421,10 @@ export function Announcements({ currentEmployee }: Props) {
                         onClick={() =>
                           setExpandedComments((prev) => ({ ...prev, [a.id]: !prev[a.id] }))
                         }
-                        className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-xl hover:bg-[#121f3f] transition-all"
+                        className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-xl hover:bg-[#121f3f] transition-all cursor-pointer"
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
-                        <span>{comments.length} comentário(s)</span>
+                        <span>{t('announcements.feed.commentsTitle', { count: comments.length })}</span>
                       </button>
                     </div>
 
@@ -1380,7 +1434,7 @@ export function Announcements({ currentEmployee }: Props) {
                         <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                           {comments.length === 0 ? (
                             <p className="text-xs text-slate-500 py-3 text-center">
-                              Nenhum comentário ainda. Deixe sua mensagem ou feedback!
+                              {t('announcements.feed.noComments')}
                             </p>
                           ) : (
                             comments.map((c) => {
@@ -1414,7 +1468,7 @@ export function Announcements({ currentEmployee }: Props) {
                                     </div>
                                     <div className="flex items-center gap-2">
                                       <span className="text-[10px] text-slate-500">
-                                        {new Date(c.created_at).toLocaleTimeString('pt-BR', {
+                                        {new Date(c.created_at).toLocaleTimeString(locale, {
                                           hour: '2-digit',
                                           minute: '2-digit',
                                         })}
@@ -1422,8 +1476,8 @@ export function Announcements({ currentEmployee }: Props) {
                                       {(isCommentAuthor || isManagerOrAdmin) && (
                                         <button
                                           onClick={() => handleDeleteComment(c.id)}
-                                          title="Excluir comentário"
-                                          className="opacity-0 group-hover/c:opacity-100 text-slate-500 hover:text-red-400 p-0.5 transition-opacity"
+                                          title={t('announcements.feed.deleteComment')}
+                                          className="opacity-0 group-hover/c:opacity-100 text-slate-500 hover:text-red-400 p-0.5 transition-opacity cursor-pointer"
                                         >
                                           <Trash2 className="w-3 h-3" />
                                         </button>
@@ -1441,7 +1495,7 @@ export function Announcements({ currentEmployee }: Props) {
                         <div className="flex items-center gap-2 pt-1">
                           <input
                             type="text"
-                            placeholder="Escreva um comentário ou resposta..."
+                            placeholder={t('announcements.feed.commentInputPlaceholder')}
                             value={commentInputs[a.id] || ''}
                             onChange={(e) =>
                               setCommentInputs((prev) => ({ ...prev, [a.id]: e.target.value }))
@@ -1449,14 +1503,14 @@ export function Announcements({ currentEmployee }: Props) {
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') handleAddComment(a.id);
                             }}
-                            className="flex-1 bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-blue-500 transition-all"
+                            className="flex-1 px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                           />
                           <button
                             onClick={() => handleAddComment(a.id)}
-                            className="px-3.5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl transition-all flex items-center gap-1 text-xs font-semibold shadow-md shadow-blue-600/30"
+                            className="px-3.5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl transition-all flex items-center gap-1 text-xs font-semibold shadow-md shadow-blue-600/30 cursor-pointer"
                           >
                             <Send className="w-3.5 h-3.5" />
-                            <span>Enviar</span>
+                            <span>{t('announcements.feed.sendComment')}</span>
                           </button>
                         </div>
                       </div>
@@ -1486,15 +1540,15 @@ export function Announcements({ currentEmployee }: Props) {
                   <Megaphone className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-white">Criar Novo Comunicado Oficial</h2>
+                  <h2 className="text-lg font-bold text-white">{t('announcements.form.title')}</h2>
                   <p className="text-xs text-slate-400">
-                    Defina categoria, audiência, foto do PC, formatação de texto e enquetes.
+                    {t('announcements.subtitle')}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowForm(false)}
-                className="p-1.5 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white"
+                className="p-1.5 rounded-xl hover:bg-[#142347] text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1504,7 +1558,7 @@ export function Announcements({ currentEmployee }: Props) {
               {/* Title */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Título do Comunicado *
+                  {t('announcements.form.fieldTitle')} *
                 </label>
                 <input
                   type="text"
@@ -1512,7 +1566,7 @@ export function Announcements({ currentEmployee }: Props) {
                   onChange={(e) => setTitle(e.target.value)}
                   required
                   autoFocus
-                  placeholder="Ex: Boas-vindas ao novo Gerente, Atualização de Horários..."
+                  placeholder={t('announcements.form.fieldTitlePlaceholder')}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all font-semibold"
                 />
               </div>
@@ -1521,36 +1575,36 @@ export function Announcements({ currentEmployee }: Props) {
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Categoria do Comunicado
+                    {t('announcements.form.fieldCategory')}
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as AnnouncementCategory)}
                     className="w-full bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500"
                   >
-                    <option value="geral">📢 Geral & Comunicados</option>
-                    <option value="contratacao">🤝 Contratação / Boas-Vindas</option>
-                    <option value="demissao">🚪 Desligamento / Ciclos</option>
-                    <option value="aniversario">🎂 Aniversários & Celebrações</option>
-                    <option value="regras">📜 Novas Regras & Compliance</option>
-                    <option value="novidades">📰 Novidades & Destaques</option>
-                    <option value="campanha">🌸 Campanha Institucional</option>
+                    <option value="geral">📢 {getCategoryLabel('geral')}</option>
+                    <option value="contratacao">🤝 {getCategoryLabel('contratacao')}</option>
+                    <option value="demissao">🚪 {getCategoryLabel('demissao')}</option>
+                    <option value="aniversario">🎂 {getCategoryLabel('aniversario')}</option>
+                    <option value="regras">📜 {getCategoryLabel('regras')}</option>
+                    <option value="novidades">📰 {getCategoryLabel('novidades')}</option>
+                    <option value="campanha">🌸 {getCategoryLabel('campanha')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Nível de Prioridade
+                    {t('announcements.form.fieldPriority')}
                   </label>
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as AnnouncementPriority)}
                     className="w-full bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500 font-semibold"
                   >
-                    <option value="urgente">🚨 Urgente / Alerta Máximo</option>
-                    <option value="alta">⚡ Alta Prioridade</option>
-                    <option value="media">🔹 Média Prioridade</option>
-                    <option value="baixa">☕ Baixa / Informativo</option>
+                    <option value="urgente">🚨 {getPriorityLabel('urgente')}</option>
+                    <option value="alta">⚡ {getPriorityLabel('alta')}</option>
+                    <option value="media">🔹 {getPriorityLabel('media')}</option>
+                    <option value="baixa">☕ {getPriorityLabel('baixa')}</option>
                   </select>
                 </div>
               </div>
@@ -1559,18 +1613,18 @@ export function Announcements({ currentEmployee }: Props) {
               <div className="p-3.5 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-2.5">
                 <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                   <Building2 className="w-4 h-4 text-blue-400" />
-                  Segmentação de Público (Quem vai ver este comunicado?)
+                  {t('announcements.form.fieldCompany')}
                 </span>
 
                 <div className="grid sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Loja / Unidade Alvo</label>
+                    <label className="block text-[11px] text-slate-400 mb-1">{t('announcements.feed.filterCompany')}</label>
                     <select
                       value={targetCompanyId}
                       onChange={(e) => setTargetCompanyId(e.target.value)}
                       className="w-full bg-[#0b1428] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
                     >
-                      <option value="todos">🌐 Todas as Lojas (Geral)</option>
+                      <option value="todos">🌐 {t('announcements.form.allCompanies')}</option>
                       {companies.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
@@ -1580,13 +1634,13 @@ export function Announcements({ currentEmployee }: Props) {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Departamento Alvo</label>
+                    <label className="block text-[11px] text-slate-400 mb-1">{t('common.department')}</label>
                     <select
                       value={targetDepartment}
                       onChange={(e) => setTargetDepartment(e.target.value)}
                       className="w-full bg-[#0b1428] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
                     >
-                      <option value="todos">👥 Todos os Departamentos</option>
+                      <option value="todos">👥 {t('common.all')}</option>
                       {distinctDepartments.map((dept) => (
                         <option key={dept} value={dept}>
                           {dept}
@@ -1600,12 +1654,12 @@ export function Announcements({ currentEmployee }: Props) {
               {/* Rich Text Content Editor */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Conteúdo do Comunicado (com formatação e emojis) *
+                  {t('announcements.form.fieldContent')} *
                 </label>
                 <RichTextEditor
                   value={content}
                   onChange={setContent}
-                  placeholder="Escreva a mensagem com negrito (**texto**), itálico (*texto*), sublinhado (<u>texto</u>), destaque (<mark>texto</mark>) e emojis..."
+                  placeholder={t('announcements.form.contentPlaceholder')}
                   rows={5}
                 />
               </div>
@@ -1615,7 +1669,7 @@ export function Announcements({ currentEmployee }: Props) {
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                     <FileImage className="w-4 h-4 text-blue-400" />
-                    Foto / Imagem do Comunicado
+                    {t('announcements.form.fieldImage')}
                   </span>
 
                   {/* Mode switch */}
@@ -1623,18 +1677,18 @@ export function Announcements({ currentEmployee }: Props) {
                     <button
                       type="button"
                       onClick={() => setImageMode('upload')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         imageMode === 'upload'
                           ? 'bg-blue-600 text-white'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      📁 Subir do meu PC
+                      📁 Upload
                     </button>
                     <button
                       type="button"
                       onClick={() => setImageMode('url')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         imageMode === 'url'
                           ? 'bg-blue-600 text-white'
                           : 'text-slate-400 hover:text-slate-200'
@@ -1665,11 +1719,11 @@ export function Announcements({ currentEmployee }: Props) {
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-white truncate">
-                              {announcementImageFile?.name || 'Imagem selecionada'}
+                              {announcementImageFile?.name || 'Preview'}
                             </p>
                             <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-0.5">
                               <CheckCircle2 className="w-3 h-3" />
-                              Pronto para upload direto do PC
+                              OK
                             </p>
                           </div>
                         </div>
@@ -1678,9 +1732,9 @@ export function Announcements({ currentEmployee }: Props) {
                           <button
                             type="button"
                             onClick={() => announcementFileInputRef.current?.click()}
-                            className="px-2.5 py-1.5 bg-[#121f3f] hover:bg-[#1a2c5a] text-slate-200 text-xs font-semibold rounded-lg border border-[#1e2d54] transition-all"
+                            className="px-2.5 py-1.5 bg-[#121f3f] hover:bg-[#1a2c5a] text-slate-200 text-xs font-semibold rounded-lg border border-[#1e2d54] transition-all cursor-pointer"
                           >
-                            Trocar
+                            {t('common.edit')}
                           </button>
                           <button
                             type="button"
@@ -1689,8 +1743,8 @@ export function Announcements({ currentEmployee }: Props) {
                               setAnnouncementImagePreview('');
                               if (announcementFileInputRef.current) announcementFileInputRef.current.value = '';
                             }}
-                            className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-950/40 rounded-lg transition-all"
-                            title="Remover foto"
+                            className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-950/40 rounded-lg transition-all cursor-pointer"
+                            title={t('common.delete')}
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -1703,10 +1757,10 @@ export function Announcements({ currentEmployee }: Props) {
                       >
                         <UploadCloud className="w-8 h-8 text-blue-400 mx-auto mb-2 group-hover:scale-110 transition-transform" />
                         <p className="text-xs font-bold text-slate-200">
-                          Clique aqui para selecionar uma foto do seu computador
+                          {t('announcements.form.fieldImage')}
                         </p>
                         <p className="text-[11px] text-slate-500 mt-1">
-                          PNG, JPG, JPEG, WEBP ou GIF (até 10MB)
+                          PNG, JPG, JPEG, WEBP, GIF
                         </p>
                       </div>
                     )}
@@ -1717,7 +1771,7 @@ export function Announcements({ currentEmployee }: Props) {
                       type="text"
                       value={imageUrl}
                       onChange={(e) => setImageUrl(e.target.value)}
-                      placeholder="Cole a URL da imagem: https://exemplo.com/foto.jpg"
+                      placeholder="https://..."
                       className="w-full px-3.5 py-2.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                     />
                   </div>
@@ -1729,26 +1783,26 @@ export function Announcements({ currentEmployee }: Props) {
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1">
                     <LinkIcon className="w-3.5 h-3.5 text-blue-400" />
-                    Link de Ação (URL Externa)
+                    URL / Link
                   </label>
                   <input
                     type="text"
                     value={linkUrl}
                     onChange={(e) => setLinkUrl(e.target.value)}
-                    placeholder="https://link-do-formulario-ou-manual.com"
+                    placeholder="https://..."
                     className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Texto do Botão de Ação (CTA)
+                    CTA / Label
                   </label>
                   <input
                     type="text"
                     value={linkLabel}
                     onChange={(e) => setLinkLabel(e.target.value)}
-                    placeholder="Ex: Acessar Manual, Preencher Formulário"
+                    placeholder="Link"
                     className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
@@ -1763,7 +1817,7 @@ export function Announcements({ currentEmployee }: Props) {
                     onChange={(e) => setIsPinned(e.target.checked)}
                     className="rounded border-[#1e2d54] text-blue-600 focus:ring-0"
                   />
-                  <span>📌 Fixar no topo do Mural</span>
+                  <span>📌 {t('announcements.form.fieldPin')}</span>
                 </label>
 
                 <label className="flex items-center gap-2 text-xs font-semibold text-slate-300 cursor-pointer">
@@ -1773,7 +1827,7 @@ export function Announcements({ currentEmployee }: Props) {
                     onChange={(e) => setShowOnHome(e.target.checked)}
                     className="rounded border-[#1e2d54] text-blue-600 focus:ring-0"
                   />
-                  <span>🏠 Exibir em destaque na página inicial (Home)</span>
+                  <span>🏠 {t('announcements.form.fieldHome')}</span>
                 </label>
 
                 <label className="flex items-center gap-2 text-xs font-semibold text-indigo-300 cursor-pointer">
@@ -1783,7 +1837,7 @@ export function Announcements({ currentEmployee }: Props) {
                     onChange={(e) => setIncludePoll(e.target.checked)}
                     className="rounded border-[#1e2d54] text-indigo-600 focus:ring-0"
                   />
-                  <span>📊 Anexar Enquete / Votação</span>
+                  <span>📊 {t('announcements.form.withPoll')}</span>
                 </label>
               </div>
 
@@ -1792,22 +1846,22 @@ export function Announcements({ currentEmployee }: Props) {
                 <div className="p-4 bg-indigo-950/20 border border-indigo-500/30 rounded-2xl space-y-3 animate-in fade-in duration-200">
                   <h4 className="text-xs font-bold text-indigo-300 flex items-center gap-2">
                     <BarChart3 className="w-4 h-4" />
-                    Configuração da Enquete / Votação
+                    {t('announcements.poll.badge')}
                   </h4>
 
                   <div>
-                    <label className="block text-xs text-slate-300 mb-1">Pergunta da Enquete *</label>
+                    <label className="block text-xs text-slate-300 mb-1">{t('announcements.form.pollQuestion')} *</label>
                     <input
                       type="text"
                       value={pollQuestion}
                       onChange={(e) => setPollQuestion(e.target.value)}
-                      placeholder="Ex: Qual tema você prefere para o próximo workshop?"
+                      placeholder={t('announcements.form.pollQuestion')}
                       className="w-full px-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <label className="block text-xs text-slate-300">Opções de Resposta</label>
+                    <label className="block text-xs text-slate-300">{t('announcements.form.pollOptions')}</label>
                     {pollOptions.map((opt, idx) => (
                       <div key={idx} className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-400 w-4">{idx + 1}.</span>
@@ -1819,14 +1873,14 @@ export function Announcements({ currentEmployee }: Props) {
                             updated[idx] = e.target.value;
                             setPollOptions(updated);
                           }}
-                          placeholder={`Opção ${idx + 1}`}
+                          placeholder={`${t('announcements.form.pollOptions')} ${idx + 1}`}
                           className="flex-1 px-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                         />
                         {pollOptions.length > 2 && (
                           <button
                             type="button"
                             onClick={() => setPollOptions(pollOptions.filter((_, i) => i !== idx))}
-                            className="p-1.5 text-slate-400 hover:text-red-400 rounded-lg"
+                            className="p-1.5 text-slate-400 hover:text-red-400 rounded-lg cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1837,10 +1891,10 @@ export function Announcements({ currentEmployee }: Props) {
                       <button
                         type="button"
                         onClick={() => setPollOptions([...pollOptions, `Opção ${pollOptions.length + 1}`])}
-                        className="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1 pt-1"
+                        className="text-xs text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1 pt-1 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Adicionar outra opção</span>
+                        <span>{t('announcements.form.addOption')}</span>
                       </button>
                     )}
                   </div>
@@ -1852,7 +1906,7 @@ export function Announcements({ currentEmployee }: Props) {
                       onChange={(e) => setPollMultipleChoice(e.target.checked)}
                       className="rounded border-[#1e2d54] text-indigo-600"
                     />
-                    <span>Permitir múltipla escolha (marcar mais de uma opção)</span>
+                    <span>{t('announcements.form.pollMultiple')}</span>
                   </label>
                 </div>
               )}
@@ -1862,16 +1916,16 @@ export function Announcements({ currentEmployee }: Props) {
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
-                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 text-xs font-semibold hover:bg-[#121f3f] transition-all"
+                  className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 text-xs font-semibold hover:bg-[#121f3f] transition-all cursor-pointer"
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
+                  className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  {submitting ? 'Publicando...' : 'Publicar Comunicado'}
+                  {submitting ? t('announcements.form.publishing') : t('announcements.form.btnPublish')}
                 </button>
               </div>
             </form>
@@ -1892,11 +1946,11 @@ export function Announcements({ currentEmployee }: Props) {
             <div className="flex items-center justify-between pb-3 border-b border-[#172545]">
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-pink-400" />
-                Nova Campanha Institucional & Endomarketing
+                {t('announcements.campaigns.createTitle')}
               </h2>
               <button
                 onClick={() => setShowCampaignForm(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
+                className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1905,13 +1959,13 @@ export function Announcements({ currentEmployee }: Props) {
             <form onSubmit={handleSaveCampaign} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Título da Campanha *
+                  {t('announcements.campaigns.fieldTitle')} *
                 </label>
                 <input
                   type="text"
                   value={campaignTitle}
                   onChange={(e) => setCampaignTitle(e.target.value)}
-                  placeholder="Ex: 🌸 Outubro Rosa 2026, Campanha de Vacinação..."
+                  placeholder={t('announcements.campaigns.fieldTitle')}
                   required
                   className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-500"
                 />
@@ -1919,31 +1973,31 @@ export function Announcements({ currentEmployee }: Props) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Subtítulo / Descrição da Campanha
+                  {t('announcements.campaigns.fieldSubtitle')}
                 </label>
                 <textarea
                   value={campaignSubtitle}
                   onChange={(e) => setCampaignSubtitle(e.target.value)}
                   rows={3}
-                  placeholder="Explique os objetivos, incentivos e orientações da campanha..."
+                  placeholder={t('announcements.campaigns.fieldSubtitle')}
                   className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-500 resize-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Tipo de Campanha
+                  {t('announcements.campaigns.fieldType')}
                 </label>
                 <select
                   value={campaignType}
                   onChange={(e) => setCampaignType(e.target.value as any)}
                   className="w-full bg-[#070d1e] border border-[#1e2d54] text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-pink-500"
                 >
-                  <option value="geral">Geral / Institucional</option>
+                  <option value="geral">Corporate / General</option>
                   <option value="outubro_rosa">🌸 Outubro Rosa</option>
                   <option value="novembro_azul">💙 Novembro Azul</option>
-                  <option value="treinamento">🎓 Treinamento & Qualificação</option>
-                  <option value="natal">🎄 Festas de Fim de Ano</option>
+                  <option value="treinamento">🎓 Training / LMS</option>
+                  <option value="natal">🎄 Holiday Season</option>
                 </select>
               </div>
 
@@ -1952,25 +2006,25 @@ export function Announcements({ currentEmployee }: Props) {
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-xs font-semibold text-slate-300 flex items-center gap-1">
                     <FileImage className="w-3.5 h-3.5 text-pink-400" />
-                    Banner da Campanha
+                    {t('announcements.form.fieldImage')}
                   </span>
 
                   <div className="flex items-center bg-[#0b1428] p-0.5 rounded-lg border border-[#1e2d54]">
                     <button
                       type="button"
                       onClick={() => setCampaignImageMode('upload')}
-                      className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer ${
                         campaignImageMode === 'upload'
                           ? 'bg-pink-600 text-white'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      📁 Do PC
+                      📁 Upload
                     </button>
                     <button
                       type="button"
                       onClick={() => setCampaignImageMode('url')}
-                      className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all ${
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-all cursor-pointer ${
                         campaignImageMode === 'url'
                           ? 'bg-pink-600 text-white'
                           : 'text-slate-400 hover:text-slate-200'
@@ -1999,7 +2053,7 @@ export function Announcements({ currentEmployee }: Props) {
                             className="w-12 h-12 object-cover rounded border border-white/20 shrink-0"
                           />
                           <p className="text-xs text-white truncate">
-                            {campaignBannerFile?.name || 'Banner selecionado'}
+                            {campaignBannerFile?.name || 'Preview'}
                           </p>
                         </div>
                         <button
@@ -2009,7 +2063,7 @@ export function Announcements({ currentEmployee }: Props) {
                             setCampaignBannerPreview('');
                             if (campaignFileInputRef.current) campaignFileInputRef.current.value = '';
                           }}
-                          className="p-1 text-slate-400 hover:text-red-400 rounded"
+                          className="p-1 text-slate-400 hover:text-red-400 rounded cursor-pointer"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -2021,7 +2075,7 @@ export function Announcements({ currentEmployee }: Props) {
                       >
                         <UploadCloud className="w-6 h-6 text-pink-400 mx-auto mb-1" />
                         <span className="text-xs text-slate-300 font-semibold block">
-                          Clique para escolher imagem do PC
+                          {t('announcements.form.fieldImage')}
                         </span>
                       </div>
                     )}
@@ -2031,7 +2085,7 @@ export function Announcements({ currentEmployee }: Props) {
                     type="text"
                     value={campaignBannerUrl}
                     onChange={(e) => setCampaignBannerUrl(e.target.value)}
-                    placeholder="https://exemplo.com/banner.jpg"
+                    placeholder="https://..."
                     className="w-full px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-500"
                   />
                 )}
@@ -2040,24 +2094,24 @@ export function Announcements({ currentEmployee }: Props) {
               {/* Active Toggle Switch */}
               <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-bold text-white block">Status Inicial da Campanha</span>
+                  <span className="text-xs font-bold text-white block">{t('announcements.campaigns.fieldActive')}</span>
                   <span className="text-[11px] text-slate-400">
                     {campaignIsActive
-                      ? '🟢 Ativa (será exibida no topo do Dashboard e no Mural)'
-                      : '⚪ Desativada (ficará pausada)'}
+                      ? `🟢 ${t('announcements.campaigns.statusActive')}`
+                      : `⚪ ${t('announcements.campaigns.statusInactive')}`}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCampaignIsActive(!campaignIsActive)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                     campaignIsActive
                       ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
                       : 'bg-slate-800 text-slate-400 border border-slate-700'
                   }`}
                 >
                   <Power className="w-3.5 h-3.5" />
-                  <span>{campaignIsActive ? 'Ativada' : 'Desativada'}</span>
+                  <span>{campaignIsActive ? t('announcements.campaigns.filterActive') : t('announcements.campaigns.filterInactive')}</span>
                 </button>
               </div>
 
@@ -2065,16 +2119,16 @@ export function Announcements({ currentEmployee }: Props) {
                 <button
                   type="button"
                   onClick={() => setShowCampaignForm(false)}
-                  className="px-3.5 py-2 rounded-xl border border-[#1e2d54] text-slate-400 hover:text-white text-xs font-semibold"
+                  className="px-3.5 py-2 rounded-xl border border-[#1e2d54] text-slate-400 hover:text-white text-xs font-semibold cursor-pointer"
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-pink-600/30"
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-pink-600/30 cursor-pointer"
                 >
-                  {submitting ? 'Salvando...' : 'Criar Campanha'}
+                  {submitting ? t('announcements.campaigns.creating') : t('announcements.campaigns.btnCreate')}
                 </button>
               </div>
             </form>

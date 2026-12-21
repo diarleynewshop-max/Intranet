@@ -52,6 +52,8 @@ import {
   hasPermission,
   canAccessMeetingRoom,
 } from '@/lib/permissions';
+import { useI18n } from '@/lib/i18n';
+import { getVirtualRoomDisplay } from '@/lib/translations/meetings';
 
 interface MeetingRoomsProps {
   currentEmployee: Employee | null;
@@ -83,6 +85,7 @@ export function MeetingRooms({
   initialTab,
   onClearInitialRoom,
 }: MeetingRoomsProps) {
+  const { t, locale } = useI18n();
   const [activeTab, setActiveTab] = useState<TabType>(initialTab || 'virtual');
   const [loading, setLoading] = useState(true);
 
@@ -1038,14 +1041,14 @@ export function MeetingRooms({
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-bold text-white tracking-tight">
-                  Salas de Reunião & Meet
+                  {t('meetings.title')}
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                  Órbita Conectado
+                  {t('meetings.connectedBadge')}
                 </span>
               </div>
               <p className="text-sm text-slate-400 mt-1">
-                Videoconferências corporativas, reservas físicas inteligentes, display de porta e apoio de copa/TI.
+                {t('meetings.subtitle')}
               </p>
             </div>
           </div>
@@ -1057,7 +1060,7 @@ export function MeetingRooms({
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-emerald-900/30 transition-all hover:scale-[1.02] cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              Reunião Instantânea
+              {t('meetings.actions.instantMeeting')}
             </button>
 
             <button
@@ -1065,7 +1068,7 @@ export function MeetingRooms({
               className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl shadow-lg shadow-blue-900/30 transition-all hover:scale-[1.02] cursor-pointer"
             >
               <CalendarCheck className="w-4 h-4" />
-              Reservar Sala Física
+              {t('meetings.actions.bookPhysical')}
             </button>
 
             {canManage && (
@@ -1073,18 +1076,18 @@ export function MeetingRooms({
                 <button
                   onClick={() => setShowCreateVirtualModal(true)}
                   className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 transition cursor-pointer"
-                  title="Criar nova sala virtual permanente"
+                  title="Criar sala virtual"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  + Sala Virtual
+                  {t('meetings.actions.newVirtual')}
                 </button>
                 <button
                   onClick={() => setShowCreatePhysicalModal(true)}
                   className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-xl border border-slate-700 transition cursor-pointer"
-                  title="Cadastrar nova sala física de reunião"
+                  title="Cadastrar sala física"
                 >
                   <Building2 className="w-3.5 h-3.5" />
-                  + Sala Física
+                  {t('meetings.actions.newPhysical')}
                 </button>
               </div>
             )}
@@ -1102,7 +1105,7 @@ export function MeetingRooms({
             }`}
           >
             <Video className="w-4 h-4" />
-            Salas Virtuais (Órbita Meet)
+            {t('meetings.tabs.virtual')}
             <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-xs bg-black/30 text-slate-200">
               {activeVirtualRooms.length}
             </span>
@@ -1117,7 +1120,7 @@ export function MeetingRooms({
             }`}
           >
             <Building2 className="w-4 h-4" />
-            Salas Físicas & Ocupação
+            {t('meetings.tabs.physical')}
             <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-xs bg-black/30 text-slate-200">
               {physicalRooms.length}
             </span>
@@ -1132,7 +1135,7 @@ export function MeetingRooms({
             }`}
           >
             <Calendar className="w-4 h-4" />
-            Minhas Reuniões & Convites
+            {t('meetings.tabs.myReservations')}
             {myReservations.length > 0 && (
               <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-xs bg-indigo-500/40 text-indigo-200 font-bold">
                 {myReservations.length}
@@ -1149,7 +1152,7 @@ export function MeetingRooms({
             }`}
           >
             <BarChart3 className="w-4 h-4" />
-            Métricas & Uso
+            {t('meetings.tabs.metrics')}
           </button>
         </div>
       </div>
@@ -1232,7 +1235,7 @@ export function MeetingRooms({
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Buscar sala virtual..."
+                placeholder={t('meetings.virtual.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 bg-slate-800/80 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500"
@@ -1240,14 +1243,14 @@ export function MeetingRooms({
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
-              <span className="text-xs text-slate-400 font-medium">Categoria:</span>
+              <span className="text-xs text-slate-400 font-medium">{t('meetings.virtual.categoryLabel')}</span>
               {[
-                { id: 'todos', label: 'Todas' },
-                { id: 'agenda', label: '📅 Reuniões da Agenda' },
-                { id: 'geral', label: 'Geral' },
-                { id: 'setor', label: 'Setoriais' },
-                { id: 'ti', label: 'TI & Suporte' },
-                { id: 'diretoria', label: 'Diretoria' },
+                { id: 'todos', label: t('meetings.virtual.categories.todos') },
+                { id: 'agenda', label: `📅 ${t('meetings.virtual.categories.agenda')}` },
+                { id: 'geral', label: t('meetings.virtual.categories.geral') },
+                { id: 'setor', label: t('meetings.virtual.categories.setor') },
+                { id: 'ti', label: t('meetings.virtual.categories.ti') },
+                { id: 'diretoria', label: t('meetings.virtual.categories.diretoria') },
               ].map((cat) => (
                 <button
                   key={cat.id}
@@ -1267,14 +1270,14 @@ export function MeetingRooms({
           {/* Virtual Rooms Grid */}
           {loading ? (
             <div className="py-16 text-center text-slate-400 text-sm">
-              Carregando salas virtuais...
+              {t('common.loading')}
             </div>
           ) : filteredVirtualRooms.length === 0 ? (
             <div className="py-16 text-center bg-slate-900/60 border border-slate-800 rounded-2xl p-8">
               <Video className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-white">Nenhuma sala virtual encontrada</h3>
+              <h3 className="text-base font-bold text-white">{t('meetings.virtual.emptyTitle')}</h3>
               <p className="text-sm text-slate-400 mt-1 max-w-md mx-auto">
-                Tente ajustar os filtros ou crie uma nova reunião instantânea no botão acima.
+                {t('meetings.virtual.emptyDesc')}
               </p>
             </div>
           ) : (
@@ -1283,6 +1286,7 @@ export function MeetingRooms({
                 const hasAccess = canAccessMeetingRoom(currentEmployee?.role, room.min_role_level);
                 const isRestricted = room.min_role_level && room.min_role_level !== 'todos';
                 const isCurrentActive = activeVideoRoom?.id === room.id;
+                const display = getVirtualRoomDisplay(room, t);
 
                 return (
                   <div
@@ -1319,17 +1323,17 @@ export function MeetingRooms({
                           </div>
                         ) : (
                           <span className="text-[11px] text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-800/40">
-                            Livre Acesso
+                            {t('meetings.virtual.openAccess')}
                           </span>
                         )}
                       </div>
 
                       {/* Room Info */}
                       <h3 className="text-lg font-bold text-white group-hover:text-blue-400 transition-colors">
-                        {room.name}
+                        {display.name}
                       </h3>
                       <p className="text-xs text-slate-400 mt-1 line-clamp-2 min-h-[32px]">
-                        {room.description || 'Sala corporativa virtual disponível para reuniões e alinhamentos.'}
+                        {display.desc || room.description || 'Sala corporativa virtual disponível para reuniões e alinhamentos.'}
                       </p>
                     </div>
 
@@ -1339,7 +1343,7 @@ export function MeetingRooms({
                         <button
                           onClick={() => handleCopyLink(room.slug)}
                           className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs transition border border-slate-700 cursor-pointer"
-                          title="Copiar link direto da sala"
+                          title={t('meetings.virtual.copyLink')}
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -1348,7 +1352,7 @@ export function MeetingRooms({
                           <button
                             onClick={() => handleDeleteVirtualRoom(room.id, room.name)}
                             className="p-2 bg-slate-800 hover:bg-rose-950/60 text-slate-400 hover:text-rose-300 rounded-xl text-xs transition border border-slate-700 hover:border-rose-800/50 cursor-pointer"
-                            title="Excluir sala virtual"
+                            title={t('meetings.virtual.deleteRoom')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1361,7 +1365,7 @@ export function MeetingRooms({
                           className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-900/30 transition hover:scale-[1.02] cursor-pointer"
                         >
                           <Video className="w-3.5 h-3.5" />
-                          Entrar na Reunião
+                          {t('meetings.virtual.joinMeeting')}
                         </button>
                       ) : (
                         <div
@@ -1389,13 +1393,13 @@ export function MeetingRooms({
             <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
               <div className="flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-blue-400" />
-                <span className="text-xs font-medium text-slate-300">Filial / Empresa:</span>
+                <span className="text-xs font-medium text-slate-300">{t('meetings.physical.filterCompany')}</span>
                 <select
                   value={selectedCompanyId}
                   onChange={(e) => setSelectedCompanyId(e.target.value)}
                   className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500"
                 >
-                  <option value="todos">Todas as Filiais ({physicalRooms.length} salas)</option>
+                  <option value="todos">{t('meetings.physical.allCompanies')} ({physicalRooms.length})</option>
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -1406,7 +1410,7 @@ export function MeetingRooms({
 
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-emerald-400" />
-                <span className="text-xs font-medium text-slate-300">Data de Consulta:</span>
+                <span className="text-xs font-medium text-slate-300">{t('calendar.form.fieldDate')}:</span>
                 <input
                   type="date"
                   value={selectedDate}
@@ -1421,19 +1425,19 @@ export function MeetingRooms({
               className="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-900/40 transition cursor-pointer"
             >
               <CalendarCheck className="w-3.5 h-3.5" />
-              Agendar Nova Reserva
+              {t('meetings.actions.bookPhysical')}
             </button>
           </div>
 
           {/* Physical Rooms Grid */}
           {loading ? (
             <div className="py-16 text-center text-slate-400 text-sm">
-              Carregando salas físicas...
+              {t('common.loading')}
             </div>
           ) : filteredPhysicalRooms.length === 0 ? (
             <div className="py-16 text-center bg-slate-900/60 border border-slate-800 rounded-2xl p-8">
               <Building2 className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-              <h3 className="text-base font-bold text-white">Nenhuma sala física cadastrada</h3>
+              <h3 className="text-base font-bold text-white">{t('meetings.physical.emptyTitle')}</h3>
               <p className="text-sm text-slate-400 mt-1 max-w-md mx-auto">
                 {canManage
                   ? 'Você pode cadastrar salas físicas de reunião para esta empresa clicando em "+ Sala Física".'
@@ -1464,17 +1468,17 @@ export function MeetingRooms({
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-lg font-bold text-white">{room.name}</h3>
                           <span className="px-2 py-0.5 bg-blue-500/20 text-blue-300 text-xs rounded border border-blue-500/30">
-                            Capacidade: {room.capacity} pessoas
+                            {t('meetings.physical.capacity', { count: room.capacity })}
                           </span>
                           {currentMeeting ? (
                             <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold rounded-full animate-pulse flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                              Em Reunião Agora
+                              {t('meetings.physical.occupiedNow')}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold rounded-full flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                              Livre no Momento
+                              {t('meetings.physical.availableNow')}
                             </span>
                           )}
                         </div>
@@ -1491,17 +1495,17 @@ export function MeetingRooms({
                         <button
                           onClick={() => setActiveDoorRoom(room)}
                           className="px-3 py-1.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 hover:text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
-                          title="Abrir Painel em Tela Cheia para Tablet na Porta"
+                          title={t('meetings.physical.doorDisplay')}
                         >
                           <Tablet className="w-3.5 h-3.5 text-indigo-400" />
-                          Totem Porta
+                          Totem
                         </button>
 
                         <button
                           onClick={() => handleOpenReservation(room)}
                           className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
                         >
-                          Reservar
+                          {t('meetings.physical.bookRoom')}
                         </button>
                       </div>
                     </div>
@@ -1802,7 +1806,7 @@ export function MeetingRooms({
                             className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Fazer Check-in
+                            {t('meetings.myReservations.checkIn')}
                           </button>
                         )}
 
@@ -1814,32 +1818,32 @@ export function MeetingRooms({
                             className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5"
                           >
                             <Video className="w-3.5 h-3.5" />
-                            Entrar no Meet
+                            {t('meetings.myReservations.joinHybrid')}
                           </a>
                         )}
 
                         <button
                           onClick={() => handleOpenMinutesModal(res)}
                           className="px-2.5 py-1.5 bg-blue-950/60 hover:bg-blue-900/80 text-blue-300 text-xs font-semibold rounded-xl border border-blue-800/60 transition flex items-center gap-1 cursor-pointer"
-                          title="Visualizar ou editar ATA da reunião"
+                          title={t('meetings.myReservations.editMinutes')}
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          ATA
+                          {t('meetings.myReservations.editMinutes')}
                         </button>
 
                         <button
                           onClick={() => handleCopyFormattedInvite(res)}
                           className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center gap-1 cursor-pointer"
-                          title="Copiar convite formatado"
+                          title={t('meetings.myReservations.copyFormattedInvite')}
                         >
                           <Share2 className="w-3.5 h-3.5" />
-                          Compartilhar
+                          {t('meetings.myReservations.copyFormattedInvite')}
                         </button>
 
                         <button
                           onClick={() => handleExportICS(res)}
                           className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center gap-1 cursor-pointer"
-                          title="Adicionar ao Google Agenda / Outlook"
+                          title={t('meetings.myReservations.downloadIcs')}
                         >
                           <Download className="w-3.5 h-3.5" />
                           .ICS
@@ -1850,7 +1854,7 @@ export function MeetingRooms({
                             onClick={() => handleConcludeEarly(res.id)}
                             className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded-xl transition cursor-pointer"
                           >
-                            Liberar Sala
+                            {t('meetings.myReservations.endMeeting')}
                           </button>
                         )}
 
@@ -1859,7 +1863,7 @@ export function MeetingRooms({
                             onClick={() => handleCancelReservation(res.id)}
                             className="px-3 py-1.5 bg-rose-950/60 hover:bg-rose-900 text-rose-300 text-xs font-semibold rounded-xl border border-rose-800/60 transition cursor-pointer"
                           >
-                            Cancelar
+                            {t('meetings.modals.cancel')}
                           </button>
                         )}
                       </div>
@@ -1878,45 +1882,45 @@ export function MeetingRooms({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
             <div className="bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-xs font-medium gap-1">
-                <span className="truncate">Reuniões Hoje</span>
+                <span className="truncate">{t('meetings.metrics.confirmedBookings')}</span>
                 <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 shrink-0" />
               </div>
               <div>
                 <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-2">{metrics.confirmedCount}</p>
-                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Confirmados hoje</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">{t('meetings.metrics.confirmedBookings')}</p>
               </div>
             </div>
 
             <div className="bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-xs font-medium gap-1">
-                <span className="truncate">Horas de Uso</span>
+                <span className="truncate">{t('meetings.metrics.totalHours')}</span>
                 <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
               </div>
               <div>
                 <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-2">{metrics.totalHours}h</p>
-                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Tempo total reservado</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">{t('meetings.metrics.totalHours')}</p>
               </div>
             </div>
 
             <div className="bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-xs font-medium gap-1">
-                <span className="truncate">Coffee Break</span>
+                <span className="truncate">{t('meetings.metrics.coffeeBreak')}</span>
                 <Coffee className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
               </div>
               <div>
                 <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-2">{metrics.coffeeCount}</p>
-                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Pedidos para a copa</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">{t('meetings.metrics.coffeeBreak')}</p>
               </div>
             </div>
 
             <div className="bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl p-2.5 sm:p-5 shadow-lg flex flex-col justify-between">
               <div className="flex items-center justify-between text-slate-400 text-[10px] sm:text-xs font-medium gap-1">
-                <span className="truncate">Híbridas (Meet)</span>
+                <span className="truncate">{t('meetings.metrics.hybridCount')}</span>
                 <Video className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400 shrink-0" />
               </div>
               <div>
                 <p className="text-base sm:text-2xl font-extrabold text-white mt-1 sm:mt-2">{metrics.hybridCount}</p>
-                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Link videoconferência</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">{t('meetings.metrics.hybridCount')}</p>
               </div>
             </div>
           </div>
@@ -1925,7 +1929,7 @@ export function MeetingRooms({
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
             <h3 className="text-base font-bold text-white flex items-center gap-2">
               <Building2 className="w-5 h-5 text-blue-400" />
-              Panorama Geral das Salas de Reunião
+              {t('meetings.metrics.title')}
             </h3>
 
             <div className="overflow-x-auto">
@@ -1946,13 +1950,13 @@ export function MeetingRooms({
                     return (
                       <tr key={room.id} className="hover:bg-slate-800/40">
                         <td className="p-3 font-bold text-white">{room.name}</td>
-                        <td className="p-3">{room.company?.name || 'Matriz'}</td>
-                        <td className="p-3">{room.capacity} pessoas</td>
+                        <td className="p-3">{room.company?.name || t('meetings.totem.defaultBranch')}</td>
+                        <td className="p-3">{t('meetings.physical.capacity', { count: room.capacity })}</td>
                         <td className="p-3">
                           <div className="flex gap-1 flex-wrap">
                             {(room.amenities || []).map((a) => (
                               <span key={a} className="px-1.5 py-0.5 bg-slate-800 rounded text-[10px]">
-                                {a}
+                                {t(`meetings.physical.amenities.${a}`) || a}
                               </span>
                             ))}
                           </div>
@@ -1960,11 +1964,11 @@ export function MeetingRooms({
                         <td className="p-3">
                           {currentMeeting ? (
                             <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 rounded font-semibold">
-                              Em Reunião: {currentMeeting.title}
+                              {t('meetings.physical.occupiedNow')}: {currentMeeting.title}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 rounded font-semibold">
-                              Livre
+                              {t('meetings.physical.availableNow')}
                             </span>
                           )}
                         </td>
@@ -1973,7 +1977,7 @@ export function MeetingRooms({
                             onClick={() => setActiveDoorRoom(room)}
                             className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
                           >
-                            Abrir Totem
+                            {t('meetings.physical.doorDisplay')}
                           </button>
                         </td>
                       </tr>
@@ -1998,7 +2002,7 @@ export function MeetingRooms({
               <div>
                 <h2 className="text-3xl font-extrabold tracking-tight">{activeDoorRoom.name}</h2>
                 <p className="text-sm text-slate-400 mt-1">
-                  {activeDoorRoom.company?.name || 'Matriz'} • {activeDoorRoom.location_details || 'Localização Padrão'} • Capacidade: {activeDoorRoom.capacity} pessoas
+                  {activeDoorRoom.company?.name || t('meetings.totem.defaultBranch')} • {activeDoorRoom.location_details || t('meetings.totem.defaultLocation')} • {t('meetings.physical.capacity', { count: activeDoorRoom.capacity })}
                 </p>
               </div>
             </div>
@@ -2006,10 +2010,10 @@ export function MeetingRooms({
             <div className="flex items-center gap-6">
               <div className="text-right">
                 <p className="text-3xl font-mono font-bold text-white tracking-widest">
-                  {currentTime.toLocaleTimeString('pt-BR')}
+                  {currentTime.toLocaleTimeString(locale)}
                 </p>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  {currentTime.toLocaleDateString('pt-BR', {
+                  {currentTime.toLocaleDateString(locale, {
                     weekday: 'long',
                     day: '2-digit',
                     month: 'long',
@@ -2021,7 +2025,7 @@ export function MeetingRooms({
               <button
                 onClick={() => setActiveDoorRoom(null)}
                 className="p-3 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-2xl transition cursor-pointer"
-                title="Sair do Modo Display de Porta"
+                title={t('meetings.totem.exitMode')}
               >
                 <X className="w-6 h-6" />
               </button>
@@ -2043,7 +2047,7 @@ export function MeetingRooms({
                 <div className="my-auto py-8 text-center space-y-6">
                   <div className="inline-flex items-center gap-3 px-6 py-2.5 bg-rose-500/20 border-2 border-rose-500 text-rose-300 rounded-full text-lg font-bold uppercase tracking-wider animate-pulse shadow-lg shadow-rose-900/30">
                     <span className="w-3.5 h-3.5 rounded-full bg-rose-500 animate-ping"></span>
-                    SALA OCUPADA ATÉ {endTime.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                    {t('meetings.totem.roomOccupied', { time: endTime.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
                   </div>
 
                   <div className="space-y-2">
@@ -2051,12 +2055,12 @@ export function MeetingRooms({
                       "{currentMeeting.title}"
                     </h3>
                     <p className="text-xl text-slate-300">
-                      Organizado por: <strong className="text-white">{currentMeeting.organizer?.name}</strong> • {currentMeeting.attendees_count} pessoas
+                      {t('meetings.totem.organizedBy')} <strong className="text-white">{currentMeeting.organizer?.name}</strong> • {currentMeeting.attendees_count} {t('meetings.totem.people')}
                     </p>
                   </div>
 
                   <div className="inline-block bg-slate-900/80 border border-slate-800 rounded-3xl p-6 shadow-2xl">
-                    <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Tempo Restante</p>
+                    <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">{t('meetings.totem.remainingTime')}</p>
                     <p className="text-5xl font-mono font-black text-amber-400 mt-1">
                       {remainingMin.toString().padStart(2, '0')}:{remainingSec.toString().padStart(2, '0')}
                     </p>
@@ -2067,7 +2071,7 @@ export function MeetingRooms({
                       onClick={() => handleConcludeEarly(currentMeeting.id)}
                       className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm rounded-2xl border border-slate-700 transition cursor-pointer"
                     >
-                      Encerrar Reunião / Liberar Sala Agora
+                      {t('meetings.totem.endMeetingNow')}
                     </button>
                   </div>
                 </div>
@@ -2078,18 +2082,18 @@ export function MeetingRooms({
               <div className="my-auto py-8 text-center space-y-6">
                 <div className="inline-flex items-center gap-3 px-6 py-2.5 bg-emerald-500/20 border-2 border-emerald-500 text-emerald-300 rounded-full text-lg font-bold uppercase tracking-wider shadow-lg shadow-emerald-900/30">
                   <span className="w-3.5 h-3.5 rounded-full bg-emerald-400 animate-ping"></span>
-                  SALA DISPONÍVEL AGORA
+                  {t('meetings.totem.roomFree')}
                 </div>
 
                 <div className="space-y-2">
                   <h3 className="text-4xl sm:text-5xl font-black text-white">
-                    Espaço Livre para Uso
+                    {t('meetings.totem.freeSpace')}
                   </h3>
                   {nextMeeting ? (
                     <p className="text-lg text-slate-300">
-                      Próxima reunião agendada às{' '}
+                      {t('meetings.totem.nextMeetingAt')}{' '}
                       <strong className="text-amber-400">
-                        {new Date(nextMeeting.start_time).toLocaleTimeString('pt-BR', {
+                        {new Date(nextMeeting.start_time).toLocaleTimeString(locale, {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
@@ -2098,7 +2102,7 @@ export function MeetingRooms({
                     </p>
                   ) : (
                     <p className="text-lg text-slate-400">
-                      Nenhum outro agendamento pendente para esta sala hoje.
+                      {t('meetings.totem.noMoreToday')}
                     </p>
                   )}
                 </div>
@@ -2110,7 +2114,7 @@ export function MeetingRooms({
                     className="px-8 py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base rounded-2xl shadow-xl shadow-emerald-900/40 transition hover:scale-105 cursor-pointer flex items-center gap-2"
                   >
                     <Sparkles className="w-5 h-5" />
-                    Reserva Rápida (15 min)
+                    {t('meetings.totem.quickBook15')}
                   </button>
 
                   <button
@@ -2118,7 +2122,7 @@ export function MeetingRooms({
                     className="px-8 py-4 bg-blue-600 hover:bg-blue-500 text-white font-bold text-base rounded-2xl shadow-xl shadow-blue-900/40 transition hover:scale-105 cursor-pointer flex items-center gap-2"
                   >
                     <Clock className="w-5 h-5" />
-                    Reserva Rápida (30 min)
+                    {t('meetings.totem.quickBook30')}
                   </button>
                 </div>
               </div>
@@ -2129,7 +2133,7 @@ export function MeetingRooms({
           <div className="bg-slate-900/70 border border-slate-800 rounded-3xl p-5">
             <h4 className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-3 flex items-center gap-2">
               <Calendar className="w-4 h-4 text-blue-400" />
-              Agenda do Dia nesta Sala
+              {t('meetings.totem.todaySchedule')}
             </h4>
 
             {(() => {
@@ -2142,7 +2146,7 @@ export function MeetingRooms({
               );
 
               if (todayList.length === 0) {
-                return <p className="text-xs text-slate-500">Sem reuniões programadas para hoje.</p>;
+                return <p className="text-xs text-slate-500">{t('meetings.totem.noMeetingsToday')}</p>;
               }
 
               return (
@@ -2165,12 +2169,12 @@ export function MeetingRooms({
                         }`}
                       >
                         <p className="font-mono text-amber-400 font-semibold">
-                          {new Date(res.start_time).toLocaleTimeString('pt-BR', {
+                          {new Date(res.start_time).toLocaleTimeString(locale, {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}{' '}
                           -{' '}
-                          {new Date(res.end_time).toLocaleTimeString('pt-BR', {
+                          {new Date(res.end_time).toLocaleTimeString(locale, {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
@@ -2194,7 +2198,7 @@ export function MeetingRooms({
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Video className="w-5 h-5 text-blue-400" />
-                Criar Nova Sala Virtual
+                {t('meetings.modals.newVirtual.title')}
               </h3>
               <button
                 onClick={() => setShowCreateVirtualModal(false)}
@@ -2214,12 +2218,12 @@ export function MeetingRooms({
             <form onSubmit={handleCreateVirtualRoom} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Nome da Sala *
+                  {t('meetings.modals.newVirtual.name')}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Sala Comercial & Vendas, Reunião Semanal..."
+                  placeholder={t('meetings.modals.newVirtual.namePlaceholder')}
                   value={vRoomForm.name}
                   onChange={(e) => setVRoomForm({ ...vRoomForm, name: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
@@ -2229,7 +2233,7 @@ export function MeetingRooms({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Categoria
+                    {t('meetings.modals.newVirtual.category')}
                   </label>
                   <select
                     value={vRoomForm.category}
@@ -2241,16 +2245,16 @@ export function MeetingRooms({
                     }
                     className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
                   >
-                    <option value="geral">Geral / Equipe</option>
-                    <option value="setor">Setorial</option>
-                    <option value="ti">TI & Suporte</option>
-                    <option value="diretoria">Diretoria / Confidencial</option>
+                    <option value="geral">{t('meetings.modals.newVirtual.categoryOptions.geral')}</option>
+                    <option value="setor">{t('meetings.modals.newVirtual.categoryOptions.setor')}</option>
+                    <option value="ti">{t('meetings.modals.newVirtual.categoryOptions.ti')}</option>
+                    <option value="diretoria">{t('meetings.modals.newVirtual.categoryOptions.diretoria')}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Nível de Acesso Mínimo
+                    {t('meetings.modals.newVirtual.minRole')}
                   </label>
                   <select
                     value={vRoomForm.min_role_level}
@@ -2259,21 +2263,21 @@ export function MeetingRooms({
                     }
                     className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
                   >
-                    <option value="todos">Livre para Todos</option>
-                    <option value="supervisor">Supervisor ou superior</option>
-                    <option value="gerente">Gerente ou superior</option>
-                    <option value="admin">Apenas Administrador</option>
+                    <option value="todos">{t('meetings.modals.newVirtual.roleOptions.todos')}</option>
+                    <option value="supervisor">{t('meetings.modals.newVirtual.roleOptions.supervisor')}</option>
+                    <option value="gerente">{t('meetings.modals.newVirtual.roleOptions.gerente')}</option>
+                    <option value="admin">{t('meetings.modals.newVirtual.roleOptions.admin')}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Descrição da Finalidade (Opcional)
+                  {t('meetings.modals.newVirtual.description')}
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Finalidade e orientações para os participantes..."
+                  placeholder={t('meetings.modals.newVirtual.descPlaceholder')}
                   value={vRoomForm.description}
                   onChange={(e) => setVRoomForm({ ...vRoomForm, description: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
@@ -2286,14 +2290,14 @@ export function MeetingRooms({
                   onClick={() => setShowCreateVirtualModal(false)}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
                 >
-                  Cancelar
+                  {t('meetings.modals.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-900/40 transition cursor-pointer"
                 >
-                  {submitting ? 'Salvando...' : 'Criar Sala Virtual'}
+                  {submitting ? t('meetings.modals.saving') : t('meetings.modals.newVirtual.submit')}
                 </button>
               </div>
             </form>
@@ -2308,7 +2312,7 @@ export function MeetingRooms({
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-blue-400" />
-                Cadastrar Sala Física de Reunião
+                {t('meetings.modals.newPhysical.title')}
               </h3>
               <button
                 onClick={() => setShowCreatePhysicalModal(false)}
@@ -2328,12 +2332,12 @@ export function MeetingRooms({
             <form onSubmit={handleCreatePhysicalRoom} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Nome da Sala *
+                  {t('meetings.modals.newPhysical.name')}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Sala de Reunião 01, Auditório Matriz..."
+                  placeholder={t('meetings.modals.newPhysical.namePlaceholder')}
                   value={pRoomForm.name}
                   onChange={(e) => setPRoomForm({ ...pRoomForm, name: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
@@ -2343,7 +2347,7 @@ export function MeetingRooms({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Filial / Empresa *
+                    {t('meetings.modals.newPhysical.company')}
                   </label>
                   <select
                     required
@@ -2361,7 +2365,7 @@ export function MeetingRooms({
 
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Capacidade (Pessoas)
+                    {t('meetings.modals.newPhysical.capacity')}
                   </label>
                   <input
                     type="number"
@@ -2378,11 +2382,11 @@ export function MeetingRooms({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Localização / Andar
+                  {t('meetings.modals.newPhysical.location')}
                 </label>
                 <input
                   type="text"
-                  placeholder="Ex: 2º Andar, Bloco B, ao lado da recepção"
+                  placeholder={t('meetings.modals.newPhysical.locationPlaceholder')}
                   value={pRoomForm.location_details}
                   onChange={(e) =>
                     setPRoomForm({ ...pRoomForm, location_details: e.target.value })
@@ -2393,7 +2397,7 @@ export function MeetingRooms({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-2">
-                  Equipamentos & Recursos Disponíveis
+                  {t('meetings.modals.newPhysical.amenities')}
                 </label>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   {Object.entries(AMENITY_ICONS).map(([key, item]) => {
@@ -2425,7 +2429,7 @@ export function MeetingRooms({
                           }}
                           className="rounded text-blue-600"
                         />
-                        <span>{item.label}</span>
+                        <span>{t(`meetings.physical.amenities.${key}`) || item.label}</span>
                       </label>
                     );
                   })}
@@ -2438,14 +2442,14 @@ export function MeetingRooms({
                   onClick={() => setShowCreatePhysicalModal(false)}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
                 >
-                  Cancelar
+                  {t('meetings.modals.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-900/40 transition cursor-pointer"
                 >
-                  {submitting ? 'Salvando...' : 'Cadastrar Sala'}
+                  {submitting ? t('meetings.modals.saving') : t('meetings.modals.newPhysical.submit')}
                 </button>
               </div>
             </form>
@@ -2460,7 +2464,7 @@ export function MeetingRooms({
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <CalendarCheck className="w-5 h-5 text-emerald-400" />
-                Agendar Sala de Reunião Inteligente
+                {t('meetings.modals.reservation.title')}
               </h3>
               <button
                 onClick={() => setShowReservationModal(false)}
@@ -2480,7 +2484,7 @@ export function MeetingRooms({
             <form onSubmit={handleCreateReservation} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Sala de Reunião *
+                  {t('meetings.modals.reservation.room')}
                 </label>
                 <select
                   required
@@ -2494,7 +2498,7 @@ export function MeetingRooms({
                 >
                   {physicalRooms.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name} ({r.company?.name || 'Matriz'}) — Capacidade: {r.capacity} pess.
+                      {r.name} ({r.company?.name || t('meetings.totem.defaultBranch')}) — {t('meetings.physical.capacity', { count: r.capacity })}
                     </option>
                   ))}
                 </select>
@@ -2502,12 +2506,12 @@ export function MeetingRooms({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Assunto da Reunião *
+                  {t('meetings.modals.reservation.subject')}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Alinhamento Semanal de Metas, Apresentação de Resultados..."
+                  placeholder={t('meetings.modals.reservation.subjectPlaceholder')}
                   value={resForm.title}
                   onChange={(e) => setResForm({ ...resForm, title: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
@@ -2516,7 +2520,7 @@ export function MeetingRooms({
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Data *</label>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">{t('meetings.modals.reservation.date')}</label>
                   <input
                     type="date"
                     required
@@ -2527,7 +2531,7 @@ export function MeetingRooms({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Início *</label>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">{t('meetings.modals.reservation.start')}</label>
                   <input
                     type="time"
                     required
@@ -2538,7 +2542,7 @@ export function MeetingRooms({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Término *</label>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">{t('meetings.modals.reservation.end')}</label>
                   <input
                     type="time"
                     required
@@ -2554,16 +2558,16 @@ export function MeetingRooms({
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                     <UserPlus className="w-3.5 h-3.5 text-blue-400" />
-                    Convidados Internos ({resForm.attendee_ids.length} selecionados)
+                    {t('meetings.modals.reservation.internalGuests', { count: resForm.attendee_ids.length })}
                   </label>
-                  <span className="text-[11px] text-slate-500">Notificação automática no sininho</span>
+                  <span className="text-[11px] text-slate-500">{t('meetings.modals.reservation.bellNotification')}</span>
                 </div>
 
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder="Pesquisar colega por nome ou cargo..."
+                    placeholder={t('meetings.modals.reservation.searchGuestPlaceholder')}
                     value={attendeeSearch}
                     onChange={(e) => setAttendeeSearch(e.target.value)}
                     className="w-full pl-8 pr-3 py-1.5 bg-slate-800/80 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -2604,7 +2608,7 @@ export function MeetingRooms({
                             <span className="text-slate-400 text-[10px]">({emp.role})</span>
                             {busy && (
                               <span className="text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30 px-1.5 py-0.5 rounded font-bold animate-pulse">
-                                🔴 Em reunião
+                                {t('meetings.modals.reservation.inMeeting')}
                               </span>
                             )}
                           </div>
@@ -2623,19 +2627,19 @@ export function MeetingRooms({
               <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
                 <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-indigo-400" />
-                  Visitantes Externos / Portaria (Opcional)
+                  {t('meetings.modals.reservation.externalGuests')}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <input
                     type="text"
-                    placeholder="Nome do Visitante"
+                    placeholder={t('meetings.modals.reservation.guestNamePlaceholder')}
                     value={tempGuest.name}
                     onChange={(e) => setTempGuest({ ...tempGuest, name: e.target.value })}
                     className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
                   />
                   <input
                     type="text"
-                    placeholder="Empresa / Fornecedor"
+                    placeholder={t('meetings.modals.reservation.guestCompanyPlaceholder')}
                     value={tempGuest.company}
                     onChange={(e) => setTempGuest({ ...tempGuest, company: e.target.value })}
                     className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
@@ -2643,7 +2647,7 @@ export function MeetingRooms({
                   <div className="flex gap-1.5">
                     <input
                       type="text"
-                      placeholder="CPF ou RG"
+                      placeholder={t('meetings.modals.reservation.guestDocPlaceholder')}
                       value={tempGuest.document}
                       onChange={(e) => setTempGuest({ ...tempGuest, document: e.target.value })}
                       className="flex-1 px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white"
@@ -2691,7 +2695,7 @@ export function MeetingRooms({
                     className="rounded text-blue-600"
                   />
                   <span className="font-semibold text-white">
-                    🔄 Gerar Sala de Videoconferência Híbrida (Órbita Meet) automaticamente
+                    {t('meetings.modals.reservation.hybridCall')}
                   </span>
                 </label>
 
@@ -2707,12 +2711,12 @@ export function MeetingRooms({
                       className="rounded text-amber-500"
                     />
                     <Coffee className="w-4 h-4" />
-                    Solicitar Coffee Break / Serviço de Copa
+                    {t('meetings.modals.reservation.coffeeBreak')}
                   </label>
                   {resForm.requires_coffee_break && (
                     <input
                       type="text"
-                      placeholder="Ex: Água mineral e garrafa de café para 8 pessoas às 14h"
+                      placeholder={t('meetings.modals.reservation.coffeePlaceholder')}
                       value={resForm.coffee_break_notes}
                       onChange={(e) =>
                         setResForm({ ...resForm, coffee_break_notes: e.target.value })
@@ -2734,12 +2738,12 @@ export function MeetingRooms({
                       className="rounded text-cyan-500"
                     />
                     <Laptop className="w-4 h-4" />
-                    Solicitar Apoio Técnico de TI
+                    {t('meetings.modals.reservation.itSupport')}
                   </label>
                   {resForm.requires_it_support && (
                     <input
                       type="text"
-                      placeholder="Ex: Auxílio para conexão HDMI do projetor e notebook reserva"
+                      placeholder={t('meetings.modals.reservation.itPlaceholder')}
                       value={resForm.it_support_notes}
                       onChange={(e) =>
                         setResForm({ ...resForm, it_support_notes: e.target.value })
@@ -2754,11 +2758,11 @@ export function MeetingRooms({
               <div>
                 <label className="block text-xs font-medium text-blue-300 mb-1 flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-blue-400" />
-                  ATA Prévia / Pauta da Reunião (Tópicos a Tratar)
+                  {t('meetings.modals.reservation.minutesPre')}
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Ex:&#10;1. Alinhamento das metas de vendas&#10;2. Apresentação do novo processo de compras&#10;3. Dúvidas e deliberações"
+                  placeholder={t('meetings.modals.reservation.minutesPlaceholder')}
                   value={resForm.meeting_minutes}
                   onChange={(e) => setResForm({ ...resForm, meeting_minutes: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-100 font-mono focus:outline-none focus:border-blue-500 leading-relaxed"
@@ -2767,11 +2771,11 @@ export function MeetingRooms({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Observações Gerais
+                  {t('meetings.modals.reservation.notes')}
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Informações adicionais e orientações..."
+                  placeholder={t('meetings.modals.reservation.notesPlaceholder')}
                   value={resForm.description}
                   onChange={(e) => setResForm({ ...resForm, description: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-blue-500"
@@ -2784,14 +2788,14 @@ export function MeetingRooms({
                   onClick={() => setShowReservationModal(false)}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
                 >
-                  Cancelar
+                  {t('meetings.modals.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-900/40 transition cursor-pointer"
                 >
-                  {submitting ? 'Confirmando...' : 'Confirmar Reserva & Notificar'}
+                  {submitting ? t('meetings.modals.reservation.confirming') : t('meetings.modals.reservation.submit')}
                 </button>
               </div>
             </form>
@@ -2816,10 +2820,10 @@ export function MeetingRooms({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-white">
-                    ATA da Reunião & Deliberações
+                    {t('meetings.modals.minutes.title')}
                   </h3>
                   <p className="text-xs text-slate-400">
-                    {editingMinutesReservation.title} • {new Date(editingMinutesReservation.start_time).toLocaleDateString('pt-BR')}
+                    {editingMinutesReservation.title} • {new Date(editingMinutesReservation.start_time).toLocaleDateString(locale)}
                   </p>
                 </div>
               </div>
@@ -2834,7 +2838,7 @@ export function MeetingRooms({
 
             <div className="space-y-3">
               <p className="text-xs text-slate-300">
-                Registre os pontos discutidos, decisões tomadas, plano de ação e conclusões da reunião. O texto fica acessível a todos os participantes.
+                {t('meetings.modals.minutes.instructions')}
               </p>
 
               <textarea
@@ -2851,12 +2855,12 @@ export function MeetingRooms({
                 type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(minutesText);
-                  alert('Texto da ATA copiado para a área de transferência!');
+                  alert(t('meetings.modals.minutes.copiedSuccess'));
                 }}
                 className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
-                Copiar Texto
+                {t('meetings.modals.minutes.copyText')}
               </button>
 
               <div className="flex items-center gap-2">
@@ -2865,7 +2869,7 @@ export function MeetingRooms({
                   onClick={() => setShowMinutesModal(false)}
                   className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
                 >
-                  Fechar
+                  {t('meetings.modals.close')}
                 </button>
                 <button
                   type="button"
@@ -2873,7 +2877,7 @@ export function MeetingRooms({
                   onClick={handleSaveMinutes}
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-900/40 transition cursor-pointer"
                 >
-                  {savingMinutes ? 'Salvando...' : 'Salvar ATA'}
+                  {savingMinutes ? t('meetings.modals.saving') : t('meetings.modals.minutes.submit')}
                 </button>
               </div>
             </div>

@@ -33,6 +33,7 @@ import {
   type PhysicalMeetingRoom,
   type PhysicalRoomReservation,
 } from '@/lib/supabase';
+import { useI18n } from '@/lib/i18n';
 
 interface Props {
   currentEmployee: Employee | null;
@@ -51,6 +52,7 @@ export function Chat({
   onResetInitialTarget,
   onOpenVideoRoom,
 }: Props) {
+  const { t, locale } = useI18n();
   const [groups, setGroups] = useState<ChatGroup[]>([]);
   const [allMembers, setAllMembers] = useState<ChatGroupMember[]>([]);
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -757,7 +759,7 @@ export function Chat({
             </div>
             <div>
               <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wider text-emerald-400 block">
-                Convite de Reunião Marcada
+                {t('chat.meetingCard.badge')}
               </span>
               <h4 className="text-xs sm:text-sm font-bold text-white leading-tight">
                 {m.metadata.title}
@@ -770,7 +772,7 @@ export function Chat({
           <div className="flex items-center gap-2 text-slate-300">
             <Calendar className="w-3.5 h-3.5 text-blue-400 shrink-0" />
             <span className="text-[11px] sm:text-xs">
-              {new Date(m.metadata.start_time).toLocaleDateString('pt-BR', {
+              {new Date(m.metadata.start_time).toLocaleDateString(locale, {
                 weekday: 'short',
                 day: '2-digit',
                 month: '2-digit',
@@ -782,12 +784,12 @@ export function Chat({
           <div className="flex items-center gap-2 text-amber-300 font-mono font-bold text-[11px] sm:text-xs">
             <Clock className="w-3.5 h-3.5 shrink-0" />
             <span>
-              {new Date(m.metadata.start_time).toLocaleTimeString('pt-BR', {
+              {new Date(m.metadata.start_time).toLocaleTimeString(locale, {
                 hour: '2-digit',
                 minute: '2-digit',
               })}{' '}
-              às{' '}
-              {new Date(m.metadata.end_time).toLocaleTimeString('pt-BR', {
+              {t('chat.meetingCard.at')}{' '}
+              {new Date(m.metadata.end_time).toLocaleTimeString(locale, {
                 hour: '2-digit',
                 minute: '2-digit',
               })}
@@ -805,7 +807,7 @@ export function Chat({
           <div className="bg-[#070d1e] border border-[#1e2d54] rounded-xl p-2.5 space-y-1 text-xs">
             <div className="flex items-center gap-1 font-bold text-blue-300 text-[11px]">
               <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-              <span>ATA Prévia / Pauta:</span>
+              <span>{t('chat.meetingCard.minutesLabel')}</span>
             </div>
             <p className="text-slate-300 text-[11px] whitespace-pre-wrap leading-relaxed pl-4">
               {m.metadata.meeting_minutes}
@@ -828,7 +830,7 @@ export function Chat({
               className="flex-1 py-1.5 px-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/30 transition-all cursor-pointer active:scale-95"
             >
               <Video className="w-3.5 h-3.5" />
-              Entrar no Meet
+              {t('chat.meetingCard.joinMeeting')}
             </button>
           )}
 
@@ -864,10 +866,10 @@ export function Chat({
               )
             }
             className="py-1.5 px-2.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition flex items-center gap-1 cursor-pointer active:scale-95"
-            title="Copiar convite com ATA"
+            title={t('chat.actions.copy')}
           >
             <Share2 className="w-3.5 h-3.5" />
-            Copiar
+            {t('chat.meetingCard.copyInvite')}
           </button>
         </div>
       </div>
@@ -894,10 +896,10 @@ export function Chat({
                   </div>
                   <div>
                     <h2 className="text-base font-bold text-white flex items-center gap-1.5">
-                      Chat Corporativo
+                      {t('chat.title')}
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     </h2>
-                    <p className="text-[11px] text-slate-400">Mensagens privadas e grupos</p>
+                    <p className="text-[11px] text-slate-400">{t('chat.subtitle')}</p>
                   </div>
                 </div>
 
@@ -910,7 +912,7 @@ export function Chat({
                   className="flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-semibold text-xs shadow-md shadow-blue-600/30 active:scale-95 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Novo</span>
+                  <span>{t('chat.newChat')}</span>
                 </button>
               </div>
 
@@ -921,7 +923,7 @@ export function Chat({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar colega, canal ou cargo..."
+                  placeholder={t('chat.searchPlaceholder')}
                   className="w-full pl-9 pr-8 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
                 {searchQuery && (
@@ -938,10 +940,10 @@ export function Chat({
               {/* Filtros em Chips Deslizáveis */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                 {[
-                  { id: 'all', label: 'Todos' },
-                  { id: 'direct', label: 'Diretas (1:1)' },
-                  { id: 'group', label: 'Grupos' },
-                  { id: 'busy', label: '🔴 Em Reunião' },
+                  { id: 'all', label: t('chat.tabs.all') },
+                  { id: 'direct', label: t('chat.tabs.direct') },
+                  { id: 'group', label: t('chat.tabs.group') },
+                  { id: 'busy', label: t('chat.tabs.busy') },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -964,18 +966,18 @@ export function Chat({
               {loading ? (
                 <div className="text-center text-slate-500 py-16 text-xs flex flex-col items-center gap-2">
                   <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-                  <span>Carregando conversas...</span>
+                  <span>{t('chat.messages.loadingChats')}</span>
                 </div>
               ) : filteredGroups.length === 0 ? (
                 <div className="text-center text-slate-400 py-16 px-4 text-xs space-y-3">
                   <div className="w-12 h-12 rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mx-auto">
                     <MessageSquare className="w-6 h-6 opacity-80" />
                   </div>
-                  <p className="font-semibold text-slate-300">Nenhuma conversa encontrada</p>
+                  <p className="font-semibold text-slate-300">{t('chat.messages.noChatsFound')}</p>
                   <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
                     {searchQuery
                       ? 'Tente buscar por outro termo ou limpe a pesquisa.'
-                      : 'Inicie uma conversa privada com qualquer colega ou crie um grupo.'}
+                      : t('chat.messages.noChatsDesc')}
                   </p>
                   <button
                     type="button"
@@ -986,7 +988,7 @@ export function Chat({
                     className="mt-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-xs inline-flex items-center gap-1.5 shadow-md shadow-blue-600/30"
                   >
                     <Plus className="w-4 h-4" />
-                    Iniciar Primeira Conversa
+                    {t('chat.messages.firstChatBtn')}
                   </button>
                 </div>
               ) : (
@@ -1026,14 +1028,14 @@ export function Chat({
                           busyMeeting ? (
                             <span
                               className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-rose-500 border-2 border-[#070d1e] rounded-full shadow-xs flex items-center justify-center"
-                              title="Em reunião"
+                              title={t('chat.status.inMeetingBadge')}
                             >
                               <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
                             </span>
                           ) : (
                             <span
                               className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-500 border-2 border-[#070d1e] rounded-full shadow-xs"
-                              title="Disponível"
+                              title={t('chat.status.online')}
                             />
                           )
                         )}
@@ -1046,7 +1048,7 @@ export function Chat({
                             {isDirect ? partner?.name || g.name : g.name}
                           </span>
                           <span className="text-[10px] text-slate-500 shrink-0">
-                            {new Date(g.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                            {new Date(g.created_at).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })}
                           </span>
                         </div>
 
@@ -1054,7 +1056,7 @@ export function Chat({
                           {isDirect ? (
                             busyMeeting ? (
                               <span className="text-rose-400 font-semibold truncate flex items-center gap-1 text-[11px]">
-                                🔴 Em reunião até {new Date(busyMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                🔴 {t('chat.status.inMeetingUntil', { time: new Date(busyMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
                               </span>
                             ) : (
                               <span className="truncate text-slate-400 text-[11px]">
@@ -1064,7 +1066,7 @@ export function Chat({
                           ) : (
                             <span className="flex items-center gap-1 text-slate-400 text-[11px]">
                               <Users className="w-3 h-3 text-blue-400" />
-                              Canal em Grupo
+                              {t('chat.messages.channelGroup')}
                             </span>
                           )}
                         </div>
@@ -1082,7 +1084,7 @@ export function Chat({
                 setModalMode('direct');
                 setShowNewChatModal(true);
               }}
-              aria-label="Nova Conversa"
+              aria-label={t('chat.newChat')}
               className="fixed bottom-20 right-4 z-30 w-14 h-14 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xl shadow-blue-600/40 flex items-center justify-center active:scale-90 transition-all cursor-pointer border border-blue-400/40"
             >
               <Plus className="w-7 h-7 stroke-[2.5]" />
@@ -1100,7 +1102,7 @@ export function Chat({
                   type="button"
                   onClick={() => setSelectedGroupId(null)}
                   className="p-1.5 -ml-1 rounded-xl text-blue-400 hover:bg-[#142347] active:scale-90 transition-all shrink-0 cursor-pointer"
-                  title="Voltar para a lista"
+                  title="Voltar"
                 >
                   <ChevronLeft className="w-6 h-6" />
                 </button>
@@ -1128,12 +1130,12 @@ export function Chat({
                     partnerCurrentMeeting ? (
                       <span
                         className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-rose-500 border-2 border-[#0b1428] rounded-full shadow-xs"
-                        title="Em reunião"
+                        title={t('chat.status.inMeetingBadge')}
                       />
                     ) : (
                       <span
                         className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-[#0b1428] rounded-full shadow-xs"
-                        title="Disponível"
+                        title={t('chat.status.online')}
                       />
                     )
                   )}
@@ -1151,17 +1153,17 @@ export function Chat({
                       partnerCurrentMeeting ? (
                         <span className="text-rose-400 font-semibold flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping" />
-                          Em reunião até {new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                          {t('chat.status.inMeetingUntil', { time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
                         </span>
                       ) : (
                         <span className="text-emerald-400 flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          Disponível {selectedPartner?.department && `• ${selectedPartner.department}`}
+                          {t('chat.status.online')} {selectedPartner?.department && `• ${selectedPartner.department}`}
                         </span>
                       )
                     ) : (
                       <span className="text-slate-400">
-                        {selectedGroupMembers.length} participantes
+                        {t('chat.messages.membersCount', { count: selectedGroupMembers.length })}
                       </span>
                     )}
                   </div>
@@ -1182,7 +1184,7 @@ export function Chat({
                     setShowScheduleModal(true);
                   }}
                   className="p-2 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600/30 active:scale-90 transition-all cursor-pointer"
-                  title="Agendar Reunião com ATA"
+                  title={t('chat.actions.scheduleMeetingWithMinutes')}
                 >
                   <CalendarCheck className="w-4 h-4" />
                 </button>
@@ -1192,7 +1194,7 @@ export function Chat({
                   type="button"
                   onClick={handleStartVideoCall}
                   className="p-2 rounded-xl bg-blue-600/20 text-blue-300 border border-blue-500/30 hover:bg-blue-600/30 active:scale-90 transition-all cursor-pointer"
-                  title="Iniciar Chamada Meet"
+                  title={t('chat.actions.startVideoCall')}
                 >
                   <Video className="w-4 h-4" />
                 </button>
@@ -1203,7 +1205,7 @@ export function Chat({
                     type="button"
                     onClick={(e) => handleDeleteGroup(selectedGroup.id, e)}
                     className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-950/40 active:scale-90 transition-all cursor-pointer"
-                    title="Excluir conversa"
+                    title={t('chat.actions.deleteGroup')}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -1217,8 +1219,7 @@ export function Chat({
                 <div className="flex items-center gap-1.5 min-w-0">
                   <Clock className="w-3.5 h-3.5 text-rose-400 shrink-0 animate-pulse" />
                   <span className="truncate text-[11px]">
-                    Em reunião até às{' '}
-                    <strong>{new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</strong>.
+                    {t('chat.status.inMeetingUntil', { time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
                   </span>
                 </div>
                 <button
@@ -1228,13 +1229,13 @@ export function Chat({
                     setMeetingForm((prev) => ({
                       ...prev,
                       title: `Reunião com ${selectedPartner?.name}`,
-                      start_time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                      start_time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
                     }));
                     setShowScheduleModal(true);
                   }}
                   className="text-[11px] font-bold text-rose-300 underline hover:text-white shrink-0 ml-2 cursor-pointer"
                 >
-                  Agendar
+                  {t('chat.actions.scheduleForLater')}
                 </button>
               </div>
             )}
@@ -1244,9 +1245,9 @@ export function Chat({
               {messages.length === 0 ? (
                 <div className="text-center text-slate-500 py-16 text-xs space-y-2">
                   <Sparkles className="w-8 h-8 text-blue-400/40 mx-auto" />
-                  <p className="font-medium text-slate-300">Nenhuma mensagem ainda.</p>
+                  <p className="font-medium text-slate-300">{t('chat.messages.emptyConversation')}</p>
                   <p className="text-[11px] text-slate-500">
-                    Digite uma mensagem abaixo ou agende uma reunião pelo botão acima!
+                    {t('chat.messages.emptyConversationSubtitle')}
                   </p>
                 </div>
               ) : (
@@ -1305,7 +1306,7 @@ export function Chat({
                             isMe ? 'justify-end' : 'ml-1'
                           }`}
                         >
-                          {new Date(m.created_at).toLocaleTimeString('pt-BR', {
+                          {new Date(m.created_at).toLocaleTimeString(locale, {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
@@ -1346,7 +1347,7 @@ export function Chat({
                 type="text"
                 value={newMessage}
                 onChange={(e) => setNewMessage(e.target.value)}
-                placeholder="Mensagem..."
+                placeholder={t('chat.messages.mobileInputPlaceholder')}
                 className="flex-1 px-3.5 py-2 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500 shadow-inner"
               />
               <button
@@ -1371,15 +1372,15 @@ export function Chat({
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
                 <MessageSquare className="w-7 h-7 text-blue-400" />
-                Chat Corporativo
+                {t('chat.title')}
               </h1>
               <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Ao Vivo
+                {t('meetings.virtual.liveBadge')}
               </span>
             </div>
             <p className="text-slate-400 text-sm mt-1">
-              Mensagens privadas, canais de equipe, agendamento de reuniões com ATA prévia e status de presença.
+              {t('chat.desktopSubtitle')}
             </p>
           </div>
 
@@ -1391,7 +1392,7 @@ export function Chat({
             className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium text-sm shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Nova Conversa / Grupo
+            {t('chat.newChatOrGroup')}
           </button>
         </div>
 
@@ -1408,7 +1409,7 @@ export function Chat({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar conversa ou colega..."
+                  placeholder={t('chat.searchChatPlaceholder')}
                   className="w-full pl-9 pr-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
                 />
                 {searchQuery && (
@@ -1424,10 +1425,10 @@ export function Chat({
               {/* Filter Tabs */}
               <div className="flex items-center gap-1 bg-[#0b1428] p-1 rounded-xl border border-[#1e2d54]">
                 {[
-                  { id: 'all', label: 'Todos' },
-                  { id: 'direct', label: 'Diretas' },
-                  { id: 'group', label: 'Grupos' },
-                  { id: 'busy', label: '🔴 Reunião' },
+                  { id: 'all', label: t('chat.tabs.all') },
+                  { id: 'direct', label: t('chat.tabs.direct') },
+                  { id: 'group', label: t('chat.tabs.group') },
+                  { id: 'busy', label: t('chat.tabs.busy') },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -1448,11 +1449,11 @@ export function Chat({
             <div className="flex-1 overflow-y-auto divide-y divide-[#172545]/60 p-2 space-y-1">
               {loading ? (
                 <div className="text-center text-slate-500 py-12 text-xs">
-                  Carregando conversas...
+                  {t('chat.messages.loadingChats')}
                 </div>
               ) : filteredGroups.length === 0 ? (
                 <div className="text-center text-slate-500 py-12 text-xs">
-                  Nenhuma conversa encontrada.
+                  {t('chat.messages.noChatsFound')}
                 </div>
               ) : (
                 filteredGroups.map((g) => {
@@ -1496,12 +1497,12 @@ export function Chat({
                           busyMeeting ? (
                             <span
                               className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-rose-500 border-2 border-[#0b1428] rounded-full shadow-xs"
-                              title={`Em reunião até ${new Date(busyMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
+                              title={t('chat.status.inMeetingUntil', { time: new Date(busyMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
                             />
                           ) : (
                             <span
                               className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-[#0b1428] rounded-full shadow-xs"
-                              title="Disponível"
+                              title={t('chat.status.online')}
                             />
                           )
                         )}
@@ -1523,17 +1524,17 @@ export function Chat({
                           {isDirect ? (
                             busyMeeting ? (
                               <span className="text-rose-400 font-semibold truncate flex items-center gap-1">
-                                🔴 Em reunião até {new Date(busyMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                                🔴 {t('chat.status.inMeetingUntil', { time: new Date(busyMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
                               </span>
                             ) : (
                               <span className="truncate">
-                                {partner?.position || partner?.department || 'Colaborador'}
+                                {partner?.position || partner?.department || t('chat.status.online')}
                               </span>
                             )
                           ) : (
                             <span className="flex items-center gap-1 text-slate-400">
                               <Users className="w-3.5 h-3.5 text-blue-400" />
-                              Canal de Grupo
+                              {t('chat.messages.channelGroup')}
                             </span>
                           )}
                         </div>
@@ -1542,7 +1543,7 @@ export function Chat({
                       {/* Delete button */}
                       <button
                         onClick={(e) => handleDeleteGroup(g.id, e)}
-                        title="Excluir conversa"
+                        title={t('chat.actions.deleteGroup')}
                         className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-all shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1561,9 +1562,9 @@ export function Chat({
                 <div className="w-16 h-16 rounded-3xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-4 shadow-lg">
                   <MessageSquare className="w-8 h-8 opacity-80" />
                 </div>
-                <h3 className="text-base font-bold text-white mb-1">Seu Chat Corporativo Órbita</h3>
+                <h3 className="text-base font-bold text-white mb-1">{t('chat.messages.welcomeTitle')}</h3>
                 <p className="text-xs text-slate-400 max-w-sm leading-relaxed">
-                  Selecione uma conversa ao lado, inicie um bate-papo privado ou marque reuniões com ATA prévia.
+                  {t('chat.messages.welcomeSubtitle')}
                 </p>
                 <button
                   onClick={() => {
@@ -1573,7 +1574,7 @@ export function Chat({
                   className="mt-5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  Nova Mensagem Direta
+                  {t('chat.messages.newDirectBtn')}
                 </button>
               </div>
             ) : (
@@ -1604,12 +1605,12 @@ export function Chat({
                         partnerCurrentMeeting ? (
                           <span
                             className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-rose-500 border-2 border-[#070d1e] rounded-full shadow-xs"
-                            title="Em reunião"
+                            title={t('chat.status.inMeetingBadge')}
                           />
                         ) : (
                           <span
                             className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 border-2 border-[#070d1e] rounded-full shadow-xs"
-                            title="Disponível"
+                            title={t('chat.status.online')}
                           />
                         )
                       )}
@@ -1626,11 +1627,11 @@ export function Chat({
                           partnerCurrentMeeting ? (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 shrink-0 flex items-center gap-1 animate-pulse">
                               <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-                              Em Reunião até {new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                              {t('chat.status.inMeetingUntil', { time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}
                             </span>
                           ) : (
                             <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 shrink-0">
-                              Disponível
+                              {t('chat.status.online')}
                             </span>
                           )
                         )}
@@ -1654,7 +1655,7 @@ export function Chat({
                         ) : (
                           <span className="flex items-center gap-1 text-slate-400">
                             <Users className="w-3.5 h-3.5 text-blue-400" />
-                            {selectedGroupMembers.length} membro(s) no canal
+                            {t('chat.messages.membersCount', { count: selectedGroupMembers.length })}
                           </span>
                         )}
                       </div>
@@ -1673,26 +1674,26 @@ export function Chat({
                         setShowScheduleModal(true);
                       }}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 hover:text-emerald-200 border border-emerald-500/40 rounded-xl text-xs font-semibold transition-all shadow-sm active:scale-95 cursor-pointer"
-                      title="Marcar reunião com data, hora e ATA prévia"
+                      title={t('chat.actions.scheduleMeetingWithMinutes')}
                     >
                       <CalendarCheck className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Marcar Reunião</span>
+                      <span>{t('chat.actions.scheduleMeeting')}</span>
                     </button>
 
                     {/* Video Call Instant Button */}
                     <button
                       onClick={handleStartVideoCall}
-                      title="Iniciar chamada de vídeo instantânea no Órbita Meet"
+                      title={t('chat.actions.startVideoCall')}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 hover:text-blue-200 border border-blue-500/40 rounded-xl text-xs font-semibold transition-all shadow-sm active:scale-95 cursor-pointer"
                     >
                       <Video className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Meet Rápido</span>
+                      <span>{t('chat.actions.quickMeet')}</span>
                     </button>
 
                     {/* Delete button */}
                     <button
                       onClick={(e) => handleDeleteGroup(selectedGroup.id, e)}
-                      title="Excluir conversa"
+                      title={t('chat.actions.deleteGroup')}
                       className="p-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1706,8 +1707,7 @@ export function Chat({
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-rose-400 shrink-0 animate-pulse" />
                       <span>
-                        <strong>{selectedPartner?.name}</strong> está em reunião ("{partnerCurrentMeeting.title}") até às{' '}
-                        <strong>{new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</strong>.
+                        <strong>{selectedPartner?.name}</strong> {t('chat.status.inMeetingUntil', { time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })} ("{partnerCurrentMeeting.title}").
                       </span>
                     </div>
                     <button
@@ -1716,13 +1716,13 @@ export function Chat({
                         setMeetingForm((prev) => ({
                           ...prev,
                           title: `Reunião com ${selectedPartner?.name}`,
-                          start_time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                          start_time: new Date(partnerCurrentMeeting.end_time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
                         }));
                         setShowScheduleModal(true);
                       }}
                       className="text-[11px] font-bold underline hover:text-white cursor-pointer ml-2"
                     >
-                      Agendar para depois
+                      {t('chat.actions.scheduleForLater')}
                     </button>
                   </div>
                 )}
@@ -1732,9 +1732,9 @@ export function Chat({
                   {messages.length === 0 ? (
                     <div className="text-center text-slate-500 py-16 text-xs space-y-2">
                       <Sparkles className="w-8 h-8 text-blue-400/40 mx-auto" />
-                      <p className="font-medium text-slate-400">Nenhuma mensagem enviada ainda.</p>
+                      <p className="font-medium text-slate-400">{t('chat.messages.emptyConversation')}</p>
                       <p className="text-[11px] text-slate-500">
-                        Envie uma mensagem ou agende uma reunião pelo botão acima!
+                        {t('chat.messages.emptyConversationSubtitle')}
                       </p>
                     </div>
                   ) : (
@@ -1793,7 +1793,7 @@ export function Chat({
                                 isMe ? 'justify-end' : 'ml-1'
                               }`}
                             >
-                              {new Date(m.created_at).toLocaleTimeString('pt-BR', {
+                              {new Date(m.created_at).toLocaleTimeString(locale, {
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })}
@@ -1810,7 +1810,7 @@ export function Chat({
                 {/* Quick Emojis Bar Desktop */}
                 <div className="px-4 py-1.5 bg-[#070d1e] border-t border-[#172545] flex items-center gap-1.5 overflow-x-auto">
                   <span className="text-[11px] text-slate-500 font-medium mr-1 shrink-0 flex items-center gap-1">
-                    <Smile className="w-3.5 h-3.5 text-blue-400" /> Reações rápidas:
+                    <Smile className="w-3.5 h-3.5 text-blue-400" /> {t('chat.actions.quickReactions')}
                   </span>
                   {QUICK_EMOJIS.map((emoji) => (
                     <button
@@ -1833,7 +1833,7 @@ export function Chat({
                     type="text"
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder="Escreva sua mensagem... (Pressione Enter para enviar)"
+                    placeholder={t('chat.messages.inputPlaceholder')}
                     className="flex-1 px-4 py-2.5 rounded-xl bg-[#0b1428] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500 transition-all shadow-inner"
                   />
                   <button
@@ -1842,7 +1842,7 @@ export function Chat({
                     className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-blue-600/30 transition-all disabled:opacity-40 flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    Enviar
+                    {t('chat.messages.sendBtn')}
                   </button>
                 </form>
               </>
@@ -1871,9 +1871,9 @@ export function Chat({
                   <CalendarCheck className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-white">Marcar Reunião & ATA</h3>
+                  <h3 className="text-sm sm:text-base font-bold text-white">{t('chat.modalSchedule.title')}</h3>
                   <p className="text-[11px] sm:text-xs text-slate-400">
-                    Sincroniza na agenda e envia o convite no chat
+                    {t('chat.modalSchedule.subtitle')}
                   </p>
                 </div>
               </div>
@@ -1895,21 +1895,21 @@ export function Chat({
             <form onSubmit={handleScheduleMeeting} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Assunto da Reunião *
+                  {t('chat.modalSchedule.fieldTitle')}
                 </label>
                 <input
                   type="text"
                   required
                   value={meetingForm.title}
                   onChange={(e) => setMeetingForm({ ...meetingForm, title: e.target.value })}
-                  placeholder="Ex: Alinhamento de Metas, Apresentação de Resultados..."
+                  placeholder={t('chat.modalSchedule.fieldTitlePlaceholder')}
                   className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Data *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">{t('chat.modalSchedule.fieldDate')}</label>
                   <input
                     type="date"
                     required
@@ -1919,7 +1919,7 @@ export function Chat({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Início *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">{t('chat.modalSchedule.fieldStartTime')}</label>
                   <input
                     type="time"
                     required
@@ -1929,7 +1929,7 @@ export function Chat({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Fim *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">{t('chat.modalSchedule.fieldEndTime')}</label>
                   <input
                     type="time"
                     required
@@ -1942,17 +1942,17 @@ export function Chat({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Local / Tipo de Reunião
+                  {t('chat.modalSchedule.fieldRoom')}
                 </label>
                 <select
                   value={meetingForm.room_id}
                   onChange={(e) => setMeetingForm({ ...meetingForm, room_id: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"
                 >
-                  <option value="virtual">🌐 Vídeo Chamada Online (Órbita Meet / Jitsi)</option>
+                  <option value="virtual">{t('chat.modalSchedule.virtualRoomOption')}</option>
                   {physicalRooms.map((r) => (
                     <option key={r.id} value={r.id}>
-                      🏢 {r.name} ({r.company?.name || 'Matriz'}) — Cap: {r.capacity} pess.
+                      🏢 {r.name} ({r.company?.name || 'Matriz'}) — Cap: {r.capacity}
                     </option>
                   ))}
                 </select>
@@ -1962,20 +1962,20 @@ export function Chat({
               <div>
                 <label className="block text-xs font-semibold text-blue-300 mb-1 flex items-center gap-1.5">
                   <FileText className="w-3.5 h-3.5 text-blue-400" />
-                  ATA Prévia / Pauta da Reunião (Tópicos a Tratar)
+                  {t('chat.modalSchedule.fieldMinutes')}
                 </label>
                 <textarea
                   rows={3}
                   value={meetingForm.meeting_minutes}
                   onChange={(e) => setMeetingForm({ ...meetingForm, meeting_minutes: e.target.value })}
-                  placeholder="Ex:&#10;1. Revisão das metas da semana&#10;2. Apresentação do cronograma de TI&#10;3. Decisão sobre novas contratações"
+                  placeholder={t('chat.modalSchedule.fieldMinutesPlaceholder')}
                   className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 leading-relaxed font-mono"
                 />
               </div>
 
               {/* Informações dos Participantes */}
               <div className="bg-[#070d1e] border border-[#1e2d54] rounded-xl p-2.5 space-y-1 text-xs">
-                <span className="text-slate-400 font-semibold text-[11px]">Participantes convidados:</span>
+                <span className="text-slate-400 font-semibold text-[11px]">{t('chat.modalSchedule.invitedParticipants')}</span>
                 <div className="flex flex-wrap gap-1 pt-0.5">
                   {selectedGroupMembers.map((m) => {
                     const emp = employees.find((e) => e.id === m.employee_id);
@@ -1984,7 +1984,7 @@ export function Chat({
                         key={m.id}
                         className="px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/20 text-[10px] font-medium"
                       >
-                        {emp?.name || 'Colaborador'}
+                        {emp?.name || t('chat.status.online')}
                       </span>
                     );
                   })}
@@ -1997,7 +1997,7 @@ export function Chat({
                   onClick={() => setShowScheduleModal(false)}
                   className="px-4 py-2 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer"
                 >
-                  Cancelar
+                  {t('chat.modalSchedule.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -2005,7 +2005,7 @@ export function Chat({
                   className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                 >
                   <CalendarCheck className="w-4 h-4" />
-                  {meetingSubmitting ? 'Agendando...' : 'Confirmar & Enviar Convite'}
+                  {meetingSubmitting ? t('chat.modalSchedule.scheduling') : t('chat.modalSchedule.btnSchedule')}
                 </button>
               </div>
             </form>
@@ -2026,7 +2026,7 @@ export function Chat({
             <div className="flex items-center justify-between">
               <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-blue-400" />
-                Iniciar Comunicação
+                {t('chat.modalNew.title')}
               </h2>
               <button
                 onClick={() => setShowNewChatModal(false)}
@@ -2047,7 +2047,7 @@ export function Chat({
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
-                Conversa Direta (1:1)
+                {t('chat.modalNew.modeDirect')}
               </button>
               <button
                 onClick={() => setModalMode('group')}
@@ -2058,7 +2058,7 @@ export function Chat({
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                Criar Grupo / Canal
+                {t('chat.modalNew.modeGroup')}
               </button>
             </div>
 
@@ -2066,7 +2066,7 @@ export function Chat({
             {modalMode === 'direct' ? (
               <div className="space-y-3">
                 <p className="text-xs text-slate-400">
-                  Selecione um colega de trabalho para iniciar uma conversa privada individual:
+                  {t('chat.modalNew.selectColleaguePrompt')}
                 </p>
 
                 <div className="relative">
@@ -2075,7 +2075,7 @@ export function Chat({
                     type="text"
                     value={contactSearch}
                     onChange={(e) => setContactSearch(e.target.value)}
-                    placeholder="Pesquisar por nome, cargo ou departamento..."
+                    placeholder={t('chat.modalNew.searchPlaceholder')}
                     className="w-full pl-9 pr-3 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 transition-all"
                   />
                 </div>
@@ -2083,7 +2083,7 @@ export function Chat({
                 <div className="max-h-60 overflow-y-auto space-y-1.5 rounded-xl border border-[#1e2d54] bg-[#070d1e] p-2">
                   {filteredContacts.length === 0 ? (
                     <p className="text-center text-slate-500 py-6 text-xs">
-                      Nenhum colega encontrado com esse nome.
+                      {t('chat.modalNew.noColleagueFound')}
                     </p>
                   ) : (
                     filteredContacts.map((emp) => {
@@ -2127,11 +2127,11 @@ export function Chat({
 
                           {busy ? (
                             <span className="text-[10px] text-rose-400 font-bold px-2 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/20 shrink-0">
-                              Em reunião
+                              {t('chat.status.inMeetingBadge')}
                             </span>
                           ) : (
                             <span className="text-[11px] text-blue-400 font-semibold px-2.5 py-1 rounded-lg bg-blue-600/10 border border-blue-500/20 group-hover:bg-blue-600 group-hover:text-white transition-all shrink-0">
-                              Conversar
+                              {t('chat.modalNew.startChatBtn')}
                             </span>
                           )}
                         </div>
@@ -2145,21 +2145,21 @@ export function Chat({
               <form onSubmit={handleCreateGroup} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Nome do Grupo / Canal
+                    {t('chat.modalNew.groupNameLabel')}
                   </label>
                   <input
                     type="text"
                     value={groupName}
                     onChange={(e) => setGroupName(e.target.value)}
                     required
-                    placeholder="Ex: Equipe de Vendas Matriz, Gestores, Projetos TI"
+                    placeholder={t('chat.modalNew.groupNamePlaceholder')}
                     className="w-full px-4 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-100 rounded-xl placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500 transition-all"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Participantes ({selectedMembers.length} selecionados)
+                    {t('chat.modalNew.selectMembersLabel', { count: selectedMembers.length })}
                   </label>
                   <div className="max-h-48 overflow-y-auto rounded-xl border border-[#1e2d54] bg-[#070d1e] divide-y divide-[#172545] p-1">
                     {employees
@@ -2205,14 +2205,14 @@ export function Chat({
                     onClick={() => setShowNewChatModal(false)}
                     className="px-4 py-2 rounded-xl border border-[#1e2d54] text-slate-300 text-xs font-medium hover:bg-[#121f3f] transition-all cursor-pointer"
                   >
-                    Cancelar
+                    {t('chat.modalNew.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={submitting || !groupName.trim() || selectedMembers.length === 0}
                     className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50 cursor-pointer"
                   >
-                    {submitting ? 'Criando...' : 'Criar Grupo'}
+                    {submitting ? t('chat.modalNew.creating') : t('chat.modalNew.btnCreateGroup')}
                   </button>
                 </div>
               </form>

@@ -1,4 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { announcementsTranslations } from './translations/announcements';
+import { calendarTranslations } from './translations/calendar';
+import { meetingsTranslations } from './translations/meetings';
+import { chatTranslations } from './translations/chat';
+import { trainingsTranslations } from './translations/trainings';
+import { popsTranslations } from './translations/pops';
+import { benefitsTranslations } from './translations/benefits';
+import { itTranslations } from './translations/it';
+import { dpTranslations } from './translations/dp';
 
 export type SupportedLanguage = 'pt' | 'en' | 'zh';
 
@@ -377,6 +386,15 @@ export const translations = {
       noBirthdaysToday: 'Nenhum aniversariante hoje.',
       birthdayTodayBadge: 'Hoje!',
     },
+    announcements: announcementsTranslations.pt,
+    calendar: calendarTranslations.pt,
+    meetings: meetingsTranslations.pt,
+    chat: chatTranslations.pt,
+    trainings: trainingsTranslations.pt,
+    pops: popsTranslations.pt,
+    benefits: benefitsTranslations.pt,
+    it: itTranslations.pt,
+    dp: dpTranslations.pt,
   },
 
   en: {
@@ -716,6 +734,15 @@ export const translations = {
       noBirthdaysToday: 'No birthdays today.',
       birthdayTodayBadge: 'Today!',
     },
+    announcements: announcementsTranslations.en,
+    calendar: calendarTranslations.en,
+    meetings: meetingsTranslations.en,
+    chat: chatTranslations.en,
+    trainings: trainingsTranslations.en,
+    pops: popsTranslations.en,
+    benefits: benefitsTranslations.en,
+    it: itTranslations.en,
+    dp: dpTranslations.en,
   },
 
   zh: {
@@ -1055,6 +1082,15 @@ export const translations = {
       noBirthdaysToday: '今日暂无过生日的员工。',
       birthdayTodayBadge: '今日生辰！',
     },
+    announcements: announcementsTranslations.zh,
+    calendar: calendarTranslations.zh,
+    meetings: meetingsTranslations.zh,
+    chat: chatTranslations.zh,
+    trainings: trainingsTranslations.zh,
+    pops: popsTranslations.zh,
+    benefits: benefitsTranslations.zh,
+    it: itTranslations.zh,
+    dp: dpTranslations.zh,
   },
 } as const;
 
@@ -1062,6 +1098,7 @@ export type TranslationKeys = typeof translations.pt;
 
 interface I18nContextType {
   language: SupportedLanguage;
+  locale: string;
   setLanguage: (lang: SupportedLanguage) => void;
   currentOption: LanguageOption;
   languages: LanguageOption[];
@@ -1180,6 +1217,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const contextValue = useMemo(
     () => ({
       language,
+      locale: currentOption.htmlLang,
       setLanguage,
       currentOption,
       languages: SUPPORTED_LANGUAGES,

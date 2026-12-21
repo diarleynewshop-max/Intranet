@@ -35,6 +35,7 @@ import {
   type DpVacationRequest,
   type MedicalCertificate,
 } from '@/lib/supabase';
+import { useI18n } from '@/lib/i18n';
 
 interface Props {
   currentEmployee: Employee | null;
@@ -73,10 +74,10 @@ function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
 
 const WEEK_DAYS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 
-function formatDateString(dateKey: string): string {
+function formatDateString(dateKey: string, loc = 'pt-BR'): string {
   const [year, month, day] = dateKey.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  return date.toLocaleDateString('pt-BR', {
+  return date.toLocaleDateString(loc, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -84,9 +85,9 @@ function formatDateString(dateKey: string): string {
   });
 }
 
-function formatTimeString(isoString: string): string {
+function formatTimeString(isoString: string, loc = 'pt-BR'): string {
   const date = new Date(isoString);
-  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
 }
 
 function formatDuration(startTime: string, endTime?: string | null): string {
@@ -100,10 +101,10 @@ function formatDuration(startTime: string, endTime?: string | null): string {
   return remainMins > 0 ? `${hours}h ${remainMins}min` : `${hours}h`;
 }
 
-function formatDayHeader(dateKey: string): string {
+function formatDayHeader(dateKey: string, loc = 'pt-BR'): string {
   const [year, month, day] = dateKey.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  return date.toLocaleDateString('pt-BR', {
+  return date.toLocaleDateString(loc, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -123,6 +124,12 @@ export function Calendar({
   initialSelectedEventId,
   onOpenVideoRoom,
 }: Props) {
+  const { t, locale } = useI18n();
+  const weekDays = useMemo(() => {
+    const list = t('calendar.weekDays');
+    return Array.isArray(list) ? (list as string[]) : WEEK_DAYS;
+  }, [t]);
+
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [vacations, setVacations] = useState<DpVacationRequest[]>([]);
   const [medicalCerts, setMedicalCerts] = useState<MedicalCertificate[]>([]);
@@ -264,7 +271,7 @@ export function Calendar({
         setGoogleEmail(data.google_email || null);
         if (isExpired) {
           setSyncMessage({
-            text: 'A autorização do Google Agenda expirou. Clique em Reconectar para renovar.',
+            text: t('calendar.googleSync.expired'),
             type: 'info',
           });
         }
@@ -1065,9 +1072,9 @@ export function Calendar({
               <CalendarDays className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white tracking-tight">Agenda Corporativa</h1>
+              <h1 className="text-2xl font-bold text-white tracking-tight">{t('calendar.title')}</h1>
               <p className="text-slate-400 text-xs mt-0.5">
-                Eventos corporativos, reuniões, férias de equipe e atestados integrados em um só lugar.
+                {t('calendar.subtitle')}
               </p>
             </div>
           </div>
@@ -1084,7 +1091,7 @@ export function Calendar({
                   : 'text-slate-400 hover:text-white hover:bg-[#121f3f]'
               }`}
             >
-              Mês (Grade)
+              {t('calendar.viewModes.month')}
             </button>
             <button
               onClick={() => setViewMode('list')}
@@ -1094,7 +1101,7 @@ export function Calendar({
                   : 'text-slate-400 hover:text-white hover:bg-[#121f3f]'
               }`}
             >
-              <span>Lista</span>
+              <span>{t('calendar.viewModes.list')}</span>
               {events.filter((e) =>
                 (attendeesMap[e.id] || []).some(
                   (a) => a.employee_id === currentEmployee?.id && a.status === 'pending'
@@ -1126,7 +1133,7 @@ export function Calendar({
             className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-semibold text-xs shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Criar Evento
+            {t('calendar.btnCreate')}
           </button>
         </div>
       </div>
@@ -1135,7 +1142,7 @@ export function Calendar({
       <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-3 shadow-xl flex items-center gap-2 overflow-x-auto">
         <span className="text-xs text-slate-400 font-semibold flex items-center gap-1.5 px-2 shrink-0">
           <Filter className="w-3.5 h-3.5 text-blue-400" />
-          Filtrar Agenda:
+          {t('calendar.filters.title')}
         </span>
         <button
           type="button"
@@ -1147,7 +1154,7 @@ export function Calendar({
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          Todos ({events.length + vacations.length + medicalCerts.length})
+          {t('calendar.filters.all')} ({events.length + vacations.length + medicalCerts.length})
         </button>
         <button
           type="button"
@@ -1159,7 +1166,7 @@ export function Calendar({
           }`}
         >
           <Video className="w-3.5 h-3.5 text-indigo-400" />
-          Reuniões & Eventos ({events.length})
+          {t('calendar.filters.meeting')} ({events.length})
         </button>
         <button
           type="button"
@@ -1171,7 +1178,7 @@ export function Calendar({
           }`}
         >
           <Palmtree className="w-3.5 h-3.5 text-emerald-400" />
-          Férias de Colaboradores ({vacations.length})
+          {t('calendar.filters.vacation')} ({vacations.length})
         </button>
         <button
           type="button"
@@ -1183,7 +1190,7 @@ export function Calendar({
           }`}
         >
           <HeartPulse className="w-3.5 h-3.5 text-rose-400" />
-          Atestados Médicos ({medicalCerts.length})
+          {t('calendar.filters.medical')} ({medicalCerts.length})
         </button>
       </div>
 
@@ -1222,31 +1229,31 @@ export function Calendar({
             onClick={handleGoToday}
             className="px-3 py-1.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-200 rounded-xl text-xs font-semibold transition-all cursor-pointer"
           >
-            Hoje
+            {t('calendar.nav.today')}
           </button>
           <div className="flex items-center gap-1">
             <button
               onClick={handlePrevMonth}
               className="p-1.5 hover:bg-[#121f3f] rounded-xl text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Mês Anterior"
+              title={t('calendar.nav.prevMonthTooltip')}
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
             <button
               onClick={handleNextMonth}
               className="p-1.5 hover:bg-[#121f3f] rounded-xl text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Próximo Mês"
+              title={t('calendar.nav.nextMonthTooltip')}
             >
               <ChevronRight className="w-5 h-5" />
             </button>
           </div>
           <h2 className="text-lg font-bold text-white tracking-wide ml-2 capitalize">
-            {currentDate.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
+            {currentDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
           </h2>
         </div>
 
         <div className="text-xs text-slate-400 font-medium hidden sm:block">
-          {filteredUnifiedItems.length} item(ns) no filtro atual
+          {t('calendar.nav.itemsCount', { count: filteredUnifiedItems.length })}
         </div>
       </div>
 
@@ -1255,7 +1262,7 @@ export function Calendar({
         <div className="bg-[#070d1e] rounded-2xl border border-[#172545] overflow-hidden shadow-2xl">
           {/* Weekday Column Headers */}
           <div className="grid grid-cols-7 border-b border-[#172545] bg-[#0b1428]">
-            {WEEK_DAYS.map((day, idx) => (
+            {weekDays.map((day, idx) => (
               <div
                 key={day}
                 className={`py-3 text-center text-xs font-bold uppercase tracking-wider ${
@@ -1429,7 +1436,7 @@ export function Calendar({
                       }`}
                     >
                       <span className="text-[10px] font-bold uppercase opacity-90">
-                        {dateObj.toLocaleDateString('pt-BR', { month: 'short' })}
+                        {dateObj.toLocaleDateString(locale, { month: 'short' })}
                       </span>
                       <span className="text-xl font-extrabold leading-none">{dateObj.getDate()}</span>
                     </div>
@@ -1463,7 +1470,7 @@ export function Calendar({
                           <Clock className="w-3.5 h-3.5 text-blue-400" />
                           {item.timeStr}
                           {item.endDateKey && item.endDateKey !== item.startDateKey && (
-                            <span> · até {new Date(item.endDateKey + 'T00:00:00').toLocaleDateString('pt-BR')}</span>
+                            <span> · {new Date(item.endDateKey + 'T00:00:00').toLocaleDateString(locale)}</span>
                           )}
                         </span>
                         {item.location && (
@@ -1510,10 +1517,10 @@ export function Calendar({
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-white capitalize">
-                    {formatDateString(selectedDateKey)}
+                    {formatDateString(selectedDateKey, locale)}
                   </h2>
                   <p className="text-xs text-slate-400">
-                    {selectedDateItems.length} compromisso(s) e registro(s) nesta data
+                    {t('calendar.details.title')}
                   </p>
                 </div>
               </div>
@@ -1524,7 +1531,7 @@ export function Calendar({
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-xs transition-all shadow cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Novo Evento</span>
+                  <span>{t('calendar.btnCreate')}</span>
                 </button>
                 <button
                   onClick={() => {
@@ -1778,7 +1785,7 @@ export function Calendar({
                               className="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/30 flex items-center justify-center gap-1.5 transition-all shrink-0 cursor-pointer"
                             >
                               <Video className="w-3.5 h-3.5" />
-                              Entrar no Órbita Meet
+                              {t('calendar.details.joinMeeting')}
                             </button>
                           )}
                         </div>
@@ -1789,7 +1796,7 @@ export function Calendar({
                         <div className="bg-[#0b1428] p-3.5 rounded-xl border border-[#172545]">
                           <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
                             <FileText className="w-3.5 h-3.5 text-slate-400" />
-                            Observações / Pauta
+                            {t('calendar.form.fieldDesc')}
                           </p>
                           <p className="text-xs text-slate-200 whitespace-pre-line leading-relaxed">
                             {ev.description}
@@ -1800,7 +1807,7 @@ export function Calendar({
                       {/* Organizer */}
                       {creator && (
                         <div className="flex items-center gap-2 text-xs text-slate-400">
-                          <span className="font-semibold text-slate-400">Organizador:</span>
+                          <span className="font-semibold text-slate-400">{t('calendar.details.organizer')}:</span>
                           <div className="flex items-center gap-1.5 bg-[#0b1428] px-2.5 py-1 rounded-lg border border-[#172545]">
                             {creator.avatar_url ? (
                               <img
@@ -1824,20 +1831,20 @@ export function Calendar({
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5 text-blue-400" />
-                            Convidados e Presença ({attendees.length})
+                            {t('calendar.details.attendees', { count: attendees.length })}
                           </span>
                           <div className="flex items-center gap-2 text-[10px]">
                             <span className="text-emerald-400 font-semibold">
-                              {confirmedCount} confirmado(s)
+                              {confirmedCount} {t('calendar.details.confirmed')}
                             </span>
                             {pendingCount > 0 && (
                               <span className="text-amber-400 font-semibold">
-                                • {pendingCount} pendente(s)
+                                • {pendingCount} {t('calendar.details.pending')}
                               </span>
                             )}
                             {declinedCount > 0 && (
                               <span className="text-red-400 font-semibold">
-                                • {declinedCount} recusado(s)
+                                • {declinedCount} {t('calendar.details.declined')}
                               </span>
                             )}
                           </div>
@@ -1883,15 +1890,15 @@ export function Calendar({
                                 <div className="shrink-0">
                                   {a.status === 'accepted' ? (
                                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-800/40">
-                                      <CheckCircle2 className="w-3 h-3" /> Confirmado
+                                      <CheckCircle2 className="w-3 h-3" /> {t('calendar.details.confirmed')}
                                     </span>
                                   ) : a.status === 'declined' ? (
                                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-400 bg-red-950/60 px-2 py-0.5 rounded-md border border-red-800/40">
-                                      <XCircle className="w-3 h-3" /> Recusado
+                                      <XCircle className="w-3 h-3" /> {t('calendar.details.declined')}
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded-md border border-amber-800/40">
-                                      <HelpCircle className="w-3 h-3" /> Pendente
+                                      <HelpCircle className="w-3 h-3" /> {t('calendar.details.pending')}
                                     </span>
                                   )}
                                 </div>
@@ -2191,7 +2198,7 @@ export function Calendar({
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md">
                   <Plus className="w-5 h-5" />
                 </div>
-                <h2 className="text-xl font-bold text-white">Criar Novo Evento</h2>
+                <h2 className="text-xl font-bold text-white">{t('calendar.form.modalTitle')}</h2>
               </div>
               <button
                 onClick={() => !submitting && setShowForm(false)}
@@ -2206,7 +2213,7 @@ export function Calendar({
               {/* Title */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Título do Evento *
+                  {t('calendar.form.fieldTitle')} *
                 </label>
                 <input
                   type="text"
@@ -2215,14 +2222,14 @@ export function Calendar({
                   required
                   autoFocus
                   className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all"
-                  placeholder="Ex: [NewShop] Alinhamento de Projeto"
+                  placeholder={t('calendar.form.fieldTitlePlaceholder')}
                 />
               </div>
 
               {/* Date & Time & Duration */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('calendar.form.fieldDate')} *</label>
                   <input
                     type="date"
                     value={form.date}
@@ -2232,7 +2239,7 @@ export function Calendar({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Horário *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('calendar.form.fieldTime')} *</label>
                   <input
                     type="time"
                     value={form.time}
@@ -2242,19 +2249,19 @@ export function Calendar({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Duração</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('calendar.form.fieldDuration')}</label>
                   <select
                     value={form.duration}
                     onChange={(e) => setForm({ ...form, duration: e.target.value })}
                     className="w-full px-3 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 text-sm focus:outline-none focus:border-blue-500 transition-all"
                   >
-                    <option value="15">15 minutos</option>
-                    <option value="30">30 minutos</option>
-                    <option value="45">45 minutos</option>
-                    <option value="60">1 hora</option>
+                    <option value="15">15 min</option>
+                    <option value="30">30 min</option>
+                    <option value="45">45 min</option>
+                    <option value="60">1h</option>
                     <option value="90">1h 30min</option>
-                    <option value="120">2 horas</option>
-                    <option value="180">3 horas</option>
+                    <option value="120">2h</option>
+                    <option value="180">3h</option>
                   </select>
                 </div>
               </div>
@@ -2263,7 +2270,7 @@ export function Calendar({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-semibold text-slate-300">
-                    Localização ou Link da Reunião
+                    {t('calendar.form.fieldLocation')}
                   </label>
                   <button
                     type="button"
@@ -2271,7 +2278,7 @@ export function Calendar({
                     className="text-xs px-2.5 py-1 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold shadow-md shadow-blue-600/30 flex items-center gap-1.5 transition-all cursor-pointer"
                   >
                     <Video className="w-3.5 h-3.5" />
-                    Gerar Órbita Meet
+                    Órbita Meet
                   </button>
                 </div>
                 <input
@@ -2279,7 +2286,7 @@ export function Calendar({
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all font-mono"
-                  placeholder="Ex: https://meet.jit.si/orbita-... ou Sala Principal"
+                  placeholder={t('calendar.form.fieldLocationPlaceholder')}
                 />
                 <div className="flex items-center gap-2 mt-2 flex-wrap">
                   <button
@@ -2292,18 +2299,18 @@ export function Calendar({
                     }`}
                   >
                     <Video className="w-3 h-3" />
-                    + Órbita Meet (Vídeo)
+                    + Órbita Meet
                   </button>
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, location: 'Sala de Reunião Principal' })}
+                    onClick={() => setForm({ ...form, location: 'Sala 1' })}
                     className="text-[11px] px-2.5 py-1 rounded-lg bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                   >
-                    + Sala Principal
+                    + Sala 1
                   </button>
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, location: 'Presencial - Escritório' })}
+                    onClick={() => setForm({ ...form, location: 'Office' })}
                     className="text-[11px] px-2.5 py-1 rounded-lg bg-[#070d1e] border border-[#1e2d54] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     + Presencial
@@ -2321,14 +2328,14 @@ export function Calendar({
               {/* Observações / Descrição */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Observações / Pauta
+                  {t('calendar.form.fieldDesc')}
                 </label>
                 <textarea
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   rows={3}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#070d1e] border border-[#1e2d54] text-slate-100 placeholder-slate-500 text-sm focus:outline-none focus:border-blue-500 transition-all resize-none"
-                  placeholder="Descreva a pauta da reunião, itens a serem discutidos ou observações para os convidados..."
+                  placeholder={t('calendar.form.fieldDescPlaceholder')}
                 />
               </div>
 
@@ -2336,22 +2343,19 @@ export function Calendar({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-xs font-semibold text-slate-300">
-                    Convidados ({form.selectedAttendees.length} selecionado(s))
+                    {t('calendar.form.fieldAttendees')} ({form.selectedAttendees.length})
                   </label>
                   <button
                     type="button"
                     onClick={handleSelectAllAttendees}
-                    className="text-xs text-blue-400 hover:text-blue-300 font-medium"
+                    className="text-xs text-blue-400 hover:text-blue-300 font-medium cursor-pointer"
                   >
                     {form.selectedAttendees.length ===
                     employees.filter((e) => e.id !== currentEmployee?.id).length
-                      ? 'Desmarcar Todos'
+                      ? 'Desmarcar'
                       : 'Selecionar Todos'}
                   </button>
                 </div>
-                <p className="text-[11px] text-slate-400 mb-2">
-                  Cada convidado receberá uma notificação na intranet e poderá confirmar presença.
-                </p>
 
                 {/* Search attendee input */}
                 <div className="relative mb-2">
@@ -2360,7 +2364,7 @@ export function Calendar({
                     type="text"
                     value={attendeeSearch}
                     onChange={(e) => setAttendeeSearch(e.target.value)}
-                    placeholder="Filtrar por nome, cargo ou departamento..."
+                    placeholder={t('calendar.form.searchAttendeesPlaceholder')}
                     className="w-full pl-8 pr-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
@@ -2419,7 +2423,7 @@ export function Calendar({
               {googleConnected && (
                 <div className="flex items-center gap-2 text-xs text-blue-300 bg-blue-950/40 rounded-xl p-3 border border-blue-800/50 font-medium">
                   <GoogleIcon className="w-4 h-4 shrink-0" />
-                  Sincronização automática com o Google Agenda com lembrete de 30 minutos ativa.
+                  {t('calendar.form.syncGoogle')}
                 </div>
               )}
 
@@ -2431,14 +2435,14 @@ export function Calendar({
                   disabled={submitting}
                   className="px-4 py-2.5 rounded-xl border border-[#1e2d54] text-slate-300 font-semibold text-xs hover:bg-[#121f3f] transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50 cursor-pointer"
                 >
-                  {submitting ? 'Salvando & Enviando Convites...' : 'Salvar e Convidar'}
+                  {submitting ? t('calendar.form.submitting') : t('calendar.form.btnSubmit')}
                 </button>
               </div>
             </form>

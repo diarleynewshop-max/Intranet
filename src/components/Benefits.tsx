@@ -47,6 +47,8 @@ import {
   type BenefitCategory,
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
+import { useI18n } from '@/lib/i18n';
+import { getBenefitDisplay } from '@/lib/translations/benefits';
 
 interface BenefitsProps {
   currentEmployee: Employee | null;
@@ -218,6 +220,13 @@ const DEFAULT_COMPANY_BENEFITS: CompanyBenefit[] = [
 ];
 
 export function Benefits({ currentEmployee, employees }: BenefitsProps) {
+  const { t, locale, language } = useI18n();
+
+  const getCategoryLabel = (cat: BenefitCategory) =>
+    t(`benefits.categories.${cat}`) || categoryLabels[cat] || cat;
+  const getReimbCategoryLabel = (cat: BenefitReimbursement['category']) =>
+    t(`benefits.reimbCategories.${cat}`) || reimbursementLabels[cat] || cat;
+
   const [activeTab, setActiveTab] = useState<TabType>('meus_beneficios');
   const [rhSubTab, setRhSubTab] = useState<RhSubTab>('pedidos');
   const [loading, setLoading] = useState(true);
@@ -821,10 +830,10 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
             <Gift className="w-7 h-7 text-pink-400" />
-            Benefícios & Reembolsos
+            {t('benefits.title')}
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Gestão transparente de benefícios corporativos, regras de uso, descontos em folha e prestação de contas.
+            {t('benefits.subtitle')}
           </p>
         </div>
 
@@ -835,7 +844,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-medium shadow-lg shadow-emerald-600/30 transition-all text-sm"
             >
               <Plus className="w-4 h-4" />
-              Solicitar Reembolso
+              {t('benefits.reimbTab.newReimbursement')}
             </button>
           )}
 
@@ -845,7 +854,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white rounded-xl font-medium shadow-lg shadow-pink-600/30 transition-all text-sm"
             >
               <Plus className="w-4 h-4" />
-              Novo Benefício Corporativo
+              {t('benefits.rhTab.catalogAdd')}
             </button>
           )}
 
@@ -855,7 +864,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium shadow-lg shadow-blue-600/30 transition-all text-sm"
             >
               <Plus className="w-4 h-4" />
-              Atribuir a Colaborador
+              {t('benefits.rhTab.assignToEmployee')}
             </button>
           )}
         </div>
@@ -872,7 +881,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           }`}
         >
           <Gift className="w-4 h-4" />
-          <span>Meus Benefícios Ativos</span>
+          <span>{t('benefits.tabs.myBenefits')}</span>
           <span className="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 text-xs font-bold">
             {myBenefits.length}
           </span>
@@ -887,7 +896,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           }`}
         >
           <Layers className="w-4 h-4" />
-          <span>Catálogo & Solicitação</span>
+          <span>{t('benefits.tabs.catalog')}</span>
         </button>
 
         <button
@@ -899,7 +908,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           }`}
         >
           <Receipt className="w-4 h-4" />
-          <span>Reembolsos de Despesas</span>
+          <span>{t('benefits.tabs.reimbursements')}</span>
           {pendingReimbursementsCount > 0 && (
             <span className="flex items-center gap-1">
               <span className="relative flex h-2 w-2">
@@ -922,7 +931,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           }`}
         >
           <Clock className="w-4 h-4" />
-          <span>Minhas Solicitações</span>
+          <span>{t('benefits.tabs.requests')}</span>
           {requests.filter((r) => r.employee_id === currentEmployee?.id).length > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold">
               {requests.filter((r) => r.employee_id === currentEmployee?.id).length}
@@ -940,7 +949,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>Gestão RH / DP</span>
+            <span>{t('benefits.tabs.rhManagement')}</span>
             {pendingRequestsCount > 0 && (
               <span className="flex items-center gap-1">
                 <span className="relative flex h-2 w-2">
@@ -969,10 +978,10 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white">
-                  Benefícios de {currentEmployee?.name || 'Colaborador'}
+                  {t('benefits.myTab.bannerTitle', { name: currentEmployee?.name || 'Colaborador' })}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Aqui estão listados apenas os benefícios que você já possui ativos em sua carteira corporativa.
+                  {t('benefits.myTab.bannerSubtitle')}
                 </p>
               </div>
             </div>
@@ -982,7 +991,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               className="px-4 py-2 bg-[#070d1e] hover:bg-[#152347] border border-[#1e2d54] text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-2 transition-all shrink-0"
             >
               <Plus className="w-4 h-4 text-pink-400" />
-              Explorar Outros Benefícios Disponíveis
+              {t('benefits.myTab.exploreCatalog')}
             </button>
           </div>
 
@@ -990,16 +999,15 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           {myBenefits.length === 0 ? (
             <div className="p-12 bg-[#0b1428] border border-[#172545] rounded-3xl text-center space-y-4">
               <Gift className="w-12 h-12 text-slate-600 mx-auto" />
-              <h3 className="text-lg font-bold text-white">Nenhum benefício ativo no momento</h3>
+              <h3 className="text-lg font-bold text-white">{t('benefits.myTab.emptyTitle')}</h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto">
-                Você ainda não possui benefícios cadastrados. Acesse o catálogo da empresa para conferir os benefícios
-                disponíveis e solicitar adesão.
+                {t('benefits.myTab.emptySubtitle')}
               </p>
               <button
                 onClick={() => setActiveTab('catalogo')}
                 className="px-6 py-2.5 bg-gradient-to-r from-pink-600 to-rose-600 text-white text-xs font-bold rounded-xl shadow-lg shadow-pink-600/30"
               >
-                Ver Catálogo de Benefícios
+                {t('benefits.myTab.viewCatalog')}
               </button>
             </div>
           ) : (
@@ -1007,6 +1015,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               {myBenefits.map((empBen) => {
                 const ben = empBen.benefit;
                 if (!ben) return null;
+                const dBen = getBenefitDisplay(ben, t, language);
                 const Icon = categoryIcons[ben.category] || Gift;
                 const color = categoryColors[ben.category] || categoryColors.outro;
 
@@ -1024,16 +1033,16 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                           </div>
                           <div>
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${color.bg} ${color.text} border ${color.border}`}>
-                              {categoryLabels[ben.category]}
+                              {getCategoryLabel(ben.category)}
                             </span>
-                            <h4 className="text-lg font-bold text-white mt-1">{ben.title}</h4>
-                            <p className="text-xs text-slate-400 font-medium">Fornecedor / Operadora: <span className="text-slate-200 font-semibold">{ben.provider}</span></p>
+                            <h4 className="text-lg font-bold text-white mt-1">{dBen.title}</h4>
+                            <p className="text-xs text-slate-400 font-medium">Fornecedor: <span className="text-slate-200 font-semibold">{ben.provider}</span></p>
                           </div>
                         </div>
 
                         <span className="px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold rounded-full flex items-center gap-1 shrink-0">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Ativo
+                          {t('benefits.status.ativo')}
                         </span>
                       </div>
 
@@ -1042,39 +1051,39 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                         <div>
                           <span className="text-[11px] font-bold uppercase text-slate-400 flex items-center gap-1.5 mb-1">
                             <Info className="w-3.5 h-3.5 text-pink-400" />
-                            Como Funciona & Regras de Uso
+                            {t('benefits.myTab.howItWorks')}
                           </span>
                           <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">
-                            {ben.description}
+                            {dBen.description}
                           </p>
                         </div>
 
                         {/* Valor Fornecido pela Empresa */}
                         <div className="pt-2 border-t border-[#172545] flex items-center justify-between text-xs">
-                          <span className="text-slate-400">Valor Fornecido pela Empresa:</span>
-                          <span className="text-emerald-400 font-bold font-mono">{ben.company_value}</span>
+                          <span className="text-slate-400">{t('benefits.myTab.companyValue')}:</span>
+                          <span className="text-emerald-400 font-bold font-mono">{dBen.company_value}</span>
                         </div>
 
                         {/* Regra de Desconto em Folha */}
                         <div className="pt-2 border-t border-[#172545] space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-400">Desconto em Folha:</span>
-                            <span className="text-amber-400 font-bold">{ben.payroll_deduction_rule}</span>
+                            <span className="text-slate-400">{t('benefits.myTab.payrollDeduction')}:</span>
+                            <span className="text-amber-400 font-bold">{dBen.payroll_deduction_rule}</span>
                           </div>
-                          {ben.deduction_calculation_example && (
+                          {dBen.deduction_calculation_example && (
                             <div className="p-2.5 bg-amber-500/5 border border-amber-500/20 rounded-lg text-[11px] text-amber-300 font-mono">
-                              <span className="font-bold block text-amber-400 mb-0.5">Cálculo Prático:</span>
-                              {ben.deduction_calculation_example}
+                              <span className="font-bold block text-amber-400 mb-0.5">{t('benefits.myTab.calcExample')}:</span>
+                              {dBen.deduction_calculation_example}
                             </div>
                           )}
                         </div>
 
                         {/* Base Legal / Convenção Coletiva */}
-                        {ben.legal_basis && (
+                        {dBen.legal_basis && (
                           <div className="pt-2 border-t border-[#172545] flex items-center justify-between text-[11px]">
-                            <span className="text-slate-400">Base Legal / CCT:</span>
+                            <span className="text-slate-400">{t('benefits.myTab.legalBasis')}:</span>
                             <div className="flex items-center gap-2">
-                              <span className="text-slate-300 truncate max-w-[200px]">{ben.legal_basis}</span>
+                              <span className="text-slate-300 truncate max-w-[200px]">{dBen.legal_basis}</span>
                               {ben.convention_link && (
                                 <a
                                   href={ben.convention_link}
@@ -1083,7 +1092,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                                   className="text-pink-400 hover:text-pink-300 flex items-center gap-1 font-semibold underline"
                                 >
                                   <ExternalLink className="w-3 h-3" />
-                                  Ver Documento
+                                  {t('benefits.myTab.viewDoc')}
                                 </a>
                               )}
                             </div>
@@ -1094,13 +1103,13 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                     </div>
 
                     <div className="pt-4 border-t border-[#172545] flex items-center justify-between text-xs text-slate-400">
-                      <span>Vigência desde: {new Date(empBen.opt_in_date).toLocaleDateString('pt-BR')}</span>
+                      <span>{t('benefits.myTab.activeSince', { date: new Date(empBen.opt_in_date).toLocaleDateString(locale) })}</span>
                       <button
                         onClick={() => setViewingBenefit(ben)}
                         className="text-pink-400 hover:text-pink-300 font-semibold flex items-center gap-1"
                       >
                         <Info className="w-3.5 h-3.5" />
-                        Ver Regulamento Completo
+                        {t('benefits.myTab.fullRules')}
                       </button>
                     </div>
                   </div>
@@ -1122,10 +1131,10 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
                   <Layers className="w-5 h-5 text-purple-400" />
-                  Catálogo Corporativo de Benefícios
+                  {t('benefits.catalogTab.title')}
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Conheça todas as vantagens oferecidas pela empresa e faça sua solicitação online.
+                  {t('benefits.catalogTab.subtitle')}
                 </p>
               </div>
 
@@ -1134,7 +1143,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                 <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type="text"
-                  placeholder="Buscar benefício ou parceiro..."
+                  placeholder={t('benefits.catalogTab.searchPlaceholder')}
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
                   className="w-full pl-10 pr-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-purple-500"
@@ -1152,7 +1161,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                     : 'bg-[#070d1e] text-slate-400 hover:text-slate-200 border border-[#1e2d54]'
                 }`}
               >
-                Todas as Categorias
+                {t('benefits.categories.todas')}
               </button>
               {Object.keys(categoryLabels).map((catKey) => (
                 <button
@@ -1164,7 +1173,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                       : 'bg-[#070d1e] text-slate-400 hover:text-slate-200 border border-[#1e2d54]'
                   }`}
                 >
-                  {categoryLabels[catKey as BenefitCategory]}
+                  {getCategoryLabel(catKey as BenefitCategory)}
                 </button>
               ))}
             </div>
@@ -1173,6 +1182,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           {/* Grid de Benefícios Disponíveis */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCatalog.map((ben) => {
+              const dBen = getBenefitDisplay(ben, t, language);
               const Icon = categoryIcons[ben.category] || Gift;
               const color = categoryColors[ben.category] || categoryColors.outro;
               const isAlreadyActive = activeBenefitIds.has(ben.id);
@@ -1196,35 +1206,35 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                       {isAlreadyActive ? (
                         <span className="px-2.5 py-0.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold rounded-full flex items-center gap-1">
                           <CheckCircle2 className="w-3 h-3" />
-                          Já Ativo
+                          {t('benefits.catalogTab.alreadyActive')}
                         </span>
                       ) : (
                         <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${color.bg} ${color.text} border ${color.border}`}>
-                          {categoryLabels[ben.category]}
+                          {getCategoryLabel(ben.category)}
                         </span>
                       )}
                     </div>
 
                     <div>
-                      <h4 className="text-base font-bold text-white">{ben.title}</h4>
+                      <h4 className="text-base font-bold text-white">{dBen.title}</h4>
                       <p className="text-xs text-slate-400 mt-0.5 font-medium">Fornecedor: <span className="text-slate-200">{ben.provider}</span></p>
                     </div>
 
                     {/* Descrição Curta */}
                     <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed">
-                      {ben.description}
+                      {dBen.description}
                     </p>
 
                     {/* Valor e Desconto */}
                     <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] space-y-2 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-400">Valor Fornecido:</span>
-                        <span className="text-emerald-400 font-bold">{ben.company_value}</span>
+                        <span className="text-slate-400">{t('benefits.catalogTab.companyValue')}:</span>
+                        <span className="text-emerald-400 font-bold">{dBen.company_value}</span>
                       </div>
                       <div className="flex items-center justify-between pt-1 border-t border-[#172545]">
-                        <span className="text-slate-400">Desconto em Folha:</span>
-                        <span className="text-amber-400 font-bold text-[11px] truncate max-w-[140px]" title={ben.payroll_deduction_rule}>
-                          {ben.payroll_deduction_rule}
+                        <span className="text-slate-400">{t('benefits.catalogTab.payrollDeduction')}:</span>
+                        <span className="text-amber-400 font-bold text-[11px] truncate max-w-[140px]" title={dBen.payroll_deduction_rule}>
+                          {dBen.payroll_deduction_rule}
                         </span>
                       </div>
                     </div>
@@ -1245,12 +1255,12 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                         )}
                         <div>
                           <span className="font-bold block text-[11px] uppercase tracking-wide">
-                            {eligible ? 'Pré-requisito Cumprido' : '⚠️ Pré-requisito Obrigatório'}
+                            {eligible ? t('benefits.catalogTab.prereqMet') : t('benefits.catalogTab.prereqRequired')}
                           </span>
                           <p className="text-[11px] opacity-90 mt-0.5">
                             {eligible
-                              ? `Você já possui o pré-requisito (${prereqName}) ativo.`
-                              : `Exige ter o benefício ${prereqName} ativo para solicitar.`}
+                              ? t('benefits.catalogTab.prereqMetDesc', { name: prereqName || '' })
+                              : t('benefits.catalogTab.prereqRequiredDesc', { name: prereqName || '' })}
                           </p>
                         </div>
                       </div>
@@ -1262,7 +1272,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                     {isAlreadyActive ? (
                       <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-center text-xs text-emerald-300 font-semibold flex items-center justify-center gap-1.5">
                         <Check className="w-4 h-4" />
-                        Benefício Ativo no seu Perfil
+                        {t('benefits.catalogTab.activeInProfile')}
                       </div>
                     ) : ben.allows_employee_request ? (
                       <button
@@ -1277,18 +1287,18 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                         {eligible ? (
                           <>
                             <Send className="w-3.5 h-3.5" />
-                            Solicitar Adesão
+                            {t('benefits.catalogTab.requestEnrollment')}
                           </>
                         ) : (
                           <>
                             <Lock className="w-3.5 h-3.5" />
-                            Requer {prereqName}
+                            {t('benefits.catalogTab.requiresPrereq', { name: prereqName || '' })}
                           </>
                         )}
                       </button>
                     ) : (
                       <div className="p-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-center text-xs text-slate-400">
-                        Atribuição Automática pela Empresa
+                        {t('benefits.catalogTab.autoAssigned')}
                       </div>
                     )}
 
@@ -1297,7 +1307,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                       className="w-full py-2 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1"
                     >
                       <Info className="w-3.5 h-3.5 text-purple-400" />
-                      Ver Regras & Cálculo Completo
+                      {t('benefits.catalogTab.viewRules')}
                     </button>
                   </div>
                 </div>
@@ -1315,26 +1325,26 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           {/* Métricas / Cards de Totais */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Total em Reembolsos</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('benefits.reimbTab.totalReimbursements')}</span>
               <p className="text-2xl font-bold text-white font-mono mt-1">
                 R${' '}
                 {reimbursements
                   .reduce((acc, r) => acc + (r.amount || 0), 0)
-                  .toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  .toLocaleString(locale, { minimumFractionDigits: 2 })}
               </p>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Pendentes de Validação (DP/Fin)</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('benefits.reimbTab.pendingValidation')}</span>
               <p className="text-2xl font-bold text-amber-400 mt-1">
-                {reimbursements.filter((r) => r.status === 'pendente').length} solicitações
+                {reimbursements.filter((r) => r.status === 'pendente').length} {t('benefits.reimbTab.requestsCount')}
               </p>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Reembolsos Pagos</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('benefits.reimbTab.paidReimbursements')}</span>
               <p className="text-2xl font-bold text-emerald-400 mt-1">
-                {reimbursements.filter((r) => r.status === 'pago').length} quitados
+                {reimbursements.filter((r) => r.status === 'pago').length} {t('benefits.reimbTab.settledCount')}
               </p>
             </div>
           </div>
@@ -1344,22 +1354,22 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
             <div className="flex items-center justify-between flex-wrap gap-3">
               <h3 className="font-bold text-white text-base flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-emerald-400" />
-                Histórico de Solicitações de Reembolso
+                {t('benefits.reimbTab.historyTitle')}
               </h3>
               <p className="text-xs text-slate-400">
-                Notificação e validação direta pelas equipes de <strong className="text-slate-200">DP e Financeiro</strong>.
+                {t('benefits.reimbTab.validationDesc')}
               </p>
             </div>
 
             {reimbursements.length === 0 ? (
               <div className="p-12 text-center text-slate-400 text-sm space-y-3">
                 <Receipt className="w-10 h-10 text-slate-600 mx-auto" />
-                <p>Nenhum reembolso solicitado até o momento.</p>
+                <p>{t('benefits.reimbTab.empty')}</p>
                 <button
                   onClick={() => setShowNewReimbModal(true)}
                   className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold"
                 >
-                  Criar Primeiro Reembolso
+                  {t('benefits.reimbTab.newReimbursement')}
                 </button>
               </div>
             ) : (
@@ -1388,16 +1398,16 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                               }`}
                             >
                               {r.status === 'pago'
-                                ? 'Pago'
+                                ? t('benefits.status.pago')
                                 : r.status === 'rejeitado'
-                                ? 'Rejeitado'
-                                : 'Em Análise DP/Financeiro'}
+                                ? t('benefits.status.recusado')
+                                : t('benefits.status.pendente')}
                             </span>
                           </div>
                           <p className="text-xs text-slate-400 mt-0.5">
                             {r.employee?.name && <strong className="text-slate-300">{r.employee.name} • </strong>}
-                            {reimbursementLabels[r.category]} • Data:{' '}
-                            {new Date(r.expense_date).toLocaleDateString('pt-BR')}
+                            {getReimbCategoryLabel(r.category)} • {t('common.date')}:{' '}
+                            {new Date(r.expense_date).toLocaleDateString(locale)}
                             {r.km_distance && ` • ${r.km_distance} km (${r.origin_dest || ''})`}
                           </p>
                           {r.notes && <p className="text-[11px] text-slate-500 mt-1 italic">{r.notes}</p>}
@@ -1406,7 +1416,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
                       <div className="flex items-center gap-4">
                         <span className="text-base font-mono font-extrabold text-emerald-400">
-                          R$ {r.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          R$ {r.amount.toLocaleString(locale, { minimumFractionDigits: 2 })}
                         </span>
                         {r.receipt_url && (
                           <a
@@ -1414,10 +1424,10 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                             target="_blank"
                             rel="noreferrer"
                             className="p-2 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] text-slate-300 hover:text-emerald-400 rounded-xl text-xs font-semibold transition-all flex items-center gap-1"
-                            title="Ver Comprovante"
+                            title={t('benefits.reimbTab.receipt')}
                           >
                             <Download className="w-4 h-4" />
-                            <span className="hidden sm:inline">Comprovante</span>
+                            <span className="hidden sm:inline">{t('benefits.reimbTab.receipt')}</span>
                           </a>
                         )}
                       </div>
@@ -1438,59 +1448,62 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-white flex items-center gap-2">
               <Clock className="w-5 h-5 text-blue-400" />
-              Acompanhamento de Solicitações de Benefícios
+              {t('benefits.requestsTab.title')}
             </h3>
-            <span className="text-xs text-slate-400">Notificações em tempo real sobre o parecer do RH</span>
+            <span className="text-xs text-slate-400">{t('benefits.requestsTab.subtitle')}</span>
           </div>
 
           {requests.filter((r) => r.employee_id === currentEmployee?.id).length === 0 ? (
             <div className="p-12 text-center text-slate-400 text-sm">
-              Você não possui nenhuma solicitação de benefício pendente ou recente.
+              {t('benefits.requestsTab.empty')}
             </div>
           ) : (
             <div className="grid gap-3">
               {requests
                 .filter((r) => r.employee_id === currentEmployee?.id)
-                .map((req) => (
-                  <div
-                    key={req.id}
-                    className="p-4 bg-[#070d1e] border border-[#1e2d54] rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2.5">
-                        <h4 className="font-bold text-white text-sm">
-                          {req.benefit_name || req.benefit?.title || 'Solicitação de Benefício'}
-                        </h4>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                            req.status === 'aprovado' || req.status === 'atendido'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                .map((req) => {
+                  const benTitle = req.benefit ? getBenefitDisplay(req.benefit, t, language).title : (req.benefit_name || 'Solicitação de Benefício');
+                  return (
+                    <div
+                      key={req.id}
+                      className="p-4 bg-[#070d1e] border border-[#1e2d54] rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2.5">
+                          <h4 className="font-bold text-white text-sm">
+                            {benTitle}
+                          </h4>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              req.status === 'aprovado' || req.status === 'atendido'
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                                : req.status === 'recusado'
+                                ? 'bg-red-500/10 text-red-400 border border-red-500/30'
+                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                            }`}
+                          >
+                            {req.status === 'aprovado' || req.status === 'atendido'
+                              ? t('benefits.status.aprovado')
                               : req.status === 'recusado'
-                              ? 'bg-red-500/10 text-red-400 border border-red-500/30'
-                              : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                          }`}
-                        >
-                          {req.status === 'aprovado' || req.status === 'atendido'
-                            ? 'Aprovado / Ativo'
-                            : req.status === 'recusado'
-                            ? 'Recusado'
-                            : 'Em Análise pelo RH / Gestor'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-400 mt-1">
-                        Tipo: <strong className="text-slate-300 uppercase">{req.request_type}</strong> • Solicitado em:{' '}
-                        {new Date(req.created_at).toLocaleDateString('pt-BR')}
-                      </p>
-                      {req.notes && <p className="text-xs text-slate-300 mt-1">Obs: {req.notes}</p>}
-                      {req.reviewer_feedback && (
-                        <div className="mt-2 p-2.5 bg-[#0b1428] rounded-xl border border-[#172545] text-xs text-slate-300">
-                          <strong className="text-pink-400">Parecer do RH: </strong>
-                          {req.reviewer_feedback}
+                              ? t('benefits.status.recusado')
+                              : t('benefits.status.pendente')}
+                          </span>
                         </div>
-                      )}
+                        <p className="text-xs text-slate-400 mt-1">
+                          {t('benefits.requestsTab.type')}: <strong className="text-slate-300 uppercase">{req.request_type}</strong> • {t('benefits.requestsTab.requestedAt')}:{' '}
+                          {new Date(req.created_at).toLocaleDateString(locale)}
+                        </p>
+                        {req.notes && <p className="text-xs text-slate-300 mt-1">Obs: {req.notes}</p>}
+                        {req.reviewer_feedback && (
+                          <div className="mt-2 p-2.5 bg-[#0b1428] rounded-xl border border-[#172545] text-xs text-slate-300">
+                            <strong className="text-pink-400">{t('benefits.requestsTab.rhFeedback')}: </strong>
+                            {req.reviewer_feedback}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
             </div>
           )}
         </div>
@@ -1511,7 +1524,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                   : 'bg-[#070d1e] text-slate-400 hover:text-white border border-[#1e2d54]'
               }`}
             >
-              Aprovações Pendentes ({pendingRequestsCount})
+              {t('benefits.rhSubTabs.requests')} ({pendingRequestsCount})
             </button>
             <button
               onClick={() => setRhSubTab('catalogo_rh')}
@@ -1521,7 +1534,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                   : 'bg-[#070d1e] text-slate-400 hover:text-white border border-[#1e2d54]'
               }`}
             >
-              Catálogo de Benefícios da Empresa ({companyBenefits.length})
+              {t('benefits.rhSubTabs.catalog')} ({companyBenefits.length})
             </button>
             <button
               onClick={() => setRhSubTab('atribuicoes')}
@@ -1531,7 +1544,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                   : 'bg-[#070d1e] text-slate-400 hover:text-white border border-[#1e2d54]'
               }`}
             >
-              Matriz de Benefícios por Colaborador
+              {t('benefits.rhSubTabs.assignments')}
             </button>
           </div>
 
@@ -1540,70 +1553,77 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
             <div className="bg-[#0b1428] border border-[#172545] rounded-2xl p-6 shadow-xl space-y-4">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <CheckSquare className="w-5 h-5 text-amber-400" />
-                Fila de Aprovação de Benefícios (RH & Gerência)
+                {t('benefits.rhTab.approvalQueue')}
               </h3>
 
               {requests.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
-                  Nenhuma solicitação de benefício registrada.
+                  {t('benefits.rhTab.noRequests')}
                 </div>
               ) : (
                 <div className="grid gap-3">
-                  {requests.map((req) => (
-                    <div
-                      key={req.id}
-                      className="p-5 bg-[#070d1e] border border-[#1e2d54] rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-2.5">
-                          <h4 className="font-bold text-white text-sm">
-                            {req.employee?.name || 'Colaborador'}
-                          </h4>
-                          <span className="text-xs text-slate-400">
-                            ({req.employee?.department || 'Setor'} - {req.employee?.position || 'Cargo'})
-                          </span>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                              req.status === 'aprovado' || req.status === 'atendido'
-                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                  {requests.map((req) => {
+                    const benTitle = req.benefit ? getBenefitDisplay(req.benefit, t, language).title : (req.benefit_name || req.benefit?.title || req.benefit_type);
+                    return (
+                      <div
+                        key={req.id}
+                        className="p-5 bg-[#070d1e] border border-[#1e2d54] rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2.5">
+                            <h4 className="font-bold text-white text-sm">
+                              {req.employee?.name || 'Colaborador'}
+                            </h4>
+                            <span className="text-xs text-slate-400">
+                              ({req.employee?.department || 'Setor'} - {req.employee?.position || 'Cargo'})
+                            </span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                req.status === 'aprovado' || req.status === 'atendido'
+                                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                                  : req.status === 'recusado'
+                                  ? 'bg-red-500/10 text-red-400 border border-red-500/30'
+                                  : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+                              }`}
+                            >
+                              {req.status === 'aprovado' || req.status === 'atendido'
+                                ? t('benefits.status.aprovado')
                                 : req.status === 'recusado'
-                                ? 'bg-red-500/10 text-red-400 border border-red-500/30'
-                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                            }`}
-                          >
-                            {req.status}
-                          </span>
+                                ? t('benefits.status.recusado')
+                                : t('benefits.status.pendente')}
+                            </span>
+                          </div>
+
+                          <p className="text-xs text-slate-300">
+                            Benefício Solicitado:{' '}
+                            <strong className="text-pink-400">
+                              {benTitle}
+                            </strong>{' '}
+                            • Tipo: <span className="uppercase text-slate-400">{req.request_type}</span>
+                          </p>
+                          {req.notes && <p className="text-xs text-slate-400">Justificativa: {req.notes}</p>}
+                          {req.reviewer_feedback && (
+                            <p className="text-[11px] text-slate-400 italic">Parecer: {req.reviewer_feedback}</p>
+                          )}
                         </div>
 
-                        <p className="text-xs text-slate-300">
-                          Benefício Solicitado:{' '}
-                          <strong className="text-pink-400">
-                            {req.benefit_name || req.benefit?.title || req.benefit_type}
-                          </strong>{' '}
-                          • Tipo: <span className="uppercase text-slate-400">{req.request_type}</span>
-                        </p>
-                        {req.notes && <p className="text-xs text-slate-400">Justificativa: {req.notes}</p>}
-                        {req.reviewer_feedback && (
-                          <p className="text-[11px] text-slate-400 italic">Parecer: {req.reviewer_feedback}</p>
+                        {req.status === 'pendente' && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              onClick={() => {
+                                setReviewingRequest(req);
+                                setReviewFeedback('');
+                              }}
+                              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-1.5"
+                            >
+                              <Check className="w-4 h-4" />
+                              {t('benefits.rhTab.evaluateRequest')}
+                            </button>
+                          </div>
                         )}
                       </div>
-
-                      {req.status === 'pendente' && (
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            onClick={() => {
-                              setReviewingRequest(req);
-                              setReviewFeedback('');
-                            }}
-                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-1.5"
-                          >
-                            <Check className="w-4 h-4" />
-                            Avaliar Pedido
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1616,10 +1636,10 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center gap-2">
                     <FileText className="w-5 h-5 text-pink-400" />
-                    Benefícios Cadastrados no Sistema
+                    {t('benefits.rhTab.catalogTitle')}
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Preencha as regras de cada benefício, regras de desconto na carteira e pré-requisitos.
+                    {t('benefits.rhTab.catalogDesc')}
                   </p>
                 </div>
 
@@ -1628,12 +1648,13 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                   className="px-4 py-2 bg-pink-600 hover:bg-pink-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-pink-600/30 flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
-                  Cadastrar Novo Benefício
+                  {t('benefits.rhTab.catalogAdd')}
                 </button>
               </div>
 
               <div className="grid gap-4">
                 {companyBenefits.map((ben) => {
+                  const dBen = getBenefitDisplay(ben, t, language);
                   const Icon = categoryIcons[ben.category] || Gift;
                   const color = categoryColors[ben.category] || categoryColors.outro;
 
@@ -1648,9 +1669,9 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                         </div>
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="font-bold text-white text-base">{ben.title}</h4>
+                            <h4 className="font-bold text-white text-base">{dBen.title}</h4>
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${color.bg} ${color.text} border ${color.border}`}>
-                              {categoryLabels[ben.category]}
+                              {getCategoryLabel(ben.category)}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
@@ -1659,19 +1680,19 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                                   : 'bg-slate-500/10 text-slate-400 border border-slate-500/30'
                               }`}
                             >
-                              {ben.active ? 'Ativo na Empresa' : 'Inativo'}
+                              {ben.active ? t('common.active') : t('common.inactive')}
                             </span>
                           </div>
 
                           <p className="text-xs text-slate-300">
                             Fornecedor: <strong className="text-slate-100">{ben.provider}</strong> • Valor:{' '}
-                            <strong className="text-emerald-400">{ben.company_value}</strong>
+                            <strong className="text-emerald-400">{dBen.company_value}</strong>
                           </p>
 
-                          <p className="text-xs text-slate-400 line-clamp-2">{ben.description}</p>
+                          <p className="text-xs text-slate-400 line-clamp-2">{dBen.description}</p>
 
                           <div className="flex items-center gap-4 text-xs text-slate-400 pt-1 flex-wrap">
-                            <span>Desconto: <strong className="text-amber-400">{ben.payroll_deduction_rule}</strong></span>
+                            <span>Desconto: <strong className="text-amber-400">{dBen.payroll_deduction_rule}</strong></span>
                             {ben.prerequisite_name && (
                               <span className="text-pink-300">
                                 Pré-requisito: <strong>{ben.prerequisite_name}</strong>
@@ -1685,7 +1706,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                         <button
                           onClick={() => handleToggleBenefitActive(ben)}
                           className="p-2.5 bg-[#0b1428] hover:bg-[#152347] border border-[#1e2d54] rounded-xl text-xs font-semibold text-slate-300 transition-all"
-                          title={ben.active ? 'Desativar Benefício' : 'Ativar Benefício'}
+                          title={ben.active ? t('common.inactive') : t('common.active')}
                         >
                           {ben.active ? (
                             <ToggleRight className="w-5 h-5 text-emerald-400" />
@@ -1699,7 +1720,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                           className="px-3.5 py-2 bg-[#0b1428] hover:bg-[#152347] border border-[#1e2d54] rounded-xl text-xs font-bold text-slate-200 transition-all flex items-center gap-1.5"
                         >
                           <Edit3 className="w-3.5 h-3.5 text-pink-400" />
-                          Editar
+                          {t('common.edit')}
                         </button>
                       </div>
                     </div>
@@ -1716,10 +1737,10 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                 <div>
                   <h3 className="text-base font-bold text-white flex items-center gap-2">
                     <Users className="w-5 h-5 text-blue-400" />
-                    Atribuição Individual de Benefícios
+                    {t('benefits.rhTab.assignmentsTitle')}
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Veja quais benefícios cada colaborador possui ativo e adicione ou remova individualmente.
+                    {t('benefits.rhTab.assignmentsDesc')}
                   </p>
                 </div>
 
@@ -1728,42 +1749,45 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-600/30 flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
-                  Vincular Benefício a Funcionário
+                  {t('benefits.rhTab.assignToEmployee')}
                 </button>
               </div>
 
               {allEmployeeBenefits.length === 0 ? (
                 <div className="p-8 text-center text-slate-400 text-sm">
-                  Nenhuma atribuição direta registrada no banco de dados.
+                  {t('benefits.rhTab.noAssignments')}
                 </div>
               ) : (
                 <div className="grid gap-3">
-                  {allEmployeeBenefits.map((eb) => (
-                    <div
-                      key={eb.id}
-                      className="p-4 bg-[#070d1e] border border-[#1e2d54] rounded-2xl flex items-center justify-between gap-4"
-                    >
-                      <div>
-                        <h4 className="font-bold text-white text-sm">
-                          {eb.employee?.name || 'Colaborador'} ({eb.employee?.department || 'Setor'})
-                        </h4>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Benefício Ativo:{' '}
-                          <strong className="text-pink-400">{eb.benefit?.title || 'Benefício'}</strong> • Desde:{' '}
-                          {new Date(eb.opt_in_date).toLocaleDateString('pt-BR')}
-                        </p>
-                      </div>
-
-                      <button
-                        onClick={() => handleRemoveEmployeeBenefit(eb.id)}
-                        className="p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 rounded-xl text-xs font-semibold transition-all flex items-center gap-1"
-                        title="Desvincular Benefício"
+                  {allEmployeeBenefits.map((eb) => {
+                    const benTitle = eb.benefit ? getBenefitDisplay(eb.benefit, t, language).title : 'Benefício';
+                    return (
+                      <div
+                        key={eb.id}
+                        className="p-4 bg-[#070d1e] border border-[#1e2d54] rounded-2xl flex items-center justify-between gap-4"
                       >
-                        <Trash2 className="w-4 h-4" />
-                        <span className="hidden sm:inline">Desvincular</span>
-                      </button>
-                    </div>
-                  ))}
+                        <div>
+                          <h4 className="font-bold text-white text-sm">
+                            {eb.employee?.name || 'Colaborador'} ({eb.employee?.department || 'Setor'})
+                          </h4>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            Benefício Ativo:{' '}
+                            <strong className="text-pink-400">{benTitle}</strong> • Desde:{' '}
+                            {new Date(eb.opt_in_date).toLocaleDateString(locale)}
+                          </p>
+                        </div>
+
+                        <button
+                          onClick={() => handleRemoveEmployeeBenefit(eb.id)}
+                          className="p-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 rounded-xl text-xs font-semibold transition-all flex items-center gap-1"
+                          title={t('benefits.rhTab.removeBenefit')}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span className="hidden sm:inline">{t('benefits.rhTab.removeBenefit')}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1774,182 +1798,187 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
       {/* ==================================================================== */}
       {/* MODAL: FORMULÁRIO DE SOLICITAÇÃO DE BENEFÍCIO (COLABORADOR) */}
       {/* ==================================================================== */}
-      {selectedBenefitForModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-scaleUp">
-            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-white">Solicitar Adesão a Benefício</h3>
-                <p className="text-xs text-slate-400 mt-0.5">{selectedBenefitForModal.title}</p>
-              </div>
-              <button
-                onClick={() => setSelectedBenefitForModal(null)}
-                className="p-2 text-slate-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitBenefitRequest} className="space-y-4">
-              <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Fornecedor:</span>
-                  <span className="text-white font-bold">{selectedBenefitForModal.provider}</span>
+      {selectedBenefitForModal && (() => {
+        const dBen = getBenefitDisplay(selectedBenefitForModal, t, language);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-scaleUp">
+              <div className="flex items-center justify-between border-b border-[#172545] pb-4">
+                <div>
+                  <h3 className="text-lg font-bold text-white">{t('benefits.requestModal.title', { name: dBen.title })}</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">{dBen.title}</p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Valor Fornecido:</span>
-                  <span className="text-emerald-400 font-bold">{selectedBenefitForModal.company_value}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Desconto em Folha:</span>
-                  <span className="text-amber-400 font-bold">{selectedBenefitForModal.payroll_deduction_rule}</span>
-                </div>
+                <button
+                  onClick={() => setSelectedBenefitForModal(null)}
+                  className="p-2 text-slate-400 hover:text-white"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
-              {/* Se for Transporte (VT), campo de linhas de ônibus */}
-              {selectedBenefitForModal.category === 'transporte' && (
+              <form onSubmit={handleSubmitBenefitRequest} className="space-y-4">
+                <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{t('benefits.requestModal.provider')}:</span>
+                    <span className="text-white font-bold">{selectedBenefitForModal.provider}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{t('benefits.requestModal.companyValue')}:</span>
+                    <span className="text-emerald-400 font-bold">{dBen.company_value}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">{t('benefits.requestModal.payrollDeduction')}:</span>
+                    <span className="text-amber-400 font-bold">{dBen.payroll_deduction_rule}</span>
+                  </div>
+                </div>
+
+                {/* Se for Transporte (VT), campo de linhas de ônibus */}
+                {selectedBenefitForModal.category === 'transporte' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                      {t('benefits.requestModal.busLines')} *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder={t('benefits.requestModal.busLinesPlaceholder')}
+                      value={requestDetails.bus_lines || ''}
+                      onChange={(e) => setRequestDetails({ ...requestDetails, bus_lines: e.target.value })}
+                      className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Linhas de Ônibus / Metrô Utilizadas *
+                    {t('benefits.requestModal.notes')}
                   </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Linha 042 (Terminal Centro) + Metrô Linha Sul"
-                    value={requestDetails.bus_lines || ''}
-                    onChange={(e) => setRequestDetails({ ...requestDetails, bus_lines: e.target.value })}
-                    className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-purple-500"
+                  <textarea
+                    rows={3}
+                    placeholder={t('benefits.requestModal.notesPlaceholder')}
+                    value={requestNotes}
+                    onChange={(e) => setRequestNotes(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-purple-500 resize-none"
                   />
                 </div>
-              )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Observações / Justificativa (Opcional)
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Informações adicionais para o RH ou Gerente..."
-                  value={requestNotes}
-                  onChange={(e) => setRequestNotes(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-purple-500 resize-none"
-                />
-              </div>
+                <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-[11px] text-purple-300 flex items-start gap-2">
+                  <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {t('benefits.requestModal.notice')}
+                  </span>
+                </div>
 
-              <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-[11px] text-purple-300 flex items-start gap-2">
-                <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  Ao enviar, seu <strong>Gerente Direto</strong> e o setor de <strong>RH/DP</strong> serão
-                  automaticamente notificados para homologar sua adesão.
-                </span>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
-                <button
-                  type="button"
-                  onClick={() => setSelectedBenefitForModal(null)}
-                  className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingRequest}
-                  className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold rounded-xl shadow-lg shadow-purple-600/30"
-                >
-                  {submittingRequest ? 'Enviando...' : 'Confirmar Solicitação de Adesão'}
-                </button>
-              </div>
-            </form>
+                <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBenefitForModal(null)}
+                    className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
+                  >
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingRequest}
+                    className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-bold rounded-xl shadow-lg shadow-purple-600/30"
+                  >
+                    {submittingRequest ? t('common.saving') : t('benefits.requestModal.confirm')}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ==================================================================== */}
       {/* MODAL: VER DETALHES COMPLETOS DO BENEFÍCIO (REGULAMENTO) */}
       {/* ==================================================================== */}
-      {viewingBenefit && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 animate-scaleUp max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-[#172545] pb-4">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-pink-500/10 text-pink-400 border border-pink-500/20">
-                  {categoryLabels[viewingBenefit.category]}
-                </span>
-                <h3 className="text-xl font-bold text-white mt-1">{viewingBenefit.title}</h3>
-                <p className="text-xs text-slate-400">Fornecedor / Operadora: {viewingBenefit.provider}</p>
-              </div>
-              <button onClick={() => setViewingBenefit(null)} className="p-2 text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4 text-xs">
-              {/* Como Funciona */}
-              <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-2">
-                <span className="font-bold text-white text-sm flex items-center gap-1.5">
-                  <Info className="w-4 h-4 text-pink-400" />
-                  Como Funciona & Instruções de Uso
-                </span>
-                <p className="text-slate-300 leading-relaxed whitespace-pre-line text-sm">
-                  {viewingBenefit.description}
-                </p>
-              </div>
-
-              {/* Valores & Desconto em Folha */}
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-1">
-                  <span className="text-slate-400 font-semibold block">Valor Fornecido pela Empresa:</span>
-                  <p className="text-base font-bold text-emerald-400">{viewingBenefit.company_value}</p>
+      {viewingBenefit && (() => {
+        const dBen = getBenefitDisplay(viewingBenefit, t, language);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 animate-scaleUp max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-[#172545] pb-4">
+                <div>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-pink-500/10 text-pink-400 border border-pink-500/20">
+                    {getCategoryLabel(viewingBenefit.category)}
+                  </span>
+                  <h3 className="text-xl font-bold text-white mt-1">{dBen.title}</h3>
+                  <p className="text-xs text-slate-400">Fornecedor: {viewingBenefit.provider}</p>
                 </div>
-
-                <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-1">
-                  <span className="text-slate-400 font-semibold block">Regra de Desconto em Folha:</span>
-                  <p className="text-base font-bold text-amber-400">{viewingBenefit.payroll_deduction_rule}</p>
-                </div>
+                <button onClick={() => setViewingBenefit(null)} className="p-2 text-slate-400 hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
-              {/* Exemplo de Cálculo Explicativo */}
-              {viewingBenefit.deduction_calculation_example && (
-                <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl space-y-1">
-                  <span className="text-amber-400 font-bold block">💡 Exemplo Prático de Desconto na CTPS:</span>
-                  <p className="text-amber-200 font-mono leading-relaxed">
-                    {viewingBenefit.deduction_calculation_example}
+              <div className="space-y-4 text-xs">
+                {/* Como Funciona */}
+                <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-2">
+                  <span className="font-bold text-white text-sm flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-pink-400" />
+                    {t('benefits.detailsModal.howItWorks')}
+                  </span>
+                  <p className="text-slate-300 leading-relaxed whitespace-pre-line text-sm">
+                    {dBen.description}
                   </p>
                 </div>
-              )}
 
-              {/* Base Legal & Convenção Coletiva */}
-              {viewingBenefit.legal_basis && (
-                <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-2">
-                  <span className="text-slate-400 font-semibold block">Base Legal & Convenção Coletiva:</span>
-                  <p className="text-slate-200 font-medium">{viewingBenefit.legal_basis}</p>
-                  {viewingBenefit.convention_link && (
-                    <a
-                      href={viewingBenefit.convention_link}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-pink-400 hover:text-pink-300 font-bold underline mt-1"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Visualizar Convenção Coletiva Oficial
-                    </a>
-                  )}
+                {/* Valores & Desconto em Folha */}
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-1">
+                    <span className="text-slate-400 font-semibold block">{t('benefits.detailsModal.companyValue')}:</span>
+                    <p className="text-base font-bold text-emerald-400">{dBen.company_value}</p>
+                  </div>
+
+                  <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-1">
+                    <span className="text-slate-400 font-semibold block">{t('benefits.detailsModal.payrollDeduction')}:</span>
+                    <p className="text-base font-bold text-amber-400">{dBen.payroll_deduction_rule}</p>
+                  </div>
                 </div>
-              )}
-            </div>
 
-            <div className="flex justify-end pt-4 border-t border-[#172545]">
-              <button
-                onClick={() => setViewingBenefit(null)}
-                className="px-5 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] text-slate-200 text-xs font-bold rounded-xl border border-[#1e2d54]"
-              >
-                Fechar
-              </button>
+                {/* Exemplo de Cálculo Explicativo */}
+                {dBen.deduction_calculation_example && (
+                  <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl space-y-1">
+                    <span className="text-amber-400 font-bold block">{t('benefits.detailsModal.practicalExample')}</span>
+                    <p className="text-amber-200 font-mono leading-relaxed">
+                      {dBen.deduction_calculation_example}
+                    </p>
+                  </div>
+                )}
+
+                {/* Base Legal & Convenção Coletiva */}
+                {dBen.legal_basis && (
+                  <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-2">
+                    <span className="text-slate-400 font-semibold block">{t('benefits.detailsModal.legalBasis')}:</span>
+                    <p className="text-slate-200 font-medium">{dBen.legal_basis}</p>
+                    {viewingBenefit.convention_link && (
+                      <a
+                        href={viewingBenefit.convention_link}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-pink-400 hover:text-pink-300 font-bold underline mt-1"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        {t('benefits.detailsModal.viewOfficialDoc')}
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end pt-4 border-t border-[#172545]">
+                <button
+                  onClick={() => setViewingBenefit(null)}
+                  className="px-5 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] text-slate-200 text-xs font-bold rounded-xl border border-[#1e2d54]"
+                >
+                  {t('common.close')}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ==================================================================== */}
       {/* MODAL RH: CADASTRO / EDIÇÃO DE BENEFÍCIO */}
@@ -1960,10 +1989,10 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
             <div className="flex items-center justify-between border-b border-[#172545] pb-4">
               <div>
                 <h3 className="text-lg font-bold text-white">
-                  {editingBenefit ? 'Editar Benefício Corporativo' : 'Cadastrar Novo Benefício (RH)'}
+                  {editingBenefit ? t('benefits.benefitFormModal.editTitle') : t('benefits.benefitFormModal.newTitle')}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Preencha detalhadamente as regras de uso, desconto e convenção coletiva.
+                  {t('benefits.benefitFormModal.subtitle')}
                 </p>
               </div>
               <button onClick={() => setShowBenefitFormModal(false)} className="p-2 text-slate-400 hover:text-white">
@@ -1974,7 +2003,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
             <form onSubmit={handleSaveCompanyBenefit} className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Nome do Benefício *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.benefitFormModal.name')} *</label>
                   <input
                     type="text"
                     required
@@ -1986,20 +2015,17 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Categoria *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.benefitFormModal.category')} *</label>
                   <select
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value as BenefitCategory)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-pink-500"
                   >
-                    <option value="alimentacao">Alimentação & Refeição</option>
-                    <option value="transporte">Transporte & Mobilidade</option>
-                    <option value="saude">Saúde & Medicina</option>
-                    <option value="odonto">Odontologia</option>
-                    <option value="bem_estar">Bem-Estar & Fitness (TotalPass/Gympass)</option>
-                    <option value="educacao">Educação & Treinamento</option>
-                    <option value="seguro">Seguro & Proteção</option>
-                    <option value="outro">Outros</option>
+                    {Object.keys(categoryLabels).map((catKey) => (
+                      <option key={catKey} value={catKey}>
+                        {getCategoryLabel(catKey as BenefitCategory)}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -2007,7 +2033,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Fornecedor / Empresa Parceira *
+                    {t('benefits.benefitFormModal.provider')} *
                   </label>
                   <input
                     type="text"
@@ -2021,7 +2047,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Valor Fornecido pela Empresa *
+                    {t('benefits.benefitFormModal.companyValue')} *
                   </label>
                   <input
                     type="text"
@@ -2036,12 +2062,12 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Como Funciona & Regras de Uso (Texto Completo) *
+                  {t('benefits.benefitFormModal.description')} *
                 </label>
                 <textarea
                   rows={4}
                   required
-                  placeholder="Ex: Nosso vale refeição é oferecido pela Libercard. Pode ser usado em supermercados e restaurantes. NÃO PODE COMPRAR BEBIDA ALCOÓLICA, CIGARRO OU QUALQUER OUTRO PRODUTO QUE NÃO SEJA COMIDA!"
+                  placeholder="Instruções e regras de uso do benefício..."
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-pink-500 resize-none leading-relaxed"
@@ -2051,12 +2077,12 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Regra de Desconto em Folha *
+                    {t('benefits.benefitFormModal.deductionRule')} *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Desconto de 6% do valor total ganho"
+                    placeholder="Ex: Desconto de 6% do valor total fornecido"
                     value={formDeductionRule}
                     onChange={(e) => setFormDeductionRule(e.target.value)}
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-pink-500"
@@ -2065,19 +2091,19 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Benefício Pré-requisito / Dependência (Opcional)
+                    {t('benefits.benefitFormModal.prereq')}
                   </label>
                   <select
                     value={formPrereqId}
                     onChange={(e) => setFormPrereqId(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-pink-500"
                   >
-                    <option value="">Nenhum (Livre para qualquer funcionário)</option>
+                    <option value="">{t('benefits.benefitFormModal.nonePrereq')}</option>
                     {companyBenefits
                       .filter((b) => !editingBenefit || b.id !== editingBenefit.id)
                       .map((b) => (
                         <option key={b.id} value={b.id}>
-                          Exige: {b.title} ({b.provider})
+                          {b.title} ({b.provider})
                         </option>
                       ))}
                   </select>
@@ -2086,11 +2112,11 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Exemplo de Cálculo Explicativo do Desconto
+                  {t('benefits.benefitFormModal.calcExample')}
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Ex: Escala 6x1 = 14,10 x 6(dias) x 4(semanas) = 338,40 x 0,06 = R$ 20,30 de desconto na CTPS"
+                  placeholder="Ex: Escala 6x1 = 14,10 x 6(dias) x 4(semanas) = 338,40 x 0,06 = R$ 20,30..."
                   value={formDeductionExample}
                   onChange={(e) => setFormDeductionExample(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-pink-500 font-mono text-xs resize-none"
@@ -2100,11 +2126,11 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Base Legal / Convenção Coletiva
+                    {t('benefits.benefitFormModal.legalBasis')}
                   </label>
                   <input
                     type="text"
-                    placeholder="Ex: Estabelecido pela Convenção Coletiva do Comércio"
+                    placeholder="Ex: CCT do Comércio Varejista"
                     value={formLegalBasis}
                     onChange={(e) => setFormLegalBasis(e.target.value)}
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-pink-500"
@@ -2113,7 +2139,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Link do Documento / Convenção Coletiva
+                    {t('benefits.benefitFormModal.docLink')}
                   </label>
                   <input
                     type="url"
@@ -2133,7 +2159,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                     onChange={(e) => setFormAllowsRequest(e.target.checked)}
                     className="w-4 h-4 rounded accent-pink-600"
                   />
-                  <span>Permitir solicitação direta pelo colaborador</span>
+                  <span>{t('benefits.benefitFormModal.allowRequest')}</span>
                 </label>
 
                 <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -2143,7 +2169,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                     onChange={(e) => setFormActive(e.target.checked)}
                     className="w-4 h-4 rounded accent-emerald-600"
                   />
-                  <span>Benefício Ativo</span>
+                  <span>{t('benefits.benefitFormModal.active')}</span>
                 </label>
               </div>
 
@@ -2153,14 +2179,14 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                   onClick={() => setShowBenefitFormModal(false)}
                   className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingBenefit}
                   className="px-5 py-2.5 bg-gradient-to-r from-pink-600 to-purple-600 text-white text-xs font-bold rounded-xl shadow-lg shadow-pink-600/30"
                 >
-                  {savingBenefit ? 'Salvando...' : editingBenefit ? 'Salvar Alterações' : 'Cadastrar Benefício'}
+                  {savingBenefit ? t('common.saving') : editingBenefit ? t('common.save') : t('benefits.benefitFormModal.create')}
                 </button>
               </div>
             </form>
@@ -2175,7 +2201,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-5 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-[#172545] pb-4">
-              <h3 className="text-base font-bold text-white">Avaliar Solicitação de Benefício</h3>
+              <h3 className="text-base font-bold text-white">{t('benefits.rhTab.evaluateModalTitle')}</h3>
               <button onClick={() => setReviewingRequest(null)} className="p-2 text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
@@ -2186,7 +2212,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                 Colaborador: <strong className="text-white">{reviewingRequest.employee?.name}</strong>
               </p>
               <p className="text-slate-300">
-                Benefício: <strong className="text-pink-400">{reviewingRequest.benefit_name}</strong>
+                Benefício: <strong className="text-pink-400">{reviewingRequest.benefit ? getBenefitDisplay(reviewingRequest.benefit, t, language).title : (reviewingRequest.benefit_name || reviewingRequest.benefit?.title)}</strong>
               </p>
               {reviewingRequest.notes && (
                 <p className="text-slate-400 mt-1 italic">Obs: {reviewingRequest.notes}</p>
@@ -2195,7 +2221,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Parecer / Justificativa do RH (Opcional)
+                {t('benefits.rhTab.reviewNotes')}
               </label>
               <textarea
                 rows={3}
@@ -2214,7 +2240,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                 className="py-2.5 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/40 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
               >
                 <XCircle className="w-4 h-4" />
-                Recusar Pedido
+                {t('benefits.rhTab.reject')}
               </button>
               <button
                 type="button"
@@ -2223,7 +2249,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                 className="py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 transition-all flex items-center justify-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                Aprovar Benefício
+                {t('benefits.rhTab.approve')}
               </button>
             </div>
           </div>
@@ -2237,7 +2263,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-5 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-[#172545] pb-4">
-              <h3 className="text-base font-bold text-white">Vincular Benefício a Funcionário</h3>
+              <h3 className="text-base font-bold text-white">{t('benefits.assignModal.title')}</h3>
               <button onClick={() => setShowAssignModal(false)} className="p-2 text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
@@ -2245,14 +2271,14 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
             <form onSubmit={handleDirectAssignBenefit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Selecionar Colaborador *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.assignModal.selectEmployee')} *</label>
                 <select
                   required
                   value={assignEmpId}
                   onChange={(e) => setAssignEmpId(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                 >
-                  <option value="">Selecione um funcionário...</option>
+                  <option value="">{t('benefits.assignModal.selectEmployeePlaceholder')}</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.name} ({emp.department || 'Sem setor'} - {emp.position || 'Sem cargo'})
@@ -2262,17 +2288,17 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Benefício a Atribuir *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.assignModal.selectBenefit')} *</label>
                 <select
                   required
                   value={assignBenefitId}
                   onChange={(e) => setAssignBenefitId(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                 >
-                  <option value="">Selecione o benefício...</option>
+                  <option value="">{t('benefits.assignModal.selectBenefitPlaceholder')}</option>
                   {companyBenefits.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.title} ({b.provider})
+                      {getBenefitDisplay(b, t, language).title} ({b.provider})
                     </option>
                   ))}
                 </select>
@@ -2284,14 +2310,14 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                   onClick={() => setShowAssignModal(false)}
                   className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingAssign}
                   className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30"
                 >
-                  {savingAssign ? 'Salvando...' : 'Confirmar Vínculo'}
+                  {savingAssign ? t('common.saving') : t('benefits.assignModal.confirm')}
                 </button>
               </div>
             </form>
@@ -2307,8 +2333,8 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
           <div className="bg-[#0b1428] border border-[#172545] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-6 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-[#172545] pb-4">
               <div>
-                <h3 className="text-lg font-bold text-white">Solicitar Reembolso de Despesas</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Notificação enviada ao DP & Financeiro</p>
+                <h3 className="text-lg font-bold text-white">{t('benefits.newReimbModal.title')}</h3>
+                <p className="text-xs text-slate-400 mt-0.5">{t('benefits.newReimbModal.subtitle')}</p>
               </div>
               <button onClick={() => setShowNewReimbModal(false)} className="p-2 text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
@@ -2317,11 +2343,11 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
             <form onSubmit={handleSubmitReimbursement} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Título / Descrição Curta *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.newReimbModal.descTitle')} *</label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Combustível visita Loja Centro"
+                  placeholder={t('benefits.newReimbModal.descPlaceholder')}
                   value={reimbTitle}
                   onChange={(e) => setReimbTitle(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
@@ -2330,22 +2356,21 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Categoria *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.newReimbModal.category')} *</label>
                   <select
                     value={reimbCategory}
                     onChange={(e) => setReimbCategory(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
                   >
-                    <option value="combustivel_km">Combustível / Km</option>
-                    <option value="alimentacao">Alimentação</option>
-                    <option value="estacionamento_pedagio">Pedágio / Estacionamento</option>
-                    <option value="hospedagem">Hospedagem</option>
-                    <option value="cursos">Cursos</option>
-                    <option value="outros">Outros</option>
+                    {Object.keys(reimbursementLabels).map((catKey) => (
+                      <option key={catKey} value={catKey}>
+                        {getReimbCategoryLabel(catKey as BenefitReimbursement['category'])}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Valor (R$) *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.newReimbModal.amount')} *</label>
                   <input
                     type="number"
                     step="0.01"
@@ -2361,21 +2386,21 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               {reimbCategory === 'combustivel_km' && (
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Km Rodado</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.newReimbModal.km')}</label>
                     <input
                       type="number"
                       step="0.1"
-                      placeholder="Ex: 45.5"
+                      placeholder={t('benefits.newReimbModal.kmPlaceholder')}
                       value={reimbKm}
                       onChange={(e) => setReimbKm(e.target.value)}
                       className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Origem / Destino</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.newReimbModal.originDest')}</label>
                     <input
                       type="text"
-                      placeholder="Matriz -> Loja 03"
+                      placeholder={t('benefits.newReimbModal.originDestPlaceholder')}
                       value={reimbOriginDest}
                       onChange={(e) => setReimbOriginDest(e.target.value)}
                       className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
@@ -2385,7 +2410,7 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Comprovante / Cupom Fiscal</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.newReimbModal.receipt')}</label>
                 <input
                   type="file"
                   accept="image/*,.pdf"
@@ -2395,10 +2420,10 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Observações (Opcional)</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('benefits.newReimbModal.notes')}</label>
                 <textarea
                   rows={2}
-                  placeholder="Detalhes adicionais da despesa..."
+                  placeholder={t('benefits.newReimbModal.notesPlaceholder')}
                   value={reimbNotes}
                   onChange={(e) => setReimbNotes(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-500 resize-none"
@@ -2411,14 +2436,14 @@ export function Benefits({ currentEmployee, employees }: BenefitsProps) {
                   onClick={() => setShowNewReimbModal(false)}
                   className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
                 >
-                  Cancelar
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingReimb}
                   className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-bold rounded-xl shadow-lg shadow-emerald-600/30"
                 >
-                  {submittingReimb ? 'Enviando...' : 'Enviar Reembolso ao DP/Financeiro'}
+                  {submittingReimb ? t('common.saving') : t('benefits.newReimbModal.submit')}
                 </button>
               </div>
             </form>

@@ -52,6 +52,8 @@ import {
 } from '@/lib/supabase';
 import { hasPermission, canAccessTraining, isAdmin } from '@/lib/permissions';
 import { CertificateModal } from './CertificateModal';
+import { useI18n } from '@/lib/i18n';
+import { getTrainingDisplay } from '@/lib/translations/trainings';
 
 interface TrainingsLMSProps {
   currentEmployee: Employee | null;
@@ -246,9 +248,34 @@ Ao abastecer as prateleiras e gôndolas da loja:
 ];
 
 export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) {
+  const { t, language, locale } = useI18n();
   const [trainings, setTrainings] = useState<RhTraining[]>([]);
   const [enrollments, setEnrollments] = useState<RhTrainingEnrollment[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const getCategoryLabel = useCallback(
+    (cat: TrainingCategory) => {
+      switch (cat) {
+        case 'onboarding':
+          return t('trainings.categories.onboarding');
+        case 'operacional':
+          return t('trainings.categories.operacional');
+        case 'vendas':
+          return t('trainings.categories.vendas');
+        case 'lideranca':
+          return t('trainings.categories.lideranca');
+        case 'seguranca':
+          return t('trainings.categories.seguranca');
+        case 'sistemas':
+          return t('trainings.categories.sistemas');
+        case 'institucional':
+          return t('trainings.categories.institucional');
+        default:
+          return categoryLabels[cat] || cat;
+      }
+    },
+    [t]
+  );
 
   // Filters
   const [search, setSearch] = useState('');
@@ -833,19 +860,19 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 bg-blue-500/20 text-blue-300 text-[10px] font-extrabold uppercase tracking-wider rounded-full border border-blue-500/30 flex items-center gap-1">
-                <GraduationCap className="w-3.5 h-3.5" /> Universidade Corporativa Órbita
+                <GraduationCap className="w-3.5 h-3.5" /> {t('trainings.badge')}
               </span>
               {canManageCourses && (
                 <span className="px-2.5 py-0.5 bg-red-500/20 text-red-300 text-[10px] font-bold rounded-full border border-red-500/30">
-                  Modo Administrador
+                  {t('trainings.adminBadge')}
                 </span>
               )}
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Capacitação Contínua & Conquistas
+              {t('trainings.title')}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Aprenda os manuais de loja, regras operacionais, técnicas de atendimento e liderança. Complete as aulas, faça a prova e conquiste seu certificado oficial!
+              {t('trainings.subtitle')}
             </p>
           </div>
 
@@ -856,11 +883,11 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
             </div>
             <div>
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Meus Troféus & Certificados
+                {t('trainings.myTrophies')}
               </span>
               <div className="flex items-baseline gap-1.5 mt-0.5">
                 <span className="text-2xl font-bold text-amber-300">{myTotalCertificates}</span>
-                <span className="text-xs text-slate-400">concluído{myTotalCertificates !== 1 ? 's' : ''}</span>
+                <span className="text-xs text-slate-400">{t('trainings.completedCount', { count: myTotalCertificates })}</span>
               </div>
             </div>
           </div>
@@ -874,7 +901,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Buscar cursos, manuais, caixa, estoquista, loja, liderança..."
+              placeholder={t('trainings.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -887,13 +914,13 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
             >
-              <option value="todos">Todas as Trilhas</option>
-              <option value="operacional">Operacional & Loja</option>
-              <option value="vendas">Vendas & Atendimento</option>
-              <option value="lideranca">Liderança & Gestão</option>
-              <option value="onboarding">Integração</option>
-              <option value="seguranca">Segurança & EPIs</option>
-              <option value="sistemas">Sistemas Órbita</option>
+              <option value="todos">{t('trainings.filters.allTracks')}</option>
+              <option value="operacional">{t('trainings.categories.operacional')}</option>
+              <option value="vendas">{t('trainings.categories.vendas')}</option>
+              <option value="lideranca">{t('trainings.categories.lideranca')}</option>
+              <option value="onboarding">{t('trainings.categories.onboarding')}</option>
+              <option value="seguranca">{t('trainings.categories.seguranca')}</option>
+              <option value="sistemas">{t('trainings.categories.sistemas')}</option>
             </select>
 
             <select
@@ -901,9 +928,9 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               onChange={(e) => setStatusFilter(e.target.value as any)}
               className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
             >
-              <option value="todos">Todos os Status</option>
-              <option value="em_andamento">Em Andamento</option>
-              <option value="concluidos">Concluídos 🏆</option>
+              <option value="todos">{t('trainings.filters.allStatuses')}</option>
+              <option value="em_andamento">{t('trainings.filters.inProgress')}</option>
+              <option value="concluidos">{t('trainings.filters.completed')}</option>
             </select>
 
             {canManageCourses && (
@@ -923,7 +950,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Novo Curso / Treinamento</span>
+                <span>{t('trainings.filters.newCourse')}</span>
               </button>
             )}
           </div>
@@ -941,7 +968,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
             }`}
           >
             <AlertOctagon className="w-3.5 h-3.5 text-rose-400" />
-            <span>🚨 Meus Cursos Obrigatórios</span>
+            <span>{t('trainings.filters.mandatoryOnly')}</span>
           </button>
 
           <div className="flex items-center gap-1.5 bg-[#070d1e] border border-[#1e2d54] px-2.5 py-1 rounded-xl shrink-0">
@@ -951,7 +978,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               onChange={(e) => setStoreFilter(e.target.value)}
               className="bg-transparent text-slate-200 text-xs focus:outline-none"
             >
-              <option value="todos">Todas as Lojas</option>
+              <option value="todos">{t('trainings.filters.allStores')}</option>
               {availableStores.map((st) => (
                 <option key={st} value={st}>
                   {st}
@@ -967,7 +994,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               onChange={(e) => setPositionFilter(e.target.value)}
               className="bg-transparent text-slate-200 text-xs focus:outline-none"
             >
-              <option value="todos">Todos os Cargos</option>
+              <option value="todos">{t('trainings.filters.allPositions')}</option>
               {availablePositions.map((pos) => (
                 <option key={pos} value={pos}>
                   {pos}
@@ -986,6 +1013,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
           const progress = enrollment?.progress_percent || 0;
           const isLocked = !canAccessTraining(currentEmployee?.role, t.min_role_level);
           const isMandatoryMe = isMandatoryForMe(t);
+          const display = getTrainingDisplay(t, t, language);
 
           return (
             <div
@@ -1003,7 +1031,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               <div className="h-44 relative overflow-hidden bg-slate-900">
                 <img
                   src={t.cover_url || 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80'}
-                  alt={t.title}
+                  alt={display.title}
                   className={`w-full h-full object-cover transition-transform duration-500 ${
                     isLocked ? 'grayscale' : 'group-hover:scale-105'
                   }`}
@@ -1015,12 +1043,12 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border backdrop-blur-md ${
                     categoryColors[t.category] || 'bg-slate-800 text-slate-300 border-slate-700'
                   }`}>
-                    {categoryLabels[t.category] || t.category}
+                    {getCategoryLabel(t.category)}
                   </span>
                   {t.is_mandatory && (
                     <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase bg-rose-600/90 text-white border border-rose-400 shadow-md flex items-center gap-1">
                       <AlertOctagon className="w-3 h-3" />
-                      {isMandatoryMe ? 'Obrigatório para Você' : 'Obrigatório'}
+                      {isMandatoryMe ? t('trainings.cards.mandatoryMe') : t('trainings.cards.mandatory')}
                     </span>
                   )}
                 </div>
@@ -1030,16 +1058,16 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   {isLocked ? (
                     <span className="px-2.5 py-1 rounded-lg bg-red-950/90 text-red-300 border border-red-700/50 text-[10px] font-bold flex items-center gap-1 shadow-lg">
                       <Lock className="w-3 h-3" />
-                      Nível {roleLabels[t.min_role_level as EmployeeRole] || t.min_role_level}+
+                      {t('trainings.cards.requiresRole', { role: roleLabels[t.min_role_level as EmployeeRole] || t.min_role_level })}
                     </span>
                   ) : isCompleted ? (
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-500/90 text-white text-[10px] font-bold flex items-center gap-1 shadow-lg backdrop-blur-xs">
                       <Award className="w-3.5 h-3.5 text-amber-300" />
-                      Concluído 🏆
+                      {t('trainings.cards.completedBadge')}
                     </span>
                   ) : progress > 0 ? (
                     <span className="px-2.5 py-1 rounded-lg bg-blue-600/90 text-white text-[10px] font-bold shadow-lg">
-                      {progress}% Concluído
+                      {t('trainings.cards.completedPercent', { progress })}
                     </span>
                   ) : null}
                 </div>
@@ -1048,12 +1076,12 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-slate-200">
                   <span className="flex items-center gap-1 bg-black/60 px-2 py-0.5 rounded-md backdrop-blur-xs">
                     <Clock className="w-3.5 h-3.5 text-blue-400" />
-                    {t.duration_minutes} min
+                    {t('trainings.cards.durationMinutes', { minutes: t.duration_minutes })}
                   </span>
                   {t.quiz && t.quiz.length > 0 && (
                     <span className="flex items-center gap-1 bg-purple-950/80 text-purple-300 border border-purple-800/40 px-2 py-0.5 rounded-md text-[11px] font-semibold">
                       <HelpCircle className="w-3 h-3" />
-                      Prova Final ({t.quiz.length}q)
+                      {t('trainings.cards.finalQuizBadge', { count: t.quiz.length })}
                     </span>
                   )}
                 </div>
@@ -1063,10 +1091,10 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                 <div className="space-y-2">
                   <h3 className="font-bold text-white text-base leading-snug group-hover:text-blue-300 transition-colors line-clamp-2">
-                    {t.title}
+                    {display.title}
                   </h3>
                   <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                    {t.description}
+                    {display.description}
                   </p>
 
                   {/* Target Company & Position tags */}
@@ -1101,7 +1129,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <div className="flex items-center justify-between gap-2">
                     {isLocked ? (
                       <span className="text-xs text-red-400 font-semibold flex items-center gap-1">
-                        <Lock className="w-3.5 h-3.5" /> Requer cargo {roleLabels[t.min_role_level as EmployeeRole] || t.min_role_level}
+                        <Lock className="w-3.5 h-3.5" /> {t('trainings.cards.requiresRole', { role: roleLabels[t.min_role_level as EmployeeRole] || t.min_role_level })}
                       </span>
                     ) : isCompleted ? (
                       <button
@@ -1113,7 +1141,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                         className="w-full py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                       >
                         <Award className="w-4 h-4 text-amber-300" />
-                        <span>Ver Certificado Oficial</span>
+                        <span>{t('trainings.cards.viewCertificate')}</span>
                       </button>
                     ) : (
                       <button
@@ -1126,7 +1154,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                         }`}
                       >
                         <PlayCircle className="w-4 h-4" />
-                        <span>{progress > 0 ? 'Continuar Curso' : 'Iniciar Treinamento'}</span>
+                        <span>{progress > 0 ? t('trainings.cards.continueCourse') : t('trainings.cards.startCourse')}</span>
                       </button>
                     )}
 
@@ -1153,7 +1181,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                             setShowAdminModal(true);
                           }}
                           className="p-2 text-slate-400 hover:text-blue-300 hover:bg-blue-950/40 rounded-xl transition-colors"
-                          title="Editar Curso"
+                          title={t('trainings.cards.editCourse')}
                         >
                           <Sliders className="w-4 h-4" />
                         </button>
@@ -1161,7 +1189,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                           type="button"
                           onClick={(e) => handleDeleteCourse(t.id, e)}
                           className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-950/40 rounded-xl transition-colors"
-                          title="Excluir Curso"
+                          title={t('trainings.cards.deleteCourse')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1185,10 +1213,10 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
                   categoryColors[activeCourse.category] || 'bg-blue-500/20 text-blue-300'
                 }`}>
-                  {categoryLabels[activeCourse.category] || activeCourse.category}
+                  {getCategoryLabel(activeCourse.category)}
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold text-white leading-tight">
-                  {activeCourse.title}
+                  {getTrainingDisplay(activeCourse, t, language).title}
                 </h2>
               </div>
               <button
@@ -1203,7 +1231,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
             {activeCourse.lessons && activeCourse.lessons.length > 0 && (
               <div className="space-y-2">
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Trilha de Aulas do Curso:
+                  {t('trainings.player.trackTitle')}
                 </span>
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
                   {activeCourse.lessons.map((lesson, idx) => {
@@ -1230,7 +1258,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                         ) : (
                           <BookOpen className="w-3.5 h-3.5 text-amber-400" />
                         )}
-                        <span>Aula {idx + 1}: {lesson.title}</span>
+                        <span>{t('trainings.player.lessonPrefix', { idx: idx + 1 })} {lesson.title}</span>
                       </button>
                     );
                   })}
@@ -1294,7 +1322,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                         }`}
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>{isDone ? 'Aula Concluída ✓' : 'Marcar como Feita'}</span>
+                        <span>{isDone ? t('trainings.player.lessonDone') : t('trainings.player.markDone')}</span>
                       </button>
                     </div>
 
@@ -1382,20 +1410,17 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                             </div>
                           </div>
 
-                          {/* Slide Page Display */}
-                          <div className="min-h-[300px] max-h-[500px] bg-[#070d1e] rounded-xl border border-[#1e2d54] flex items-center justify-center overflow-hidden relative">
-                            {slidePages[currentSlidePage]?.endsWith('.pdf') ? (
-                              <iframe
-                                src={slidePages[currentSlidePage]}
-                                title={`Slide ${currentSlidePage + 1}`}
-                                className="w-full h-[450px] border-none"
-                              />
-                            ) : (
+                          <div className="min-h-[220px] max-h-[460px] overflow-y-auto bg-[#070d1e] rounded-xl border border-[#1e2d54] p-5 flex items-center justify-center">
+                            {slidePages[currentSlidePage]?.startsWith('http') ? (
                               <img
                                 src={slidePages[currentSlidePage]}
                                 alt={`Slide ${currentSlidePage + 1}`}
-                                className="w-full h-full max-h-[450px] object-contain"
+                                className="max-h-[420px] max-w-full object-contain rounded-lg shadow-md"
                               />
+                            ) : (
+                              <div className="prose prose-invert max-w-none text-slate-200 text-sm whitespace-pre-line leading-relaxed w-full">
+                                {slidePages[currentSlidePage]}
+                              </div>
                             )}
                           </div>
 
@@ -1428,40 +1453,38 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                       </div>
                     ) : currentLesson.type === 'documento' ? (
                       /* Document / Attachment Viewer */
-                      <div className="space-y-4">
-                        <div className="p-6 bg-[#0b1428] rounded-2xl border border-amber-800/40 space-y-4">
-                          <div className="flex items-center justify-between flex-wrap gap-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-xl bg-amber-950/80 border border-amber-700/50 flex items-center justify-center text-amber-400">
-                                <FileCheck className="w-5 h-5" />
-                              </div>
-                              <div>
-                                <h4 className="text-sm font-bold text-white">{currentLesson.title}</h4>
-                                <p className="text-xs text-slate-400">Documento / Manual Anexo de Instrução</p>
-                              </div>
+                      <div className="p-5 rounded-2xl bg-[#0b1428] border border-amber-900/30 space-y-4">
+                        <div className="flex items-center justify-between flex-wrap gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center justify-center">
+                              <FileCheck className="w-5 h-5" />
                             </div>
-                            <a
-                              href={currentLesson.content}
-                              target="_blank"
-                              rel="noreferrer"
-                              download
-                              className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
-                            >
-                              <Download className="w-3.5 h-3.5" />
-                              <span>Baixar / Visualizar Anexo</span>
-                            </a>
+                            <div>
+                              <h4 className="font-bold text-white text-sm">{currentLesson.title}</h4>
+                              <p className="text-xs text-slate-400">Documento / Manual Anexo de Instrução</p>
+                            </div>
                           </div>
-
-                          {currentLesson.content.endsWith('.pdf') && (
-                            <div className="rounded-xl overflow-hidden border border-[#1e2d54] h-[400px]">
-                              <iframe
-                                src={currentLesson.content}
-                                title={currentLesson.title}
-                                className="w-full h-full"
-                              />
-                            </div>
-                          )}
+                          <a
+                            href={currentLesson.content}
+                            target="_blank"
+                            rel="noreferrer"
+                            download
+                            className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>{t('trainings.player.viewAttachment')}</span>
+                          </a>
                         </div>
+
+                        {currentLesson.content.endsWith('.pdf') && (
+                          <div className="rounded-xl overflow-hidden border border-[#1e2d54] h-[400px]">
+                            <iframe
+                              src={currentLesson.content}
+                              title={currentLesson.title}
+                              className="w-full h-full"
+                            />
+                          </div>
+                        )}
                       </div>
                     ) : currentLesson.type === 'audio' ? (
                       <div className="p-6 rounded-2xl bg-gradient-to-r from-purple-950/30 via-[#0b1428] to-[#070d1e] border border-purple-800/40 space-y-4 text-center">
@@ -1474,7 +1497,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                         </div>
                         <audio controls className="w-full max-w-md mx-auto pt-2">
                           <source src={currentLesson.content} type="audio/mp3" />
-                          Seu navegador não suporta reprodução de áudio.
+                          {t('trainings.player.videoNotSupported')}
                         </audio>
                       </div>
                     ) : (
@@ -1488,10 +1511,10 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               })()
             ) : (
               <div className="p-6 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-3">
-                <p className="text-sm text-slate-300 leading-relaxed">{activeCourse.description}</p>
+                <p className="text-sm text-slate-300 leading-relaxed">{getTrainingDisplay(activeCourse, t, language).description}</p>
                 {activeCourse.video_url && (
                   <div className="rounded-2xl overflow-hidden aspect-video bg-black border border-[#1e2d54]">
-                    <iframe src={activeCourse.video_url} title={activeCourse.title} className="w-full h-full" allowFullScreen />
+                    <iframe src={activeCourse.video_url} title={getTrainingDisplay(activeCourse, t, language).title} className="w-full h-full" allowFullScreen />
                   </div>
                 )}
               </div>
@@ -1511,7 +1534,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   }}
                   className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl disabled:opacity-40 flex items-center gap-1 cursor-pointer"
                 >
-                  <ChevronLeft className="w-4 h-4" /> Anterior
+                  <ChevronLeft className="w-4 h-4" /> {t('trainings.player.prevLesson')}
                 </button>
                 <button
                   type="button"
@@ -1524,7 +1547,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   }}
                   className="px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] text-slate-300 text-xs font-semibold rounded-xl disabled:opacity-40 flex items-center gap-1 cursor-pointer"
                 >
-                  Próxima <ChevronRight className="w-4 h-4" />
+                  {t('trainings.player.nextLesson')} <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
@@ -1542,7 +1565,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-purple-600/30 flex items-center gap-2 transition-all cursor-pointer"
                   >
                     <HelpCircle className="w-4 h-4" />
-                    <span>Realizar Prova Final ({activeCourse.quiz.length} Questões)</span>
+                    <span>{t('trainings.player.startQuiz')} ({activeCourse.quiz.length})</span>
                   </button>
                 ) : (
                   <button
@@ -1554,7 +1577,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 flex items-center gap-2 transition-all cursor-pointer"
                   >
                     <Award className="w-4 h-4" />
-                    <span>Concluir Treinamento & Emitir Certificado</span>
+                    <span>{t('trainings.player.finishCourse')}</span>
                   </button>
                 )}
               </div>
@@ -1571,11 +1594,11 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
             <div className="flex items-start justify-between border-b border-[#172545] pb-4">
               <div className="space-y-1">
                 <span className="px-2.5 py-0.5 bg-purple-500/20 text-purple-300 text-[10px] font-extrabold uppercase rounded-full border border-purple-500/30">
-                  Avaliação Oficial de Conhecimento
+                  {t('trainings.quiz.title')}
                 </span>
-                <h3 className="text-lg font-bold text-white">{takingQuiz.title}</h3>
+                <h3 className="text-lg font-bold text-white">{getTrainingDisplay(takingQuiz, t, language).title}</h3>
                 <p className="text-xs text-slate-400">
-                  Nota mínima para aprovação e certificado: <strong className="text-purple-300">{takingQuiz.passing_score_percent || 70}%</strong>
+                  {t('trainings.quiz.passingRequired', { percent: takingQuiz.passing_score_percent || 70 })}
                 </p>
               </div>
               <button onClick={() => setTakingQuiz(null)} className="p-2 text-slate-400 hover:text-white">
@@ -1628,7 +1651,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     onClick={() => setTakingQuiz(null)}
                     className="px-4 py-2.5 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
                   >
-                    Voltar aos Módulos
+                    {t('trainings.player.prevLesson')}
                   </button>
                   <button
                     type="button"
@@ -1636,7 +1659,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     disabled={Object.keys(quizAnswers).length < (takingQuiz.quiz || []).length}
                     className="px-6 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 disabled:opacity-40 text-white text-xs font-bold rounded-xl shadow-lg shadow-purple-600/30 transition-all cursor-pointer"
                   >
-                    Submeter Prova & Obter Nota
+                    {t('trainings.quiz.submitAnswers')}
                   </button>
                 </div>
               </div>
@@ -1653,10 +1676,12 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
 
                 <div className="space-y-1">
                   <h3 className="text-2xl font-bold text-white">
-                    {passedQuiz ? '🎉 Parabéns! Você foi Aprovado!' : 'Que pena, tente novamente!'}
+                    {passedQuiz ? t('trainings.quiz.passedTitle') : t('trainings.quiz.failedTitle')}
                   </h3>
                   <p className="text-sm text-slate-300">
-                    Sua nota final foi de <strong className={passedQuiz ? 'text-emerald-400' : 'text-rose-400'}>{quizScore}%</strong> (Mínimo exigido: {takingQuiz.passing_score_percent || 70}%)
+                    {passedQuiz
+                      ? t('trainings.quiz.passedSubtitle', { score: quizScore || 0 })
+                      : t('trainings.quiz.failedSubtitle', { score: quizScore || 0, percent: takingQuiz.passing_score_percent || 70 })}
                   </p>
                 </div>
 
@@ -1671,7 +1696,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                       className="px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 flex items-center gap-2"
                     >
                       <Award className="w-4 h-4 text-amber-300" />
-                      Visualizar Certificado Oficial
+                      {t('trainings.quiz.issuedCertificateBtn')}
                     </button>
                   ) : (
                     <button
@@ -1683,7 +1708,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                       className="px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-lg flex items-center gap-2"
                     >
                       <RotateCcw className="w-4 h-4" />
-                      Refazer Prova
+                      {t('trainings.quiz.retake')}
                     </button>
                   )}
                 </div>
@@ -1703,7 +1728,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <GraduationCap className="w-5 h-5" />
                 </span>
                 <h3 className="text-lg font-bold text-white">
-                  {editingTrainingId ? 'Editar Curso / Manual' : 'Criar Novo Treinamento Corporativo'}
+                  {editingTrainingId ? t('trainings.adminModal.editTitle') : t('trainings.adminModal.newTitle')}
                 </h3>
               </div>
               <button onClick={() => setShowAdminModal(false)} className="p-2 text-slate-400 hover:text-white">
@@ -1716,55 +1741,59 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Título do Treinamento / Manual *
+                    {t('trainings.adminModal.fieldTitle')}
                   </label>
                   <input
                     type="text"
                     required
                     value={courseTitle}
                     onChange={(e) => setCourseTitle(e.target.value)}
-                    placeholder="Ex: Livro de Regras de como Arrumar a Seção"
+                    placeholder={t('trainings.adminModal.fieldTitlePlaceholder')}
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Trilha / Categoria</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                      {t('trainings.adminModal.fieldCategory')}
+                    </label>
                     <select
                       value={courseCategory}
                       onChange={(e) => setCourseCategory(e.target.value as any)}
                       className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500"
                     >
-                      <option value="operacional">Operacional & Loja</option>
-                      <option value="vendas">Vendas & Atendimento</option>
-                      <option value="lideranca">Liderança & Gestão</option>
-                      <option value="onboarding">Integração</option>
-                      <option value="seguranca">Segurança & EPIs</option>
-                      <option value="sistemas">Sistemas Órbita</option>
-                      <option value="institucional">Institucional</option>
+                      <option value="operacional">{t('trainings.categories.operacional')}</option>
+                      <option value="vendas">{t('trainings.categories.vendas')}</option>
+                      <option value="lideranca">{t('trainings.categories.lideranca')}</option>
+                      <option value="onboarding">{t('trainings.categories.onboarding')}</option>
+                      <option value="seguranca">{t('trainings.categories.seguranca')}</option>
+                      <option value="sistemas">{t('trainings.categories.sistemas')}</option>
+                      <option value="institucional">{t('trainings.categories.institucional')}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                      Nível de Acesso (Cargo Mínimo)
+                      {t('trainings.adminModal.fieldMinRole')}
                     </label>
                     <select
                       value={courseMinRole}
                       onChange={(e) => setCourseMinRole(e.target.value as any)}
                       className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500"
                     >
-                      <option value="todos">🌐 Todos os Colaboradores</option>
-                      <option value="operador">Operador ou Superior</option>
-                      <option value="supervisor">Supervisor ou Superior</option>
-                      <option value="gerente">Gerente ou Superior</option>
-                      <option value="admin">Apenas Diretoria / Admin</option>
+                      <option value="todos">{t('trainings.adminModal.roleAll')}</option>
+                      <option value="operador">{t('trainings.adminModal.roleOperator')}</option>
+                      <option value="supervisor">{t('trainings.adminModal.roleSupervisor')}</option>
+                      <option value="gerente">{t('trainings.adminModal.roleManager')}</option>
+                      <option value="admin">{t('trainings.adminModal.roleAdmin')}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Duração Total (Minutos)</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                      {t('trainings.adminModal.fieldDuration')}
+                    </label>
                     <input
                       type="number"
                       min={5}
@@ -1779,7 +1808,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                      <Building2 className="w-4 h-4 text-blue-400" /> Direcionamento por Loja & Cargo
+                      <Building2 className="w-4 h-4 text-blue-400" /> {t('trainings.adminModal.targetingTitle')}
                     </span>
                     <label className="flex items-center gap-2 cursor-pointer bg-rose-950/40 border border-rose-800/40 px-3 py-1 rounded-xl">
                       <input
@@ -1789,7 +1818,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                         className="rounded text-rose-600 focus:ring-rose-500"
                       />
                       <span className="text-xs font-bold text-rose-300 flex items-center gap-1">
-                        <AlertOctagon className="w-3.5 h-3.5" /> Treinamento Obrigatório
+                        <AlertOctagon className="w-3.5 h-3.5" /> {t('trainings.adminModal.mandatoryCheckbox')}
                       </span>
                     </label>
                   </div>
@@ -1798,9 +1827,9 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     {/* Stores Checkboxes */}
                     <div className="space-y-2">
                       <label className="block text-xs font-semibold text-slate-300">
-                        Lojas que podem/devem fazer:
+                        {t('trainings.adminModal.targetStoresLabel')}
                         <span className="text-[11px] text-slate-400 font-normal block">
-                          (Deixe vazio para liberar para todas as lojas)
+                          {t('trainings.adminModal.targetStoresHint')}
                         </span>
                       </label>
                       <div className="flex flex-wrap gap-1.5">
@@ -1831,9 +1860,9 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     {/* Positions Checkboxes */}
                     <div className="space-y-2">
                       <label className="block text-xs font-semibold text-slate-300">
-                        Cargos Específicos:
+                        {t('trainings.adminModal.targetPositionsLabel')}
                         <span className="text-[11px] text-slate-400 font-normal block">
-                          (Ex: Somente Caixa ou Somente Estoquista)
+                          {t('trainings.adminModal.targetPositionsHint')}
                         </span>
                       </label>
                       <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar">
@@ -1873,24 +1902,28 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Descrição dos Objetivos *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    {t('trainings.adminModal.fieldDesc')}
+                  </label>
                   <textarea
                     required
                     rows={2}
                     value={courseDesc}
                     onChange={(e) => setCourseDesc(e.target.value)}
-                    placeholder="Resuma os aprendizados e diretrizes corporativas..."
+                    placeholder={t('trainings.adminModal.fieldDescPlaceholder')}
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500 resize-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">URL da Imagem de Capa</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    {t('trainings.adminModal.fieldCover')}
+                  </label>
                   <input
                     type="url"
                     value={courseCoverUrl}
                     onChange={(e) => setCourseCoverUrl(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
+                    placeholder={t('trainings.adminModal.fieldCoverPlaceholder')}
                     className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500"
                   />
                 </div>
@@ -1900,7 +1933,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <BookOpen className="w-4 h-4 text-blue-400" /> Aulas e Conteúdo ({lessonsList.length})
+                    <BookOpen className="w-4 h-4 text-blue-400" /> {t('trainings.adminModal.lessonsSection', { count: lessonsList.length })}
                   </span>
                 </div>
 
@@ -1909,7 +1942,9 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     {lessonsList.map((les, idx) => (
                       <div key={les.id} className="p-3 rounded-xl bg-[#0b1428] border border-[#172545] flex items-center justify-between gap-3 text-xs">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-blue-400">Aula {idx + 1}:</span>
+                          <span className="font-bold text-blue-400">
+                            {t('trainings.adminModal.lessonPrefix', { idx: idx + 1 })}
+                          </span>
                           <span className="font-semibold text-white">{les.title}</span>
                           <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 uppercase font-mono">{les.type}</span>
                           {les.slide_pages && les.slide_pages.length > 1 && (
@@ -1932,7 +1967,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <input
                       type="text"
-                      placeholder="Título da Aula (Ex: Operação do Caixa)"
+                      placeholder={t('trainings.adminModal.lessonTitlePlaceholder')}
                       value={tempLessonTitle}
                       onChange={(e) => setTempLessonTitle(e.target.value)}
                       className="sm:col-span-2 px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none"
@@ -1942,11 +1977,11 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                       onChange={(e) => setTempLessonType(e.target.value as any)}
                       className="px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none"
                     >
-                      <option value="texto">📖 Texto / Manual</option>
-                      <option value="video">🎬 Vídeo Nativo / Embed</option>
-                      <option value="slide">📊 Slide / Apresentação</option>
-                      <option value="documento">📄 Documento / Anexo</option>
-                      <option value="audio">🎙️ Áudio / Podcast</option>
+                      <option value="texto">{t('trainings.adminModal.lessonTypeTexto')}</option>
+                      <option value="video">{t('trainings.adminModal.lessonTypeVideo')}</option>
+                      <option value="slide">{t('trainings.adminModal.lessonTypeSlide')}</option>
+                      <option value="documento">{t('trainings.adminModal.lessonTypeDoc')}</option>
+                      <option value="audio">{t('trainings.adminModal.lessonTypeAudio')}</option>
                     </select>
                   </div>
 
@@ -1957,14 +1992,18 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                         <Upload className="w-4 h-4" />
                       </div>
                       <div>
-                        <span className="text-xs font-bold text-white block">Subir Arquivo Nativo para a Aula</span>
-                        <span className="text-[10px] text-slate-400">Suporta Vídeo (.mp4), Slide (.pdf/.png), Docs (.xlsx/.docx) ou Imagem</span>
+                        <span className="text-xs font-bold text-white block">
+                          {t('trainings.adminModal.uploadNativeTitle')}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          {t('trainings.adminModal.uploadNativeSub')}
+                        </span>
                       </div>
                     </div>
 
                     <label className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 shadow-md">
                       <FileUp className="w-3.5 h-3.5" />
-                      <span>{uploadingFile ? 'Enviando...' : 'Selecionar Arquivo'}</span>
+                      <span>{uploadingFile ? t('trainings.adminModal.uploading') : t('trainings.adminModal.uploadSelectBtn')}</span>
                       <input
                         type="file"
                         accept="video/*,image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
@@ -1978,10 +2017,10 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   {tempSlidePages.length > 0 && (
                     <div className="p-2.5 bg-[#0b1428] rounded-xl border border-purple-800/40 text-xs flex items-center justify-between">
                       <span className="text-purple-300 font-semibold">
-                        {tempSlidePages.length} slide(s) carregado(s) para esta aula
+                        {t('trainings.adminModal.slidesLoaded', { count: tempSlidePages.length })}
                       </span>
                       <label className="text-[11px] text-purple-400 hover:text-purple-300 underline cursor-pointer">
-                        + Adicionar mais páginas/slides
+                        {t('trainings.adminModal.addMoreSlides')}
                         <input
                           type="file"
                           accept="image/*,.pdf"
@@ -1996,14 +2035,14 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     rows={3}
                     placeholder={
                       tempLessonType === 'video'
-                        ? 'URL do Vídeo (ou arquivo enviado acima)'
+                        ? t('trainings.adminModal.lessonContentVideoPlaceholder')
                         : tempLessonType === 'slide'
-                        ? 'URL da Apresentação / PDF (ou arquivo enviado acima)'
+                        ? t('trainings.adminModal.lessonContentSlidePlaceholder')
                         : tempLessonType === 'documento'
-                        ? 'URL do Documento (ou arquivo enviado acima)'
+                        ? t('trainings.adminModal.lessonContentDocPlaceholder')
                         : tempLessonType === 'audio'
-                        ? 'Cole a URL do Áudio MP3'
-                        : 'Escreva o texto explicativo, passos, regras e checklists da aula...'
+                        ? t('trainings.adminModal.lessonContentAudioPlaceholder')
+                        : t('trainings.adminModal.lessonContentTextPlaceholder')
                     }
                     value={tempLessonContent}
                     onChange={(e) => setTempLessonContent(e.target.value)}
@@ -2014,7 +2053,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                     onClick={handleAddLesson}
                     className="px-4 py-2 bg-blue-600/30 hover:bg-blue-600/40 text-blue-300 border border-blue-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" /> Adicionar Aula
+                    <Plus className="w-3.5 h-3.5" /> {t('trainings.adminModal.btnAddLesson')}
                   </button>
                 </div>
               </div>
@@ -2023,10 +2062,10 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
               <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <HelpCircle className="w-4 h-4 text-purple-400" /> Prova / Quiz Final ({quizQuestions.length} questões)
+                    <HelpCircle className="w-4 h-4 text-purple-400" /> {t('trainings.adminModal.quizSection', { count: quizQuestions.length })}
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400">Nota de Corte (%):</span>
+                    <span className="text-xs text-slate-400">{t('trainings.adminModal.passingScoreLabel')}</span>
                     <input
                       type="number"
                       min={50}
@@ -2058,7 +2097,7 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                 <div className="space-y-3 pt-2 border-t border-[#172545]/60">
                   <input
                     type="text"
-                    placeholder="Enunciado da Questão (Ex: O que significa a sigla PEPS?)"
+                    placeholder={t('trainings.adminModal.quizQuestionPlaceholder')}
                     value={tempQQuestion}
                     onChange={(e) => setTempQQuestion(e.target.value)}
                     className="w-full px-3 py-2 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none"
@@ -2066,51 +2105,51 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input
                       type="text"
-                      placeholder="Opção 1"
+                      placeholder={t('trainings.adminModal.quizOpt1')}
                       value={tempQOpt1}
                       onChange={(e) => setTempQOpt1(e.target.value)}
                       className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
                     />
                     <input
                       type="text"
-                      placeholder="Opção 2"
+                      placeholder={t('trainings.adminModal.quizOpt2')}
                       value={tempQOpt2}
                       onChange={(e) => setTempQOpt2(e.target.value)}
                       className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
                     />
                     <input
                       type="text"
-                      placeholder="Opção 3 (Opcional)"
+                      placeholder={t('trainings.adminModal.quizOpt3')}
                       value={tempQOpt3}
                       onChange={(e) => setTempQOpt3(e.target.value)}
                       className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
                     />
                     <input
                       type="text"
-                      placeholder="Opção 4 (Opcional)"
+                      placeholder={t('trainings.adminModal.quizOpt4')}
                       value={tempQOpt4}
                       onChange={(e) => setTempQOpt4(e.target.value)}
                       className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
                     />
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs text-slate-400">Alternativa Correta:</span>
+                    <span className="text-xs text-slate-400">{t('trainings.adminModal.quizCorrectAnswer')}</span>
                     <select
                       value={tempQCorrectIdx}
                       onChange={(e) => setTempQCorrectIdx(Number(e.target.value))}
                       className="px-3 py-1.5 bg-[#0b1428] border border-[#1e2d54] rounded-xl text-xs text-slate-100"
                     >
-                      <option value={0}>Opção 1</option>
-                      <option value={1}>Opção 2</option>
-                      <option value={2}>Opção 3</option>
-                      <option value={3}>Opção 4</option>
+                      <option value={0}>{t('trainings.adminModal.quizOpt1')}</option>
+                      <option value={1}>{t('trainings.adminModal.quizOpt2')}</option>
+                      <option value={2}>{t('trainings.adminModal.quizOpt3')}</option>
+                      <option value={3}>{t('trainings.adminModal.quizOpt4')}</option>
                     </select>
                     <button
                       type="button"
                       onClick={handleAddQuizQuestion}
                       className="ml-auto px-4 py-1.5 bg-purple-600/30 hover:bg-purple-600/40 text-purple-300 border border-purple-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Adicionar Questão
+                      <Plus className="w-3.5 h-3.5" /> {t('trainings.adminModal.btnAddQuestion')}
                     </button>
                   </div>
                 </div>
@@ -2122,14 +2161,14 @@ export function TrainingsLMS({ currentEmployee, employees }: TrainingsLMSProps) 
                   onClick={() => setShowAdminModal(false)}
                   className="px-4 py-2.5 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl cursor-pointer"
                 >
-                  Cancelar
+                  {t('trainings.adminModal.btnCancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingCourse}
                   className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
                 >
-                  {savingCourse ? 'Salvando...' : 'Publicar Treinamento'}
+                  {savingCourse ? t('trainings.adminModal.saving') : t('trainings.adminModal.btnSave')}
                 </button>
               </div>
             </form>

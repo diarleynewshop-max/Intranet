@@ -7,6 +7,7 @@ import {
   type Employee,
   supabase,
 } from '@/lib/supabase';
+import { useI18n } from '@/lib/i18n';
 
 interface PollWidgetProps {
   poll: AnnouncementPoll;
@@ -15,6 +16,7 @@ interface PollWidgetProps {
 }
 
 export function PollWidget({ poll, currentEmployee, onVoteChanged }: PollWidgetProps) {
+  const { t } = useI18n();
   const [submittingVote, setSubmittingVote] = useState(false);
 
   const options: AnnouncementPollOption[] = poll.options || [];
@@ -106,7 +108,7 @@ export function PollWidget({ poll, currentEmployee, onVoteChanged }: PollWidgetP
           </div>
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
-              {poll.multiple_choice ? 'Enquete (Múltipla Escolha)' : 'Votação Interativa'}
+              {poll.multiple_choice ? t('announcements.poll.multipleAllowed') : t('announcements.poll.singleChoice')}
             </span>
             <h4 className="text-sm font-bold text-white leading-tight">{poll.question}</h4>
           </div>
@@ -115,12 +117,12 @@ export function PollWidget({ poll, currentEmployee, onVoteChanged }: PollWidgetP
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <Users className="w-3.5 h-3.5 text-slate-500" />
           <span>
-            {totalVotes} {totalVotes === 1 ? 'voto' : 'votos'}
+            {t('announcements.poll.totalVotes', { count: totalVotes })}
           </span>
           {hasVoted && (
             <span className="flex items-center gap-1 text-emerald-400 bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-800/40 text-[10px] font-semibold">
               <CheckCircle2 className="w-3 h-3" />
-              Você votou
+              {t('announcements.poll.youVoted')}
             </span>
           )}
         </div>
@@ -174,7 +176,7 @@ export function PollWidget({ poll, currentEmployee, onVoteChanged }: PollWidgetP
 
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-slate-400 text-[11px]">
-                    {optVotes} {optVotes === 1 ? 'voto' : 'votos'}
+                    {t('announcements.poll.totalVotes', { count: optVotes })}
                   </span>
                   <span
                     className={`font-extrabold text-xs px-2 py-0.5 rounded-md ${
@@ -193,10 +195,10 @@ export function PollWidget({ poll, currentEmployee, onVoteChanged }: PollWidgetP
       </div>
 
       <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-        <span>{hasVoted ? 'Clique na sua opção para alterar/cancelar seu voto.' : 'Clique em uma opção para votar.'}</span>
+        <span>{hasVoted ? t('announcements.poll.clickToVote') : t('announcements.poll.clickToVote')}</span>
         <div className="flex items-center gap-1">
           <Vote className="w-3 h-3 text-indigo-400" />
-          <span className="text-indigo-400 font-medium">Votação instantânea</span>
+          <span className="text-indigo-400 font-medium">{t('announcements.poll.badge')}</span>
         </div>
       </div>
     </div>

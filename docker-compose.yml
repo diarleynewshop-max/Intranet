@@ -1,0 +1,7 @@
+services:
+  intranet-web:
+    build: .
+    container_name: intranet-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8480:80"

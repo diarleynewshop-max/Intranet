@@ -37,6 +37,8 @@ import {
 } from '@/lib/supabase';
 import { canAccessTraining, isAdmin, hasPermission } from '@/lib/permissions';
 import { SignaturePad } from '@/components/SignaturePad';
+import { useI18n } from '@/lib/i18n';
+import { getProcedureDisplay } from '@/lib/translations/pops';
 
 interface StandardProceduresProps {
   currentEmployee: Employee | null;
@@ -125,6 +127,17 @@ const POP_CATEGORIES: Record<string, { label: string; color: string }> = {
 };
 
 export function StandardProcedures({ currentEmployee, employees }: StandardProceduresProps) {
+  const { t, language, locale } = useI18n();
+
+  const getCategoryLabel = useCallback(
+    (catKey: string) => {
+      const key = `pops.categories.${catKey}`;
+      const val = t(key);
+      return val !== key ? val : POP_CATEGORIES[catKey]?.label || catKey;
+    },
+    [t]
+  );
+
   const [procedures, setProcedures] = useState<GrisStandardProcedure[]>([]);
   const [acknowledgments, setAcknowledgments] = useState<GrisProcedureAcknowledgment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -350,7 +363,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
         setSavedSignature(signatureDataUrl);
       }
 
-      alert('✍️ Assinatura e termo de ciência registrados com sucesso no sistema!');
+      alert(t('pops.signModal.successAlert'));
       setSigningPop(null);
       if (selectedPop?.id === signingPop.id) {
         setSelectedPop(null);
@@ -395,7 +408,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
 
         if (error) throw error;
         setProcedures((prev) => prev.map((p) => (p.id === editingPopId ? (data as GrisStandardProcedure) : p)));
-        alert('POP atualizado com sucesso!');
+        alert(t('pops.adminModal.updateSuccess'));
       } else {
         const { data, error } = await supabase
           .from('gris_standard_procedures')
@@ -405,7 +418,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
 
         if (error) throw error;
         setProcedures((prev) => [data as GrisStandardProcedure, ...prev]);
-        alert('🎉 Novo Procedimento Operacional Padrão publicado!');
+        alert(t('pops.adminModal.createSuccess'));
       }
 
       setShowCreateModal(false);
@@ -429,12 +442,12 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
   const handleDeletePop = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!canManagePops) return;
-    if (!confirm('Deseja realmente excluir este Procedimento Operacional Padrão?')) return;
+    if (!confirm(t('pops.card.confirmDelete'))) return;
 
     try {
       await supabase.from('gris_standard_procedures').delete().eq('id', id);
       setProcedures((prev) => prev.filter((p) => p.id !== id));
-      alert('POP excluído com sucesso.');
+      alert(t('pops.card.deleteSuccess'));
     } catch (err: any) {
       alert('Erro ao excluir: ' + err.message);
     }
@@ -479,17 +492,17 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 bg-blue-500/20 text-blue-300 text-[10px] font-extrabold uppercase tracking-wider rounded-full border border-blue-500/30 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5" /> Procedimentos Operacionais Padrão (POPs)
+                <BookOpen className="w-3.5 h-3.5" /> {t('pops.badge')}
               </span>
               <span className="px-2.5 py-0.5 bg-emerald-500/20 text-emerald-300 text-[10px] font-bold rounded-full border border-emerald-500/30">
-                Acesso de Todos os Colaboradores
+                {t('pops.accessAllBadge')}
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-              Normas, Checklists & Procedimentos de Loja
+              {t('pops.title')}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Consulte as diretrizes oficiais de abertura de loja, operação de caixa, recebimento de mercadorias e segurança. Declare sua leitura com assinatura digital obrigatória.
+              {t('pops.subtitle')}
             </p>
           </div>
 
@@ -500,11 +513,13 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
             </div>
             <div>
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Meus POPs Assinados
+                {t('pops.mySignedPops')}
               </span>
               <div className="flex items-baseline gap-1.5 mt-0.5">
                 <span className="text-2xl font-bold text-emerald-300">{myTotalSigned}</span>
-                <span className="text-xs text-slate-400">de {procedures.length} procedimento{procedures.length !== 1 ? 's' : ''}</span>
+                <span className="text-xs text-slate-400">
+                  {t('pops.ofProcedures', { total: procedures.length, plural: procedures.length !== 1 ? 's' : '' })}
+                </span>
               </div>
             </div>
           </div>
@@ -518,7 +533,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Buscar POP por código, título, caixa, estoque, regras..."
+              placeholder={t('pops.searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
@@ -531,10 +546,10 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
             >
-              <option value="todos">Todas as Áreas / Categorias</option>
-              {Object.entries(POP_CATEGORIES).map(([catKey, catObj]) => (
+              <option value="todos">{t('pops.allCategories')}</option>
+              {Object.entries(POP_CATEGORIES).map(([catKey]) => (
                 <option key={catKey} value={catKey}>
-                  {catObj.label}
+                  {getCategoryLabel(catKey)}
                 </option>
               ))}
             </select>
@@ -544,9 +559,9 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
               onChange={(e) => setStatusFilter(e.target.value as any)}
               className="px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
             >
-              <option value="todos">Todos os Status</option>
-              <option value="assinados">Assinados por Mim ✅</option>
-              <option value="pendentes">Pendentes de Assinatura ✍️</option>
+              <option value="todos">{t('pops.status.all')}</option>
+              <option value="assinados">{t('pops.status.signed')}</option>
+              <option value="pendentes">{t('pops.status.pending')}</option>
             </select>
 
             {canManagePops && (
@@ -568,7 +583,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                 className="px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Novo POP</span>
+                <span>{t('pops.newPopBtn')}</span>
               </button>
             )}
           </div>
@@ -577,7 +592,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
         {/* Store Breakdown Filter */}
         <div className="flex items-center gap-2 pt-2 border-t border-[#172545]/80 overflow-x-auto text-xs">
           <span className="text-slate-400 font-semibold flex items-center gap-1 shrink-0">
-            <Building2 className="w-3.5 h-3.5 text-blue-400" /> Filtrar por Loja:
+            <Building2 className="w-3.5 h-3.5 text-blue-400" /> {t('pops.filterByStore')}
           </span>
           <button
             type="button"
@@ -588,7 +603,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                 : 'bg-[#070d1e] text-slate-400 border border-[#1e2d54] hover:text-white'
             }`}
           >
-            Todas as Lojas
+            {t('pops.allStores')}
           </button>
           {availableStores.map((st) => (
             <button
@@ -616,6 +631,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
           const hasSigned = Boolean(myAcknowledgment);
           const isAccessible = canAccessPop(pop);
           const totalSignedByTeam = acknowledgments.filter((a) => a.procedure_id === pop.id).length;
+          const disp = getProcedureDisplay(pop, t, language);
 
           return (
             <div
@@ -642,16 +658,16 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                   <div className="flex items-center gap-1.5">
                     {pop.is_mandatory && (
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-rose-600/90 text-white border border-rose-400">
-                        Obrigatório
+                        {t('pops.card.mandatory')}
                       </span>
                     )}
                     {hasSigned ? (
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" /> Assinado
+                        <CheckCircle2 className="w-3 h-3" /> {t('pops.card.signed')}
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-                        <PenTool className="w-3 h-3" /> Pendente
+                        <PenTool className="w-3 h-3" /> {t('pops.card.pending')}
                       </span>
                     )}
                   </div>
@@ -661,15 +677,15 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                   <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border mb-1.5 ${
                     POP_CATEGORIES[pop.category]?.color || 'bg-slate-800 text-slate-300 border-slate-700'
                   }`}>
-                    {POP_CATEGORIES[pop.category]?.label || pop.category}
+                    {getCategoryLabel(pop.category)}
                   </span>
                   <h3 className="font-bold text-white text-base leading-snug group-hover:text-blue-300 transition-colors">
-                    {pop.title}
+                    {disp.title}
                   </h3>
                 </div>
 
                 <p className="text-xs text-slate-400 line-clamp-3 leading-relaxed">
-                  {pop.summary || 'Clique para abrir o procedimento operacional completo com instruções, anexos e checklists.'}
+                  {disp.summary || t('pops.card.defaultSummary')}
                 </p>
 
                 {/* Target Store & Position tags */}
@@ -679,7 +695,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                   <div className="flex items-center gap-1.5 flex-wrap pt-1 text-[10px]">
                     {pop.min_role_level && pop.min_role_level !== 'todos' && (
                       <span className="bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded">
-                        Nível {roleLabels[pop.min_role_level as EmployeeRole] || pop.min_role_level}+
+                        {t('pops.card.roleLevel', { role: roleLabels[pop.min_role_level as EmployeeRole] || pop.min_role_level })}
                       </span>
                     )}
                     {pop.target_companies && pop.target_companies.length > 0 && (
@@ -701,12 +717,12 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span className="flex items-center gap-1">
                     <UserCheck className="w-3.5 h-3.5 text-blue-400" />
-                    {totalSignedByTeam} assinatura{totalSignedByTeam !== 1 ? 's' : ''} na equipe
+                    {t('pops.card.signaturesInTeam', { count: totalSignedByTeam, plural: totalSignedByTeam !== 1 ? 's' : '' })}
                   </span>
                   {pop.attachments && pop.attachments.length > 0 && (
                     <span className="flex items-center gap-1 text-purple-400">
                       <Paperclip className="w-3.5 h-3.5" />
-                      {pop.attachments.length} anexo{pop.attachments.length !== 1 ? 's' : ''}
+                      {t('pops.card.attachmentsCount', { count: pop.attachments.length, plural: pop.attachments.length !== 1 ? 's' : '' })}
                     </span>
                   )}
                 </div>
@@ -714,7 +730,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                 <div className="flex items-center gap-2">
                   {!isAccessible ? (
                     <span className="w-full py-2 bg-red-950/30 text-red-400 border border-red-800/30 rounded-xl text-xs font-semibold text-center flex items-center justify-center gap-1">
-                      <Lock className="w-3.5 h-3.5" /> Restrito ao seu Cargo/Loja
+                      <Lock className="w-3.5 h-3.5" /> {t('pops.card.restricted')}
                     </span>
                   ) : hasSigned ? (
                     <button
@@ -726,7 +742,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                       className="flex-1 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>Abrir Detalhes & Assinatura</span>
+                      <span>{t('pops.card.openDetailsSigned')}</span>
                     </button>
                   ) : (
                     <button
@@ -739,7 +755,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                       className="flex-1 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20 cursor-pointer"
                     >
                       <PenTool className="w-3.5 h-3.5" />
-                      <span>Ler & Assinar POP</span>
+                      <span>{t('pops.card.openToSign')}</span>
                     </button>
                   )}
 
@@ -766,7 +782,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                           setShowCreateModal(true);
                         }}
                         className="p-2 text-slate-400 hover:text-blue-300 hover:bg-blue-950/40 rounded-xl transition-colors"
-                        title="Editar POP"
+                        title={t('pops.card.editTooltip')}
                       >
                         <Sliders className="w-4 h-4" />
                       </button>
@@ -774,7 +790,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                         type="button"
                         onClick={(e) => handleDeletePop(pop.id, e)}
                         className="p-2 text-slate-500 hover:text-red-400 hover:bg-red-950/40 rounded-xl transition-colors"
-                        title="Excluir POP"
+                        title={t('pops.card.deleteTooltip')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -788,243 +804,275 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
       </div>
 
       {/* Detailed POP Reader Modal */}
-      {selectedPop && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto custom-scrollbar">
-            {/* Modal Header */}
-            <div className="flex items-start justify-between border-b border-[#172545] pb-4 gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-bold text-blue-400 bg-blue-950/60 border border-blue-800/40 px-2.5 py-0.5 rounded-lg">
-                    {selectedPop.code}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
-                    POP_CATEGORIES[selectedPop.category]?.color || 'bg-slate-800 text-slate-300'
-                  }`}>
-                    {POP_CATEGORIES[selectedPop.category]?.label || selectedPop.category}
-                  </span>
-                  <span className="text-xs text-slate-400 font-semibold">Versão {selectedPop.version}</span>
+      {selectedPop && (() => {
+        const selectedPopDisp = getProcedureDisplay(selectedPop, t, language);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+            <div className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto custom-scrollbar">
+              {/* Modal Header */}
+              <div className="flex items-start justify-between border-b border-[#172545] pb-4 gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-xs font-bold text-blue-400 bg-blue-950/60 border border-blue-800/40 px-2.5 py-0.5 rounded-lg">
+                      {selectedPop.code}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
+                      POP_CATEGORIES[selectedPop.category]?.color || 'bg-slate-800 text-slate-300'
+                    }`}>
+                      {getCategoryLabel(selectedPop.category)}
+                    </span>
+                    <span className="text-xs text-slate-400 font-semibold">
+                      {t('pops.readerModal.version', { version: selectedPop.version })}
+                    </span>
+                  </div>
+                  <h2 className="text-lg sm:text-xl font-bold text-white leading-tight">
+                    {selectedPopDisp.title}
+                  </h2>
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold text-white leading-tight">
-                  {selectedPop.title}
-                </h2>
+                <button onClick={() => setSelectedPop(null)} className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-[#121f3f]">
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button onClick={() => setSelectedPop(null)} className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-[#121f3f]">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            {/* Target Breakdown & Applicability */}
-            <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] flex flex-wrap gap-4 text-xs">
-              <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Lojas Aplicáveis</span>
-                <span className="font-semibold text-white">
-                  {selectedPop.target_companies && selectedPop.target_companies.length > 0
-                    ? selectedPop.target_companies.join(', ')
-                    : '🌐 Todas as Lojas e Unidades'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Cargos Abrangidos</span>
-                <span className="font-semibold text-white">
-                  {selectedPop.target_positions && selectedPop.target_positions.length > 0
-                    ? selectedPop.target_positions.join(', ')
-                    : '👥 Todos os Colaboradores'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Nível Mínimo</span>
-                <span className="font-semibold text-white">
-                  {roleLabels[selectedPop.min_role_level as EmployeeRole] || selectedPop.min_role_level || 'Geral'}
-                </span>
-              </div>
-            </div>
-
-            {/* Content & Steps */}
-            <div className="space-y-4">
-              <span className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                Conteúdo & Procedimento Operacional Detalhado:
-              </span>
-              <div className="prose prose-invert max-w-none text-xs sm:text-sm text-slate-200 leading-relaxed bg-[#070d1e] p-5 rounded-2xl border border-[#172545] whitespace-pre-line">
-                {selectedPop.content || selectedPop.summary || 'Procedimento sem conteúdo de texto adicional.'}
-              </div>
-            </div>
-
-            {/* Attachments Section */}
-            {((selectedPop.attachments && selectedPop.attachments.length > 0) || selectedPop.document_url) && (
-              <div className="space-y-3">
-                <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Paperclip className="w-4 h-4 text-purple-400" /> Documentos & Anexos do POP
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {selectedPop.document_url && (
-                    <a
-                      href={selectedPop.document_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      download
-                      className="p-3 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] rounded-xl flex items-center justify-between text-xs text-slate-200 transition-all"
-                    >
-                      <span className="font-semibold flex items-center gap-2 truncate">
-                        <FileText className="w-4 h-4 text-blue-400 shrink-0" /> Manual Oficial (.pdf)
-                      </span>
-                      <Download className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-2" />
-                    </a>
-                  )}
-
-                  {(selectedPop.attachments || []).map((att, idx) => (
-                    <a
-                      key={idx}
-                      href={att.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      download
-                      className="p-3 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] rounded-xl flex items-center justify-between text-xs text-slate-200 transition-all"
-                    >
-                      <span className="font-semibold flex items-center gap-2 truncate">
-                        <FileText className="w-4 h-4 text-purple-400 shrink-0" /> {att.name}
-                      </span>
-                      <Download className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-2" />
-                    </a>
-                  ))}
+              {/* Target Breakdown & Applicability */}
+              <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] flex flex-wrap gap-4 text-xs">
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">
+                    {t('pops.readerModal.applicableStores')}
+                  </span>
+                  <span className="font-semibold text-white">
+                    {selectedPop.target_companies && selectedPop.target_companies.length > 0
+                      ? selectedPop.target_companies.join(', ')
+                      : t('pops.readerModal.allStores')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">
+                    {t('pops.readerModal.applicablePositions')}
+                  </span>
+                  <span className="font-semibold text-white">
+                    {selectedPop.target_positions && selectedPop.target_positions.length > 0
+                      ? selectedPop.target_positions.join(', ')
+                      : t('pops.readerModal.allPositions')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px] uppercase font-bold">
+                    {t('pops.readerModal.minRole')}
+                  </span>
+                  <span className="font-semibold text-white">
+                    {roleLabels[selectedPop.min_role_level as EmployeeRole] || selectedPop.min_role_level || 'Geral'}
+                  </span>
                 </div>
               </div>
-            )}
 
-            {/* Signature Status & Modal Action */}
-            {(() => {
-              const myAck = acknowledgments.find(
-                (a) => a.procedure_id === selectedPop.id && a.employee_id === currentEmployee?.id
-              );
+              {/* Content & Steps */}
+              <div className="space-y-4">
+                <span className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
+                  {t('pops.readerModal.contentSection')}
+                </span>
+                <div className="prose prose-invert max-w-none text-xs sm:text-sm text-slate-200 leading-relaxed bg-[#070d1e] p-5 rounded-2xl border border-[#172545] whitespace-pre-line">
+                  {selectedPopDisp.content || selectedPopDisp.summary || t('pops.readerModal.noContent')}
+                </div>
+              </div>
 
-              return (
-                <div className="p-5 rounded-2xl bg-[#070d1e] border border-[#1e2d54] flex flex-col sm:flex-row items-center justify-between gap-4">
-                  {myAck ? (
-                    <div className="flex items-center gap-3 w-full sm:w-auto">
-                      <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-400/30 flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-white text-xs sm:text-sm">Leitura & Ciência Declaradas</h4>
-                        <span className="text-[11px] text-slate-400">
-                          Assinado em {new Date(myAck.acknowledged_at).toLocaleDateString('pt-BR')} às {new Date(myAck.acknowledged_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+              {/* Attachments Section */}
+              {((selectedPop.attachments && selectedPop.attachments.length > 0) || selectedPop.document_url) && (
+                <div className="space-y-3">
+                  <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <Paperclip className="w-4 h-4 text-purple-400" /> {t('pops.readerModal.attachmentsSection')}
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {selectedPop.document_url && (
+                      <a
+                        href={selectedPop.document_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        download
+                        className="p-3 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] rounded-xl flex items-center justify-between text-xs text-slate-200 transition-all"
+                      >
+                        <span className="font-semibold flex items-center gap-2 truncate">
+                          <FileText className="w-4 h-4 text-blue-400 shrink-0" /> {t('pops.readerModal.officialManual')}
                         </span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-1 text-center sm:text-left">
-                      <h4 className="font-bold text-white text-sm">Assinatura Obrigatória</h4>
-                      <p className="text-xs text-slate-400">
-                        Ao assinar, você declara ter lido, compreendido e concordado com as diretrizes deste POP.
-                      </p>
-                    </div>
-                  )}
+                        <Download className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-2" />
+                      </a>
+                    )}
 
-                  {!myAck && (
-                    <button
-                      type="button"
-                      onClick={() => setSigningPop(selectedPop)}
-                      className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-600/30 flex items-center gap-2 cursor-pointer shrink-0"
-                    >
-                      <PenTool className="w-4 h-4" />
-                      <span>Assinar Procedimento Digitalmente</span>
-                    </button>
-                  )}
-                </div>
-              );
-            })()}
-
-            {/* Signatures List for Managers / Admins */}
-            {canManagePops && (
-              <div className="space-y-3 pt-4 border-t border-[#172545]">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <UserCheck className="w-4 h-4 text-blue-400" /> Colaboradores que Assinaram este POP ({acknowledgments.filter((a) => a.procedure_id === selectedPop.id).length})
-                </span>
-                <div className="max-h-40 overflow-y-auto custom-scrollbar space-y-2">
-                  {acknowledgments
-                    .filter((a) => a.procedure_id === selectedPop.id)
-                    .map((ack) => {
-                      const emp = ack.employee || employees.find((e) => e.id === ack.employee_id);
-                      return (
-                        <div key={ack.id} className="p-2.5 bg-[#070d1e] rounded-xl border border-[#1e2d54] flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                            <span className="font-semibold text-white">{emp?.name || 'Colaborador'}</span>
-                            <span className="text-slate-400 text-[11px]">({emp?.position || emp?.role})</span>
-                          </div>
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            {new Date(ack.acknowledged_at).toLocaleDateString('pt-BR')} {new Date(ack.acknowledged_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  {acknowledgments.filter((a) => a.procedure_id === selectedPop.id).length === 0 && (
-                    <p className="text-xs text-slate-500 italic p-2">Nenhum colaborador assinou este POP até o momento.</p>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Digital Signature Drawing Modal */}
-      {signingPop && currentEmployee && (
-        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          <div className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-6 my-auto">
-            <div className="flex items-start justify-between border-b border-[#172545] pb-4">
-              <div className="space-y-1">
-                <span className="px-2.5 py-0.5 bg-blue-500/20 text-blue-300 text-[10px] font-extrabold uppercase rounded-full border border-blue-500/30">
-                  Termo de Ciência & Assinatura Digital
-                </span>
-                <h3 className="text-base font-bold text-white">{signingPop.title}</h3>
-                <p className="text-xs text-slate-400">Código: {signingPop.code} • Versão {signingPop.version}</p>
-              </div>
-              <button onClick={() => setSigningPop(null)} className="p-2 text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <p className="text-xs text-slate-300 leading-relaxed bg-[#070d1e] p-3.5 rounded-xl border border-[#1e2d54]">
-                Eu, <strong className="text-white">{currentEmployee.name}</strong>, declaro que li, compreendi e assumo o compromisso de aplicar integralmente os padrões descritos neste Procedimento Operacional Padrão.
-              </p>
-
-              {/* Saved Signature Quick Option */}
-              {savedSignature && (
-                <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-300">Sua Assinatura Digital Salva:</span>
-                    <button
-                      type="button"
-                      onClick={() => handleConfirmSignature(savedSignature)}
-                      disabled={submittingSignature}
-                      className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shadow-md"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>{submittingSignature ? 'Assinando...' : 'Usar Esta Assinatura'}</span>
-                    </button>
+                    {(selectedPop.attachments || []).map((att, idx) => (
+                      <a
+                        key={idx}
+                        href={att.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        download
+                        className="p-3 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] rounded-xl flex items-center justify-between text-xs text-slate-200 transition-all"
+                      >
+                        <span className="font-semibold flex items-center gap-2 truncate">
+                          <FileText className="w-4 h-4 text-purple-400 shrink-0" /> {att.name}
+                        </span>
+                        <Download className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-2" />
+                      </a>
+                    ))}
                   </div>
-                  <div className="bg-white rounded-lg p-2 flex items-center justify-center max-h-20">
-                    <img src={savedSignature} alt="Assinatura Salva" className="max-h-16 object-contain" />
-                  </div>
-                  <span className="text-[10px] text-slate-400 block text-center">Ou desenhe uma nova assinatura abaixo:</span>
                 </div>
               )}
 
-              {/* Canvas Signature Pad */}
-              <div className="space-y-2">
-                <span className="text-xs font-bold text-slate-300 block">Desenhe sua Assinatura:</span>
-                <SignaturePad
-                  onSave={(dataUrl) => handleConfirmSignature(dataUrl)}
-                  onCancel={() => setSigningPop(null)}
-                  initialName={currentEmployee?.name}
-                />
+              {/* Signature Status & Modal Action */}
+              {(() => {
+                const myAck = acknowledgments.find(
+                  (a) => a.procedure_id === selectedPop.id && a.employee_id === currentEmployee?.id
+                );
+
+                return (
+                  <div className="p-5 rounded-2xl bg-[#070d1e] border border-[#1e2d54] flex flex-col sm:flex-row items-center justify-between gap-4">
+                    {myAck ? (
+                      <div className="flex items-center gap-3 w-full sm:w-auto">
+                        <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                          <CheckCircle2 className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-white text-xs sm:text-sm">
+                            {t('pops.readerModal.signedTitle')}
+                          </h4>
+                          <span className="text-[11px] text-slate-400">
+                            {t('pops.readerModal.signedAt', {
+                              date: new Date(myAck.acknowledged_at).toLocaleDateString(locale),
+                              time: new Date(myAck.acknowledged_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-1 text-center sm:text-left">
+                        <h4 className="font-bold text-white text-sm">
+                          {t('pops.readerModal.mandatorySignatureTitle')}
+                        </h4>
+                        <p className="text-xs text-slate-400">
+                          {t('pops.readerModal.mandatorySignatureDesc')}
+                        </p>
+                      </div>
+                    )}
+
+                    {!myAck && (
+                      <button
+                        type="button"
+                        onClick={() => setSigningPop(selectedPop)}
+                        className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-blue-600/30 flex items-center gap-2 cursor-pointer shrink-0"
+                      >
+                        <PenTool className="w-4 h-4" />
+                        <span>{t('pops.readerModal.signDigitallyBtn')}</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Signatures List for Managers / Admins */}
+              {canManagePops && (
+                <div className="space-y-3 pt-4 border-t border-[#172545]">
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <UserCheck className="w-4 h-4 text-blue-400" />
+                    {t('pops.readerModal.signedTeamListTitle', {
+                      count: acknowledgments.filter((a) => a.procedure_id === selectedPop.id).length,
+                    })}
+                  </span>
+                  <div className="max-h-40 overflow-y-auto custom-scrollbar space-y-2">
+                    {acknowledgments
+                      .filter((a) => a.procedure_id === selectedPop.id)
+                      .map((ack) => {
+                        const emp = ack.employee || employees.find((e) => e.id === ack.employee_id);
+                        return (
+                          <div key={ack.id} className="p-2.5 bg-[#070d1e] rounded-xl border border-[#1e2d54] flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                              <span className="font-semibold text-white">{emp?.name || 'Colaborador'}</span>
+                              <span className="text-slate-400 text-[11px]">({emp?.position || emp?.role})</span>
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              {new Date(ack.acknowledged_at).toLocaleDateString(locale)} {new Date(ack.acknowledged_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    {acknowledgments.filter((a) => a.procedure_id === selectedPop.id).length === 0 && (
+                      <p className="text-xs text-slate-500 italic p-2">{t('pops.readerModal.noSignaturesYet')}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Digital Signature Drawing Modal */}
+      {signingPop && currentEmployee && (() => {
+        const signingPopDisp = getProcedureDisplay(signingPop, t, language);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+            <div className="bg-[#0b1428] border border-[#1e2d54] rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl space-y-6 my-auto">
+              <div className="flex items-start justify-between border-b border-[#172545] pb-4">
+                <div className="space-y-1">
+                  <span className="px-2.5 py-0.5 bg-blue-500/20 text-blue-300 text-[10px] font-extrabold uppercase rounded-full border border-blue-500/30">
+                    {t('pops.signModal.tag')}
+                  </span>
+                  <h3 className="text-base font-bold text-white">{signingPopDisp.title}</h3>
+                  <p className="text-xs text-slate-400">
+                    {t('pops.signModal.codePrefix', { code: signingPop.code, version: signingPop.version })}
+                  </p>
+                </div>
+                <button onClick={() => setSigningPop(null)} className="p-2 text-slate-400 hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <p className="text-xs text-slate-300 leading-relaxed bg-[#070d1e] p-3.5 rounded-xl border border-[#1e2d54]">
+                  {t('pops.signModal.statement', { name: currentEmployee.name })}
+                </p>
+
+                {/* Saved Signature Quick Option */}
+                {savedSignature && (
+                  <div className="p-3 bg-[#070d1e] rounded-xl border border-[#1e2d54] space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-300">
+                        {t('pops.signModal.savedSignatureTitle')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmSignature(savedSignature)}
+                        disabled={submittingSignature}
+                        className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shadow-md"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>{submittingSignature ? t('pops.signModal.signing') : t('pops.signModal.useSavedBtn')}</span>
+                      </button>
+                    </div>
+                    <div className="bg-white rounded-lg p-2 flex items-center justify-center max-h-20">
+                      <img src={savedSignature} alt="Assinatura Salva" className="max-h-16 object-contain" />
+                    </div>
+                    <span className="text-[10px] text-slate-400 block text-center">
+                      {t('pops.signModal.orDrawNew')}
+                    </span>
+                  </div>
+                )}
+
+                {/* Canvas Signature Pad */}
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-slate-300 block">
+                    {t('pops.signModal.drawTitle')}
+                  </span>
+                  <SignaturePad
+                    onSave={(dataUrl) => handleConfirmSignature(dataUrl)}
+                    onCancel={() => setSigningPop(null)}
+                    initialName={currentEmployee?.name}
+                  />
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Admin Create / Edit POP Modal */}
       {showCreateModal && (
@@ -1036,7 +1084,7 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                   <BookOpen className="w-5 h-5" />
                 </span>
                 <h3 className="text-lg font-bold text-white">
-                  {editingPopId ? 'Editar Procedimento Operacional' : 'Criar Novo POP'}
+                  {editingPopId ? t('pops.adminModal.editTitle') : t('pops.adminModal.newTitle')}
                 </h3>
               </div>
               <button onClick={() => setShowCreateModal(false)} className="p-2 text-slate-400 hover:text-white">
@@ -1047,32 +1095,38 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
             <form onSubmit={handleSavePop} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Código do POP *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    {t('pops.adminModal.codeLabel')}
+                  </label>
                   <input
                     type="text"
                     required
-                    placeholder="Ex: POP-CX-005"
+                    placeholder={t('pops.adminModal.codePlaceholder')}
                     value={popCode}
                     onChange={(e) => setPopCode(e.target.value)}
                     className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 uppercase focus:outline-none focus:border-blue-500 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Área / Categoria</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    {t('pops.adminModal.categoryLabel')}
+                  </label>
                   <select
                     value={popCategory}
                     onChange={(e) => setPopCategory(e.target.value)}
                     className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-blue-500"
                   >
-                    {Object.entries(POP_CATEGORIES).map(([k, v]) => (
+                    {Object.entries(POP_CATEGORIES).map(([k]) => (
                       <option key={k} value={k}>
-                        {v.label}
+                        {getCategoryLabel(k)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Versão</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    {t('pops.adminModal.versionLabel')}
+                  </label>
                   <input
                     type="text"
                     placeholder="1.0"
@@ -1084,11 +1138,13 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Título do Procedimento *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  {t('pops.adminModal.titleLabel')}
+                </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Checklist de Fechamento do Caixa e Sangrias"
+                  placeholder={t('pops.adminModal.titlePlaceholder')}
                   value={popTitle}
                   onChange={(e) => setPopTitle(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
@@ -1098,13 +1154,13 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
               {/* Target Stores and Positions */}
               <div className="p-4 bg-[#070d1e] rounded-2xl border border-[#1e2d54] space-y-3">
                 <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-blue-400" /> Restrição por Loja e Nível de Acesso
+                  <Building2 className="w-4 h-4 text-blue-400" /> {t('pops.adminModal.restrictionTitle')}
                 </span>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Lojas que podem ver este POP:
+                      {t('pops.adminModal.targetStoresLabel')}
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {['Loja 1', 'Loja 2', 'Loja 3', 'Matriz', 'Centro de Distribuição'].map((st) => {
@@ -1130,7 +1186,9 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Nível de Cargo Mínimo:</label>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      {t('pops.adminModal.minRoleLabel')}
+                    </label>
                     <select
                       value={popMinRole}
                       onChange={(e) => setPopMinRole(e.target.value as any)}
@@ -1147,23 +1205,27 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Resumo Rápido</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  {t('pops.adminModal.summaryLabel')}
+                </label>
                 <textarea
                   rows={2}
                   value={popSummary}
                   onChange={(e) => setPopSummary(e.target.value)}
-                  placeholder="Explicação breve das diretrizes..."
+                  placeholder={t('pops.adminModal.summaryPlaceholder')}
                   className="w-full px-4 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none resize-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Conteúdo & Instruções Detalhadas</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  {t('pops.adminModal.contentLabel')}
+                </label>
                 <textarea
                   rows={6}
                   value={popContent}
                   onChange={(e) => setPopContent(e.target.value)}
-                  placeholder="Descreva passo a passo o procedimento, regras de segurança, prazos e responsabilidades..."
+                  placeholder={t('pops.adminModal.contentPlaceholder')}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none resize-none font-mono"
                 />
               </div>
@@ -1173,13 +1235,17 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                 <div className="flex items-center gap-2">
                   <Upload className="w-4 h-4 text-purple-400" />
                   <div>
-                    <span className="text-xs font-bold text-white block">Adicionar Anexos ao POP</span>
-                    <span className="text-[10px] text-slate-400">PDFs, Manuais, Imagens ou Modelos</span>
+                    <span className="text-xs font-bold text-white block">
+                      {t('pops.adminModal.attachmentsTitle')}
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {t('pops.adminModal.attachmentsSub')}
+                    </span>
                   </div>
                 </div>
                 <label className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-md">
                   <FileUp className="w-3.5 h-3.5" />
-                  <span>{uploadingAttachment ? 'Enviando...' : 'Subir Anexo'}</span>
+                  <span>{uploadingAttachment ? t('pops.adminModal.uploading') : t('pops.adminModal.uploadBtn')}</span>
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx,.xls,.xlsx,image/*"
@@ -1213,14 +1279,14 @@ export function StandardProcedures({ currentEmployee, employees }: StandardProce
                   onClick={() => setShowCreateModal(false)}
                   className="px-4 py-2.5 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl cursor-pointer"
                 >
-                  Cancelar
+                  {t('pops.adminModal.btnCancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingPop}
                   className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
                 >
-                  {savingPop ? 'Salvando...' : 'Publicar POP'}
+                  {savingPop ? t('pops.adminModal.saving') : t('pops.adminModal.btnSave')}
                 </button>
               </div>
             </form>

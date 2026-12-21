@@ -42,6 +42,7 @@ import {
 } from '@/lib/supabase';
 import { hasPermission } from '@/lib/permissions';
 import { SignaturePad } from '@/components/SignaturePad';
+import { useI18n } from '@/lib/i18n';
 
 interface DepartmentPersonnelProps {
   currentEmployee: Employee | null;
@@ -54,6 +55,19 @@ export function DepartmentPersonnel({
   currentEmployee,
   employees,
 }: DepartmentPersonnelProps) {
+  const { t, locale, language } = useI18n();
+
+  const getStatusLabel = (st: string) => t(`dp.statuses.${st}`) || st;
+  const getVacationTypeLabel = (tp: string) => t(`dp.vacationsTab.types.${tp}`) || tp;
+  const getPayslipTypeLabel = (tp: string) => t(`dp.payslipsTab.types.${tp}`) || tp;
+  const getAdjustmentTypeLabel = (tp: string) => t(`dp.adjustmentsTab.types.${tp}`) || tp;
+
+  const formatCurrency = (val?: number | null) => {
+    if (val === null || val === undefined) return '';
+    const symbol = locale === 'zh-CN' ? '¥ ' : locale === 'en-US' ? '$ ' : 'R$ ';
+    return symbol + Number(val).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+
   const [activeTab, setActiveTab] = useState<DPTab>('ferias');
 
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -940,10 +954,10 @@ export function DepartmentPersonnel({
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
             <Clock className="w-7 h-7 text-emerald-400" />
-            Departamento Pessoal (DP)
+            {t('dp.title')}
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Gestão de férias, holerites digitais, controle de EPIs, atestados médicos e conformidade trabalhista.
+            {t('dp.subtitle')}
           </p>
         </div>
 
@@ -954,7 +968,7 @@ export function DepartmentPersonnel({
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white rounded-xl font-medium shadow-lg shadow-amber-600/30 transition-all text-sm"
             >
               <Palmtree className="w-4 h-4" />
-              Programar / Solicitar Férias
+              {t('dp.requestVacation')}
             </button>
           )}
 
@@ -964,7 +978,7 @@ export function DepartmentPersonnel({
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-medium shadow-lg shadow-emerald-600/30 transition-all text-sm"
             >
               <Upload className="w-4 h-4" />
-              Enviar Atestado Médico
+              {t('dp.sendCertificate')}
             </button>
           )}
 
@@ -981,7 +995,7 @@ export function DepartmentPersonnel({
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-medium shadow-lg shadow-purple-600/30 transition-all text-sm"
             >
               <Upload className="w-4 h-4" />
-              Publicar Holerite (PDF Contabilidade)
+              {t('dp.publishPayslip')}
             </button>
           )}
 
@@ -1000,7 +1014,7 @@ export function DepartmentPersonnel({
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white rounded-xl font-medium shadow-lg shadow-teal-600/30 transition-all text-sm"
             >
               <Plus className="w-4 h-4" />
-              Registrar Entrega de EPI
+              {t('dp.registerEpi')}
             </button>
           )}
 
@@ -1010,7 +1024,7 @@ export function DepartmentPersonnel({
               className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl font-medium shadow-lg shadow-blue-600/30 transition-all text-sm"
             >
               <Plus className="w-4 h-4" />
-              Solicitar Ajuste de Ponto
+              {t('dp.requestAdjustment')}
             </button>
           )}
         </div>
@@ -1027,7 +1041,7 @@ export function DepartmentPersonnel({
           }`}
         >
           <Palmtree className="w-4 h-4" />
-          <span>Gestão de Férias</span>
+          <span>{t('dp.tabs.vacations')}</span>
           {vacations.filter((v) => v.status === 'pendente').length > 0 && (
             <span className="flex items-center gap-1">
               <span className="relative flex h-2 w-2">
@@ -1050,7 +1064,7 @@ export function DepartmentPersonnel({
           }`}
         >
           <Receipt className="w-4 h-4" />
-          <span>Holerites & Rendimentos</span>
+          <span>{t('dp.tabs.payslips')}</span>
           {payslips.filter((p) => !p.read_at && p.employee_id === currentEmployee?.id).length > 0 && (
             <span className="flex items-center gap-1">
               <span className="relative flex h-2 w-2">
@@ -1073,7 +1087,7 @@ export function DepartmentPersonnel({
           }`}
         >
           <Shield className="w-4 h-4" />
-          <span>Ficha de EPIs & Equipamentos</span>
+          <span>{t('dp.tabs.epis')}</span>
           {epis.filter((e) => !e.signature_url && e.employee_id === currentEmployee?.id).length > 0 && (
             <span className="flex items-center gap-1">
               <span className="relative flex h-2 w-2">
@@ -1096,7 +1110,7 @@ export function DepartmentPersonnel({
           }`}
         >
           <FileCheck2 className="w-4 h-4" />
-          <span>Atestados Médicos</span>
+          <span>{t('dp.tabs.certificates')}</span>
           {certificates.filter((c) => c.status === 'pendente').length > 0 && (
             <span className="flex items-center gap-1">
               <span className="relative flex h-2 w-2">
@@ -1119,7 +1133,7 @@ export function DepartmentPersonnel({
           }`}
         >
           <Lock className="w-4 h-4 text-amber-400" />
-          <span>Espelho & Banco de Horas</span>
+          <span>{t('dp.tabs.timeMirror')}</span>
           <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold uppercase tracking-wider">
             Standby (API)
           </span>
@@ -1134,7 +1148,7 @@ export function DepartmentPersonnel({
           }`}
         >
           <History className="w-4 h-4" />
-          <span>Ajustes & Abonos</span>
+          <span>{t('dp.tabs.adjustments')}</span>
         </button>
       </div>
 
@@ -1143,23 +1157,23 @@ export function DepartmentPersonnel({
         <div className="space-y-6">
           <div className="grid sm:grid-cols-3 gap-4">
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Período Aquisitivo</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.vacationsTab.vestingPeriod')}</span>
               <p className="text-xl font-bold text-white mt-1">2025 / 2026</p>
-              <span className="text-xs text-emerald-400 mt-1 block">30 dias disponíveis para agendamento</span>
+              <span className="text-xs text-emerald-400 mt-1 block">{t('dp.vacationsTab.daysAvailable', { days: 30 })}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Férias Agendadas</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.vacationsTab.scheduledDays')}</span>
               <p className="text-xl font-bold text-amber-400 mt-1">
-                {vacations.filter((v) => v.status === 'aprovado_gestor').length} aprovada(s)
+                {vacations.filter((v) => v.status === 'aprovado_gestor').length}
               </p>
-              <span className="text-xs text-slate-400 mt-1 block">Sincronizadas com o Calendário</span>
+              <span className="text-xs text-slate-400 mt-1 block">{t('dp.tabs.timeMirror')}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Abono Pecuniário</span>
-              <p className="text-xl font-bold text-blue-400 mt-1">Opção de 10 dias</p>
-              <span className="text-xs text-slate-400 mt-1 block">Permitida conversão em dinheiro</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.vacationsTab.soldDays')}</span>
+              <p className="text-xl font-bold text-blue-400 mt-1">10 {t('dp.vacationsTab.colDays')}</p>
+              <span className="text-xs text-slate-400 mt-1 block">{t('dp.vacationsTab.sellDaysBadge')}</span>
             </div>
           </div>
 
@@ -1167,12 +1181,12 @@ export function DepartmentPersonnel({
           <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-xl space-y-4">
             <h3 className="font-bold text-white text-base flex items-center gap-2">
               <Palmtree className="w-5 h-5 text-amber-400" />
-              Solicitações de Férias da Equipe
+              {t('dp.vacationsTab.requestsHistory')}
             </h3>
 
             {vacations.length === 0 ? (
               <div className="p-8 text-center text-slate-400 text-sm">
-                Nenhuma solicitação de férias registrada.
+                {t('dp.vacationsTab.empty')}
               </div>
             ) : (
               <div className="grid gap-3">
@@ -1188,7 +1202,7 @@ export function DepartmentPersonnel({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-white text-sm">
-                            {v.employee?.name || 'Colaborador'}
+                            {v.employee?.name || t('dp.vacationsTab.colEmployee')}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
@@ -1199,14 +1213,14 @@ export function DepartmentPersonnel({
                                 : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
                             }`}
                           >
-                            {v.status === 'aprovado_gestor' ? 'Aprovado' : v.status === 'reprovado' ? 'Reprovado' : 'Pendente'}
+                            {getStatusLabel(v.status)}
                           </span>
                         </div>
                         <p className="text-xs text-slate-400 mt-1">
-                          De {new Date(v.start_date).toLocaleDateString('pt-BR')} até{' '}
-                          {new Date(v.end_date).toLocaleDateString('pt-BR')} ({v.days_count} dias)
-                          {v.sell_days && ' • Com Abono Pecuniário (10 dias)'}
-                          {v.advance_thirteenth && ' • Com Adiantamento do 13º'}
+                          De {new Date(v.start_date).toLocaleDateString(locale)} até{' '}
+                          {new Date(v.end_date).toLocaleDateString(locale)} ({v.days_count} {t('dp.vacationsTab.colDays')})
+                          {v.sell_days && ` • ${t('dp.vacationsTab.sellDaysBadge')}`}
+                          {v.advance_thirteenth && ` • ${t('dp.vacationsTab.advance13thBadge')}`}
                         </p>
                       </div>
                     </div>
@@ -1217,13 +1231,13 @@ export function DepartmentPersonnel({
                           onClick={() => handleApproveVacation(v, 'reprovado')}
                           className="px-3 py-1.5 bg-red-600/20 text-red-300 border border-red-500/30 rounded-xl text-xs font-semibold hover:bg-red-600/30 transition-all"
                         >
-                          Reprovar
+                          {t('dp.certificatesTab.reject')}
                         </button>
                         <button
                           onClick={() => handleApproveVacation(v, 'aprovado_gestor')}
                           className="px-4 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-500 transition-all shadow-md shadow-emerald-600/30"
                         >
-                          Aprovar Férias
+                          {t('dp.certificatesTab.approve')}
                         </button>
                       </div>
                     )}
@@ -1241,25 +1255,25 @@ export function DepartmentPersonnel({
           {/* Summary KPIs */}
           <div className="grid sm:grid-cols-3 gap-4">
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Total de Holerites</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.payslipsTab.kpiTotal')}</span>
               <p className="text-xl font-bold text-white mt-1">{payslips.length}</p>
-              <span className="text-xs text-purple-400 mt-1 block">Recibos vinculados no sistema</span>
+              <span className="text-xs text-purple-400 mt-1 block">{t('dp.payslipsTab.kpiTotalDesc')}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Confirmações de Leitura</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.payslipsTab.kpiRead')}</span>
               <p className="text-xl font-bold text-emerald-400 mt-1">
                 {payslips.filter((p) => p.read_at).length}
               </p>
-              <span className="text-xs text-slate-400 mt-1 block">Colaboradores que já visualizaram</span>
+              <span className="text-xs text-slate-400 mt-1 block">{t('dp.payslipsTab.kpiReadDesc')}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Pendentes de Acesso</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.payslipsTab.kpiPending')}</span>
               <p className="text-xl font-bold text-amber-400 mt-1">
                 {payslips.filter((p) => !p.read_at).length}
               </p>
-              <span className="text-xs text-slate-400 mt-1 block">Aguardando confirmação de recebimento</span>
+              <span className="text-xs text-slate-400 mt-1 block">{t('dp.payslipsTab.kpiPendingDesc')}</span>
             </div>
           </div>
 
@@ -1268,10 +1282,10 @@ export function DepartmentPersonnel({
               <div>
                 <h3 className="font-bold text-white text-base flex items-center gap-2">
                   <Receipt className="w-5 h-5 text-purple-400" />
-                  Holerites & Contracheques Digitais
+                  {t('dp.payslipsTab.title')}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Recibos da contabilidade vinculados por <strong>CPF</strong> e <strong>Razão Social de Contratação</strong>
+                  {t('dp.payslipsTab.subtitle')}
                 </p>
               </div>
 
@@ -1283,7 +1297,7 @@ export function DepartmentPersonnel({
                     type="text"
                     value={payslipSearch}
                     onChange={(e) => setPayslipSearch(e.target.value)}
-                    placeholder="Buscar por colaborador, CPF..."
+                    placeholder={t('dp.payslipsTab.searchPlaceholder')}
                     className="pl-8 pr-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-purple-500 w-48 sm:w-56"
                   />
                 </div>
@@ -1301,7 +1315,7 @@ export function DepartmentPersonnel({
                     onClick={() => setPayslipMonthFilter('')}
                     className="text-xs text-slate-400 hover:text-white"
                   >
-                    Limpar
+                    {t('dp.payslipsTab.clearFilter')}
                   </button>
                 )}
 
@@ -1318,7 +1332,7 @@ export function DepartmentPersonnel({
                     className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-purple-600/30 flex items-center gap-1.5 transition-all"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    Publicar PDF da Contabilidade
+                    {t('dp.payslipsTab.publishBtn')}
                   </button>
                 )}
               </div>
@@ -1335,9 +1349,9 @@ export function DepartmentPersonnel({
             }).length === 0 ? (
               <div className="p-12 text-center text-slate-400 text-sm space-y-2">
                 <Receipt className="w-8 h-8 text-slate-600 mx-auto" />
-                <p className="font-semibold text-slate-300">Nenhum holerite encontrado com os filtros atuais.</p>
+                <p className="font-semibold text-slate-300">{t('dp.payslipsTab.empty')}</p>
                 <p className="text-xs text-slate-500">
-                  {canManageDP ? 'Clique em "Publicar PDF da Contabilidade" para carregar um novo arquivo.' : 'Os holerites publicados pela contabilidade aparecerão aqui.'}
+                  {canManageDP ? t('dp.payslipsTab.emptyUploadHint') : t('dp.payslipsTab.emptyDesc')}
                 </p>
               </div>
             ) : (
@@ -1352,15 +1366,8 @@ export function DepartmentPersonnel({
                   return matchMonth && matchSearch;
                 }).map((p) => {
                   const targetEmp = p.employee || employees.find((e) => e.id === p.employee_id);
-                  const cpfDisplay = p.employee_cpf || cpfOf(targetEmp?.id) || 'CPF não informado';
+                  const cpfDisplay = p.employee_cpf || cpfOf(targetEmp?.id) || t('dp.payslipsTab.unspecifiedCpf');
                   const legalCompany = p.company_legal_name || targetEmp?.legal_company_name || targetEmp?.company?.legal_name || targetEmp?.company?.name || 'Órbita Comércio';
-                  const payslipLabelMap: Record<string, string> = {
-                    mensal: 'Folha Mensal',
-                    adiantamento: 'Adiantamento (40%)',
-                    decimo_terceiro: '13º Salário',
-                    ferias: 'Recibo de Férias',
-                    irpf: 'Informe de Rendimentos IRPF',
-                  };
 
                   return (
                     <div
@@ -1374,10 +1381,10 @@ export function DepartmentPersonnel({
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h4 className="font-bold text-white text-sm sm:text-base truncate">
-                              {targetEmp?.name || 'Colaborador'}
+                              {targetEmp?.name || t('dp.vacationsTab.colEmployee')}
                             </h4>
                             <span className="px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/30 text-[10px] font-bold uppercase tracking-wider">
-                              {payslipLabelMap[p.payslip_type] || p.payslip_type}
+                              {getPayslipTypeLabel(p.payslip_type)}
                             </span>
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-mono font-bold">
                               {p.reference_month}
@@ -1387,11 +1394,11 @@ export function DepartmentPersonnel({
                           {/* CPF + Razao Social */}
                           <div className="flex items-center gap-3 flex-wrap text-xs text-slate-400">
                             <span className="font-mono text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-800/40 font-semibold">
-                              CPF: {cpfDisplay}
+                              {t('dp.payslipsTab.cpfLabel')} {cpfDisplay}
                             </span>
                             <span className="text-indigo-300 bg-indigo-950/40 px-2 py-0.5 rounded-md border border-indigo-800/40 flex items-center gap-1">
                               <Building2 className="w-3 h-3" />
-                              Contrato: {legalCompany}
+                              {t('dp.payslipsTab.contractLabel')} {legalCompany}
                             </span>
                           </div>
 
@@ -1399,17 +1406,17 @@ export function DepartmentPersonnel({
                           <div className="flex items-center gap-4 text-xs pt-1 flex-wrap">
                             {p.gross_amount && (
                               <span className="text-slate-400">
-                                Proventos: <strong className="text-slate-200">R$ {p.gross_amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong>
+                                {t('dp.payslipsTab.grossEarnings')} <strong className="text-slate-200">{formatCurrency(p.gross_amount)}</strong>
                               </span>
                             )}
                             {p.deductions_amount && (
                               <span className="text-slate-400">
-                                Descontos: <strong className="text-red-400">-R$ {p.deductions_amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</strong>
+                                {t('dp.payslipsTab.deductions')} <strong className="text-red-400">-{formatCurrency(p.deductions_amount)}</strong>
                               </span>
                             )}
                             {p.net_amount && (
                               <span className="text-emerald-400 font-bold font-mono text-sm">
-                                Líquido a Receber: R$ {p.net_amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                                {t('dp.payslipsTab.netAmount')} {formatCurrency(p.net_amount)}
                               </span>
                             )}
                           </div>
@@ -1421,12 +1428,15 @@ export function DepartmentPersonnel({
                           <div className="text-right">
                             <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold flex items-center gap-1">
                               <Check className="w-3.5 h-3.5" />
-                              Confirmado em {new Date(p.read_at).toLocaleDateString('pt-BR')} às {new Date(p.read_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                              {t('dp.payslipsTab.confirmedAt', {
+                                date: new Date(p.read_at).toLocaleDateString(locale),
+                                time: new Date(p.read_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+                              })}
                             </span>
                           </div>
                         ) : (
                           <span className="px-2.5 py-1 rounded-xl bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-semibold">
-                            ⏳ Aguardando confirmação
+                            {t('dp.payslipsTab.waitingConfirmation')}
                           </span>
                         )}
 
@@ -1438,7 +1448,7 @@ export function DepartmentPersonnel({
                           className="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-purple-600/30 flex items-center gap-1.5 transition-all cursor-pointer"
                         >
                           <Download className="w-4 h-4" />
-                          <span>Baixar PDF</span>
+                          <span>{t('dp.payslipsTab.downloadPdf')}</span>
                         </a>
                       </div>
                     </div>
@@ -1456,33 +1466,33 @@ export function DepartmentPersonnel({
           {/* Summary KPIs */}
           <div className="grid sm:grid-cols-3 gap-4">
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Total de EPIs Entregues</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.episTab.kpiTotal')}</span>
               <p className="text-xl font-bold text-white mt-1">{epis.length}</p>
-              <span className="text-xs text-teal-400 mt-1 block">Equipamentos registrados</span>
+              <span className="text-xs text-teal-400 mt-1 block">{t('dp.episTab.kpiTotalDesc')}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400 uppercase font-semibold">Pendentes de Assinatura</span>
+                <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.episTab.kpiPending')}</span>
                 {epis.filter((e) => !e.signature_url).length > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold animate-pulse">
-                    Atenção
+                    {language === 'zh' ? '待处理' : language === 'en' ? 'Action Required' : 'Atenção'}
                   </span>
                 )}
               </div>
               <p className="text-xl font-bold text-amber-400 mt-1">
                 {epis.filter((e) => !e.signature_url).length}
               </p>
-              <span className="text-xs text-slate-400 mt-1 block">Aguardando assinatura digital</span>
+              <span className="text-xs text-slate-400 mt-1 block">{t('dp.episTab.kpiPendingDesc')}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Conformidade NR-06</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.episTab.kpiCompliant')}</span>
               <p className="text-xl font-bold text-emerald-400 mt-1">
                 {epis.length > 0 ? Math.round((epis.filter((e) => e.signature_url).length / epis.length) * 100) : 100}%
               </p>
               <span className="text-xs text-slate-400 mt-1 block">
-                {epis.filter((e) => e.signature_url).length} termos assinados
+                {epis.filter((e) => e.signature_url).length} {t('dp.episTab.filterSigned')}
               </span>
             </div>
           </div>
@@ -1493,10 +1503,10 @@ export function DepartmentPersonnel({
               <div>
                 <h3 className="font-bold text-white text-base flex items-center gap-2">
                   <Shield className="w-5 h-5 text-teal-400" />
-                  Controle de EPIs & Fichas de Entrega
+                  {t('dp.episTab.title')}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Atribuição de itens de segurança e emissão de termos com assinatura digital (NR-06)
+                  {t('dp.episTab.subtitle')}
                 </p>
               </div>
 
@@ -1508,7 +1518,7 @@ export function DepartmentPersonnel({
                     type="text"
                     value={epiSearch}
                     onChange={(e) => setEpiSearch(e.target.value)}
-                    placeholder="Buscar EPI, CA, Colaborador..."
+                    placeholder={t('dp.episTab.searchPlaceholder')}
                     className="pl-8 pr-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-teal-500 w-48 sm:w-56"
                   />
                 </div>
@@ -1520,7 +1530,7 @@ export function DepartmentPersonnel({
                     onChange={(e) => setEpiEmployeeFilter(e.target.value)}
                     className="px-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-teal-500 max-w-[180px]"
                   >
-                    <option value="">Todos colaboradores</option>
+                    <option value="">{language === 'zh' ? '全部员工' : language === 'en' ? 'All employees' : 'Todos colaboradores'}</option>
                     {employees.map((emp) => (
                       <option key={emp.id} value={emp.id}>
                         {emp.name}
@@ -1544,7 +1554,7 @@ export function DepartmentPersonnel({
                     className="px-4 py-2 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-teal-600/30 flex items-center gap-1.5 transition-all"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Registrar Entrega de EPI
+                    {t('dp.registerEpi')}
                   </button>
                 )}
               </div>
@@ -1560,7 +1570,7 @@ export function DepartmentPersonnel({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-[#070d1e]'
                 }`}
               >
-                <span>Todos</span>
+                <span>{t('dp.episTab.filterAll')}</span>
                 <span className="px-1.5 py-0.2 rounded-full bg-slate-800 text-[10px] font-mono font-bold">
                   {epis.length}
                 </span>
@@ -1574,7 +1584,7 @@ export function DepartmentPersonnel({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-[#070d1e]'
                 }`}
               >
-                <span>⚠️ Pendentes de Assinatura</span>
+                <span>⚠️ {t('dp.episTab.filterPending')}</span>
                 <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono font-bold">
                   {epis.filter((e) => !e.signature_url).length}
                 </span>
@@ -1588,7 +1598,7 @@ export function DepartmentPersonnel({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-[#070d1e]'
                 }`}
               >
-                <span>✓ Termos Assinados</span>
+                <span>✓ {t('dp.episTab.filterSigned')}</span>
                 <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold">
                   {epis.filter((e) => e.signature_url).length}
                 </span>
@@ -1613,11 +1623,9 @@ export function DepartmentPersonnel({
             }).length === 0 ? (
               <div className="p-12 text-center text-slate-400 text-sm space-y-2">
                 <Shield className="w-8 h-8 text-slate-600 mx-auto" />
-                <p className="font-semibold text-slate-300">Nenhum registro de EPI encontrado.</p>
+                <p className="font-semibold text-slate-300">{t('dp.episTab.empty')}</p>
                 <p className="text-xs text-slate-500">
-                  {canManageEpi
-                    ? 'Clique em "Registrar Entrega de EPI" para atribuir itens de segurança aos colaboradores.'
-                    : 'Os EPIs entregues e termos de assinatura aparecerão aqui.'}
+                  {t('dp.episTab.emptyDesc')}
                 </p>
               </div>
             ) : (
@@ -1665,7 +1673,7 @@ export function DepartmentPersonnel({
                               {e.item_name}
                             </h4>
                             <span className="px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-300 border border-teal-500/30 text-[10px] font-bold">
-                              Qtd: {e.quantity}
+                              {t('dp.episTab.colQty')}: {e.quantity}
                             </span>
                             {e.ca_number && (
                               <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-200 border border-slate-700 text-[10px] font-mono font-bold">
@@ -1679,7 +1687,11 @@ export function DepartmentPersonnel({
                                 ? 'bg-slate-700 text-slate-300'
                                 : 'bg-red-500/10 text-red-400'
                             }`}>
-                              {e.status === 'em_uso' ? 'Em Uso' : e.status === 'devolvido' ? 'Devolvido' : e.status}
+                              {e.status === 'em_uso'
+                                ? (language === 'zh' ? '使用中' : language === 'en' ? 'In Use' : 'Em Uso')
+                                : e.status === 'devolvido'
+                                ? (language === 'zh' ? '已归还' : language === 'en' ? 'Returned' : 'Devolvido')
+                                : e.status}
                             </span>
                           </div>
 
@@ -1687,10 +1699,10 @@ export function DepartmentPersonnel({
                           <div className="flex items-center gap-3 flex-wrap text-xs text-slate-400">
                             <span className="text-slate-200 font-semibold flex items-center gap-1">
                               <User className="w-3.5 h-3.5 text-teal-400" />
-                              {targetEmp?.name || 'Colaborador'}
+                              {targetEmp?.name || t('dp.vacationsTab.colEmployee')}
                             </span>
                             <span className="font-mono text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-800/40">
-                              CPF: {cpfOf(targetEmp?.id) || 'Não cadastrado'}
+                              {t('dp.payslipsTab.cpfLabel')} {cpfOf(targetEmp?.id) || t('dp.payslipsTab.unspecifiedCpf')}
                             </span>
                             <span className="text-indigo-300 flex items-center gap-1">
                               <Building2 className="w-3 h-3" />
@@ -1701,16 +1713,16 @@ export function DepartmentPersonnel({
                           {/* Datas & Observações */}
                           <div className="flex items-center gap-3 text-xs text-slate-400 pt-0.5 flex-wrap">
                             <span>
-                              Entrega: <strong className="text-slate-300">{new Date(e.delivery_date + 'T00:00:00').toLocaleDateString('pt-BR')}</strong>
+                              {t('dp.episTab.colDeliveryDate')}: <strong className="text-slate-300">{new Date(e.delivery_date + 'T00:00:00').toLocaleDateString(locale)}</strong>
                             </span>
                             {e.return_date && (
                               <span>
-                                • Validade / Troca: <strong className="text-slate-300">{new Date(e.return_date + 'T00:00:00').toLocaleDateString('pt-BR')}</strong>
+                                • {language === 'zh' ? '到期 / 换新: ' : language === 'en' ? 'Validity: ' : 'Validade / Troca: '} <strong className="text-slate-300">{new Date(e.return_date + 'T00:00:00').toLocaleDateString(locale)}</strong>
                               </span>
                             )}
                             {e.notes && (
                               <span className="text-slate-500 italic">
-                                • Obs: "{e.notes}"
+                                • {e.notes}
                               </span>
                             )}
                           </div>
@@ -1724,7 +1736,8 @@ export function DepartmentPersonnel({
                             <div className="text-right">
                               <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold flex items-center gap-1">
                                 <Check className="w-3.5 h-3.5" />
-                                Assinado em {new Date(e.signed_at || e.created_at).toLocaleDateString('pt-BR')}
+                                {language === 'zh' ? '已于 ' : language === 'en' ? 'Signed on ' : 'Assinado em '}
+                                {new Date(e.signed_at || e.created_at).toLocaleDateString(locale)}
                               </span>
                             </div>
 
@@ -1733,7 +1746,7 @@ export function DepartmentPersonnel({
                               className="px-3.5 py-2 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] text-teal-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                             >
                               <FileText className="w-3.5 h-3.5" />
-                              Visualizar Termo Digital
+                              {language === 'zh' ? '查看电子交付单' : language === 'en' ? 'View Digital Receipt' : 'Visualizar Termo Digital'}
                             </button>
                           </div>
                         ) : (
@@ -1744,21 +1757,21 @@ export function DepartmentPersonnel({
                                 className="px-4 py-2.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-teal-600/30 flex items-center gap-1.5 transition-all animate-pulse"
                               >
                                 <PenLine className="w-4 h-4" />
-                                ✍️ Assinar Recebimento de EPI
+                                ✍️ {t('dp.episTab.signReceipt')}
                               </button>
                             ) : (
                               <div className="flex items-center gap-2">
                                 <span className="px-2.5 py-1 rounded-xl bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-semibold">
-                                  ⏳ Aguardando assinatura
+                                  ⏳ {t('dp.episTab.pendingSignature')}
                                 </span>
                                 {canManageEpi && (
                                   <button
                                     onClick={() => handleSendEpiReminder(e)}
-                                    title="Enviar notificação de lembrete"
+                                    title={language === 'zh' ? '发送催签通知' : language === 'en' ? 'Send reminder notification' : 'Enviar notificação de lembrete'}
                                     className="p-2 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] text-amber-400 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all"
                                   >
                                     <Bell className="w-3.5 h-3.5" />
-                                    Lembrar
+                                    {language === 'zh' ? '催签' : language === 'en' ? 'Remind' : 'Lembrar'}
                                   </button>
                                 )}
                               </div>
@@ -1770,12 +1783,17 @@ export function DepartmentPersonnel({
                         {canManageEpi && e.status === 'em_uso' && (
                           <button
                             onClick={() => {
-                              if (confirm(`Confirmar devolução do EPI "${e.item_name}"?`)) {
+                              const confirmMsg = language === 'zh'
+                                ? `确认归还劳保品 "${e.item_name}" 吗？`
+                                : language === 'en'
+                                ? `Confirm return of PPE item "${e.item_name}"?`
+                                : `Confirmar devolução do EPI "${e.item_name}"?`;
+                              if (confirm(confirmMsg)) {
                                 handleUpdateEpiStatus(e.id, 'devolvido');
                               }
                             }}
                             className="px-2.5 py-2 text-slate-400 hover:text-slate-200 bg-[#070d1e] hover:bg-[#0b1428] border border-[#1e2d54] rounded-xl text-[11px] font-medium transition-all"
-                            title="Registrar devolução do equipamento"
+                            title={language === 'zh' ? '登记归还设备' : language === 'en' ? 'Register equipment return' : 'Registrar devolução do equipamento'}
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                           </button>
@@ -1800,48 +1818,64 @@ export function DepartmentPersonnel({
 
             <div className="space-y-2">
               <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                🔒 Módulo em Standby — Integração via API
+                {language === 'zh' ? '🔒 待机模块 — API 接口联调中' : language === 'en' ? '🔒 Standby Module — API Integration' : '🔒 Módulo em Standby — Integração via API'}
               </span>
               <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight mt-3">
-                Espelho de Ponto & Banco de Horas
+                {language === 'zh' ? '工时打卡单与工时储蓄库' : language === 'en' ? 'Time Clock Card & Hour Bank' : 'Espelho de Ponto & Banco de Horas'}
               </h2>
               <p className="text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
-                Este módulo está temporariamente em modo de espera enquanto preparamos a sincronização automática e direta via API com o sistema de relógio de ponto eletrônico homologado.
+                {language === 'zh'
+                  ? '该模块目前处于待机对接状态，正在与合规的生物识别考勤打卡机及定位系统进行直接 API 数据流打通。'
+                  : language === 'en'
+                  ? 'This module is temporarily on standby while automated direct API synchronization with the certified biometric clock system is finalized.'
+                  : 'Este módulo está temporariamente em modo de espera enquanto preparamos a sincronização automática e direta via API com o sistema de relógio de ponto eletrônico homologado.'}
               </p>
             </div>
 
             <div className="grid sm:grid-cols-3 gap-4 text-left pt-2">
               <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-2">
                 <span className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
-                  <CalendarCheck className="w-4 h-4" /> Sincronização API
+                  <CalendarCheck className="w-4 h-4" /> {language === 'zh' ? 'API 实时同步' : language === 'en' ? 'API Sync' : 'Sincronização API'}
                 </span>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Importação instantânea das marcações de ponto registradas nos relógios físicos das unidades.
+                  {language === 'zh'
+                    ? '实时自动抓取同步各实体门店内物理打卡机上的上下班考勤流水。'
+                    : language === 'en'
+                    ? 'Instant import of clock punches recorded on physical biometric devices across stores.'
+                    : 'Importação instantânea das marcações de ponto registradas nos relógios físicos das unidades.'}
                 </p>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-2">
                 <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                  <Shield className="w-4 h-4" /> Portaria 671 MTE
+                  <Shield className="w-4 h-4" /> {language === 'zh' ? '劳动部 671 号令合规' : language === 'en' ? 'Labor Regulation (Portaria 671)' : 'Portaria 671 MTE'}
                 </span>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Conformidade legal e auditoria digital de marcações de jornada de trabalho e intervalos.
+                  {language === 'zh'
+                    ? '符合劳动法规与出勤工时合规审计标准，全面记录工时与休息时间。'
+                    : language === 'en'
+                    ? 'Legal labor compliance and tamper-proof audit trail for working shifts and intervals.'
+                    : 'Conformidade legal e auditoria digital de marcações de jornada de trabalho e intervalos.'}
                 </p>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#070d1e] border border-[#1e2d54] space-y-2">
                 <span className="text-xs font-bold text-purple-400 flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4" /> Banco de Horas
+                  <TrendingUp className="w-4 h-4" /> {language === 'zh' ? '工时银行' : language === 'en' ? 'Hour Bank' : 'Banco de Horas'}
                 </span>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Cálculo automático de saldo positivo/negativo e compensação de jornadas.
+                  {language === 'zh'
+                    ? '自动计算加班补休正负工时差额，并提供调休补偿流水。'
+                    : language === 'en'
+                    ? 'Automatic calculation of overtime/shortfall balances and shift compensation.'
+                    : 'Cálculo automático de saldo positivo/negativo e compensação de jornadas.'}
                 </p>
               </div>
             </div>
 
             <div className="pt-4 border-t border-[#172545]/60 flex items-center justify-center gap-2 text-xs text-slate-400">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Status: Aguardando integração de endpoint e credenciais de API do relógio de ponto.</span>
+              <span>{language === 'zh' ? '状态：等待接入考勤设备终端 API 接口授权与网关配置。' : language === 'en' ? 'Status: Awaiting endpoint integration and API credentials from the certified clock system.' : 'Status: Aguardando integração de endpoint e credenciais de API do relógio de ponto.'}</span>
             </div>
           </div>
         </div>
@@ -1853,40 +1887,40 @@ export function DepartmentPersonnel({
           {/* Summary KPIs */}
           <div className="grid sm:grid-cols-4 gap-4">
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Total de Atestados</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.certificatesTab.kpiTotal')}</span>
               <p className="text-xl font-bold text-white mt-1">{certificates.length}</p>
-              <span className="text-xs text-emerald-400 mt-1 block">Atestados registrados</span>
+              <span className="text-xs text-emerald-400 mt-1 block">{t('dp.certificatesTab.kpiTotalDesc')}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400 uppercase font-semibold">Pendentes de Análise</span>
+                <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.certificatesTab.kpiPending')}</span>
                 {certificates.filter((c) => c.status === 'pendente').length > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold animate-pulse">
-                    Avaliação
+                    {language === 'zh' ? '待审核' : language === 'en' ? 'Review' : 'Avaliação'}
                   </span>
                 )}
               </div>
               <p className="text-xl font-bold text-amber-400 mt-1">
                 {certificates.filter((c) => c.status === 'pendente').length}
               </p>
-              <span className="text-xs text-slate-400 mt-1 block">Aguardando homologação</span>
+              <span className="text-xs text-slate-400 mt-1 block">{t('dp.certificatesTab.kpiPendingDesc')}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Homologados</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.certificatesTab.kpiApproved')}</span>
               <p className="text-xl font-bold text-emerald-400 mt-1">
                 {certificates.filter((c) => c.status === 'homologado').length}
               </p>
-              <span className="text-xs text-slate-400 mt-1 block">Atestados aceitos & abonados</span>
+              <span className="text-xs text-slate-400 mt-1 block">{t('dp.certificatesTab.kpiApprovedDesc')}</span>
             </div>
 
             <div className="bg-[#0b1428] rounded-2xl border border-[#172545] p-5 shadow-lg">
-              <span className="text-xs text-slate-400 uppercase font-semibold">Dias de Afastamento</span>
+              <span className="text-xs text-slate-400 uppercase font-semibold">{t('dp.certificatesTab.kpiDays')}</span>
               <p className="text-xl font-bold text-teal-400 mt-1">
-                {certificates.filter((c) => c.status === 'homologado').reduce((acc, c) => acc + (c.days_off || 0), 0)} dias
+                {certificates.filter((c) => c.status === 'homologado').reduce((acc, c) => acc + (c.days_off || 0), 0)} {language === 'zh' ? '天' : language === 'en' ? 'days' : 'dias'}
               </p>
-              <span className="text-xs text-slate-400 mt-1 block">Total homologado</span>
+              <span className="text-xs text-slate-400 mt-1 block">{t('dp.certificatesTab.kpiDaysDesc')}</span>
             </div>
           </div>
 
@@ -1896,10 +1930,10 @@ export function DepartmentPersonnel({
               <div>
                 <h3 className="font-bold text-white text-base flex items-center gap-2">
                   <FileCheck2 className="w-5 h-5 text-emerald-400" />
-                  Atestados Médicos & Afastamentos
+                  {t('dp.certificatesTab.title')}
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Visibilidade para <strong>RH</strong> e <strong>Gerente da Loja</strong> do colaborador
+                  {t('dp.certificatesTab.subtitle')}
                 </p>
               </div>
 
@@ -1911,7 +1945,7 @@ export function DepartmentPersonnel({
                     type="text"
                     value={certSearch}
                     onChange={(e) => setCertSearch(e.target.value)}
-                    placeholder="Buscar colaborador, CPF, CID, Médico..."
+                    placeholder={t('dp.certificatesTab.searchPlaceholder')}
                     className="pl-8 pr-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 w-48 sm:w-60"
                   />
                 </div>
@@ -1923,7 +1957,7 @@ export function DepartmentPersonnel({
                     onChange={(e) => setCertStoreFilter(e.target.value)}
                     className="px-3 py-1.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-200 focus:outline-none focus:border-emerald-500 max-w-[180px]"
                   >
-                    <option value="">Todas as Lojas</option>
+                    <option value="">{language === 'zh' ? '全部门店' : language === 'en' ? 'All Stores' : 'Todas as Lojas'}</option>
                     {Array.from(
                       new Set(
                         employees
@@ -1943,7 +1977,7 @@ export function DepartmentPersonnel({
                   className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-600/30 flex items-center gap-1.5 transition-all"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  Enviar Atestado Médico
+                  {t('dp.sendCertificate')}
                 </button>
               </div>
             </div>
@@ -1958,7 +1992,7 @@ export function DepartmentPersonnel({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-[#070d1e]'
                 }`}
               >
-                <span>Todos</span>
+                <span>{t('dp.certificatesTab.filterAll')}</span>
                 <span className="px-1.5 py-0.2 rounded-full bg-slate-800 text-[10px] font-mono font-bold">
                   {certificates.length}
                 </span>
@@ -1972,7 +2006,7 @@ export function DepartmentPersonnel({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-[#070d1e]'
                 }`}
               >
-                <span>⏳ Pendentes</span>
+                <span>⏳ {t('dp.certificatesTab.filterPending')}</span>
                 <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono font-bold">
                   {certificates.filter((c) => c.status === 'pendente').length}
                 </span>
@@ -1986,7 +2020,7 @@ export function DepartmentPersonnel({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-[#070d1e]'
                 }`}
               >
-                <span>✓ Homologados</span>
+                <span>✓ {t('dp.certificatesTab.filterApproved')}</span>
                 <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold">
                   {certificates.filter((c) => c.status === 'homologado').length}
                 </span>
@@ -2000,7 +2034,7 @@ export function DepartmentPersonnel({
                     : 'text-slate-400 hover:text-slate-200 hover:bg-[#070d1e]'
                 }`}
               >
-                <span>❌ Recusados</span>
+                <span>❌ {t('dp.certificatesTab.filterRejected')}</span>
                 <span className="px-1.5 py-0.2 rounded-full bg-red-500/20 text-red-300 text-[10px] font-mono font-bold">
                   {certificates.filter((c) => c.status === 'recusado').length}
                 </span>
@@ -2029,11 +2063,9 @@ export function DepartmentPersonnel({
             }).length === 0 ? (
               <div className="p-12 text-center text-slate-400 text-sm space-y-2">
                 <FileCheck2 className="w-8 h-8 text-slate-600 mx-auto" />
-                <p className="font-semibold text-slate-300">Nenhum atestado médico encontrado.</p>
+                <p className="font-semibold text-slate-300">{t('dp.certificatesTab.empty')}</p>
                 <p className="text-xs text-slate-500">
-                  {canManageDP || isStoreManager
-                    ? 'Os atestados enviados pelos colaboradores da sua loja ou do DP aparecerão aqui para homologação.'
-                    : 'Clique em "Enviar Atestado Médico" para submeter uma declaração ou atestado.'}
+                  {t('dp.certificatesTab.emptyDesc')}
                 </p>
               </div>
             ) : (
@@ -2093,54 +2125,54 @@ export function DepartmentPersonnel({
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h4 className="font-bold text-white text-sm sm:text-base">
-                              {targetEmp?.name || 'Colaborador'}
+                              {targetEmp?.name || t('dp.vacationsTab.colEmployee')}
                             </h4>
                             <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-200 border border-slate-700 text-[10px] font-bold">
-                              {cert.days_off} dia(s) de afastamento
+                              {t('dp.certificatesTab.daysOff', { days: cert.days_off })}
                             </span>
                             {cert.cid && (
                               <span className="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/30 text-[10px] font-mono font-bold">
-                                CID: {cert.cid}
+                                {t('dp.certificatesTab.cidLabel')} {cert.cid}
                               </span>
                             )}
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                               cert.status === 'homologado'
                                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                                 : cert.status === 'recusado'
-                                ? 'bg-red-500/10 text-red-400 border border-red-500/20'
-                                : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                                ? 'bg-red-500/10 text-red-400 border-red-500/20'
+                                : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                             }`}>
-                              {cert.status === 'homologado' ? 'Homologado' : cert.status === 'recusado' ? 'Recusado' : 'Pendente'}
+                              {getStatusLabel(cert.status)}
                             </span>
                           </div>
 
                           {/* Identification: CPF & Store */}
                           <div className="flex items-center gap-3 flex-wrap text-xs text-slate-400">
                             <span className="font-mono text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-800/40 font-semibold">
-                              CPF: {cpfOf(targetEmp?.id) || 'Não informado'}
+                              {t('dp.payslipsTab.cpfLabel')} {cpfOf(targetEmp?.id) || t('dp.payslipsTab.unspecifiedCpf')}
                             </span>
                             <span className="text-indigo-300 flex items-center gap-1">
                               <Building2 className="w-3 h-3" />
-                              Loja: {targetEmp?.company?.name || targetEmp?.legal_company_name || 'Órbita'}
+                              {language === 'zh' ? '门店: ' : language === 'en' ? 'Store: ' : 'Loja: '} {targetEmp?.company?.name || targetEmp?.legal_company_name || 'Órbita'}
                             </span>
                             <span className="text-slate-400">
-                              Cargo: {targetEmp?.position || 'Geral'}
+                              {language === 'zh' ? '岗位: ' : language === 'en' ? 'Position: ' : 'Cargo: '} {targetEmp?.position || (language === 'zh' ? '通用' : language === 'en' ? 'General' : 'Geral')}
                             </span>
                           </div>
 
                           {/* Dates & Doctor info */}
                           <div className="flex items-center gap-3 text-xs text-slate-400 pt-0.5 flex-wrap">
                             <span>
-                              Período: <strong className="text-slate-200">{startDateObj.toLocaleDateString('pt-BR')}</strong> até <strong className="text-slate-200">{endDateObj.toLocaleDateString('pt-BR')}</strong>
+                              {language === 'zh' ? '请假期间: ' : language === 'en' ? 'Period: ' : 'Período: '}<strong className="text-slate-200">{startDateObj.toLocaleDateString(locale)}</strong> {language === 'zh' ? '至' : language === 'en' ? 'to' : 'até'} <strong className="text-slate-200">{endDateObj.toLocaleDateString(locale)}</strong>
                             </span>
                             {(cert.doctor_name || cert.doctor_crm) && (
                               <span>
-                                • Emitente: <strong className="text-slate-300">{cert.doctor_name || 'Médico'}</strong> {cert.doctor_crm ? `(CRM: ${cert.doctor_crm})` : ''}
+                                • {language === 'zh' ? '主治医师: ' : language === 'en' ? 'Doctor: ' : 'Emitente: '}<strong className="text-slate-300">{cert.doctor_name || (language === 'zh' ? '医师' : language === 'en' ? 'Doctor' : 'Médico')}</strong> {cert.doctor_crm ? `(CRM: ${cert.doctor_crm})` : ''}
                               </span>
                             )}
                             {cert.notes && (
                               <span className="text-amber-300/90 italic">
-                                • Observação: "{cert.notes}"
+                                • {cert.notes}
                               </span>
                             )}
                           </div>
@@ -2155,7 +2187,7 @@ export function DepartmentPersonnel({
                             className="px-3.5 py-2 bg-[#0b1428] hover:bg-[#121f3f] border border-[#1e2d54] text-emerald-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all"
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            Ver Documento
+                            {t('dp.certificatesTab.viewDocument')}
                           </button>
                         )}
 
@@ -2168,28 +2200,28 @@ export function DepartmentPersonnel({
                               }}
                               className="px-3 py-2 bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 text-red-300 rounded-xl text-xs font-semibold transition-all"
                             >
-                              Recusar
+                              {t('dp.certificatesTab.reject')}
                             </button>
                             <button
                               onClick={() => handleApproveCertificate(cert, 'homologado')}
                               className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-600/30 flex items-center gap-1.5 transition-all"
                             >
                               <Check className="w-3.5 h-3.5" />
-                              Homologar
+                              {t('dp.certificatesTab.approve')}
                             </button>
                           </div>
                         ) : cert.status === 'homologado' ? (
                           <span className="px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold flex items-center gap-1">
                             <Check className="w-3.5 h-3.5" />
-                            Homologado por {cert.reviewer?.name || 'Gestor'}
+                            {t('dp.certificatesTab.reviewedBy', { name: cert.reviewer?.name || (language === 'zh' ? '人事经理' : language === 'en' ? 'Manager' : 'Gestor') })}
                           </span>
                         ) : cert.status === 'recusado' ? (
                           <span className="px-2.5 py-1 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 text-[11px] font-semibold">
-                            Recusado
+                            {t('dp.statuses.recusado')}
                           </span>
                         ) : (
                           <span className="px-2.5 py-1 rounded-xl bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px] font-semibold">
-                            ⏳ Aguardando Homologação
+                            {language === 'zh' ? '⏳ 等待审核' : language === 'en' ? '⏳ Awaiting Review' : '⏳ Aguardando Homologação'}
                           </span>
                         )}
                       </div>
@@ -2205,19 +2237,27 @@ export function DepartmentPersonnel({
       {/* TAB: AJUSTES */}
       {activeTab === 'ajustes' && (
         <div className="space-y-4">
-          {adjustments.map((adj) => (
-            <div key={adj.id} className="p-4 bg-[#0b1428] border border-[#172545] rounded-2xl flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-bold text-white">{adj.employee?.name || 'Colaborador'}</h4>
-                <p className="text-xs text-slate-400 mt-1">
-                  Data: {new Date(adj.record_date + 'T00:00:00').toLocaleDateString('pt-BR')} • Motivo: {adj.reason}
-                </p>
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/30">
-                {adj.status}
-              </span>
+          {adjustments.length === 0 ? (
+            <div className="p-12 text-center text-slate-400 text-sm space-y-2">
+              <Clock className="w-8 h-8 text-slate-600 mx-auto" />
+              <p className="font-semibold text-slate-300">{t('dp.adjustmentsTab.empty')}</p>
+              <p className="text-xs text-slate-500">{t('dp.adjustmentsTab.emptyDesc')}</p>
             </div>
-          ))}
+          ) : (
+            adjustments.map((adj) => (
+              <div key={adj.id} className="p-4 bg-[#0b1428] border border-[#172545] rounded-2xl flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-bold text-white">{adj.employee?.name || t('dp.vacationsTab.colEmployee')}</h4>
+                  <p className="text-xs text-slate-400 mt-1">
+                    {t('dp.adjustmentsTab.colDate')}: {new Date(adj.record_date + 'T00:00:00').toLocaleDateString(locale)} • {t('dp.adjustmentsTab.colReason')}: {getAdjustmentTypeLabel(adj.adjustment_type) || adj.reason}
+                  </p>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/30">
+                  {getStatusLabel(adj.status)}
+                </span>
+              </div>
+            ))
+          )}
         </div>
       )}
 
@@ -2231,8 +2271,8 @@ export function DepartmentPersonnel({
                   <Palmtree className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Solicitar Período de Férias</h3>
-                  <p className="text-xs text-slate-400">Escolha as datas conforme as regras da CLT</p>
+                  <h3 className="text-lg font-bold text-white">{t('dp.modals.vacation.title')}</h3>
+                  <p className="text-xs text-slate-400">{t('dp.modals.vacation.subtitle')}</p>
                 </div>
               </div>
               <button onClick={() => setShowVacationModal(false)} className="text-slate-400 hover:text-white">
@@ -2243,7 +2283,7 @@ export function DepartmentPersonnel({
             <form onSubmit={handleSubmitVacation} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data de Início *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.vacation.startDate')}</label>
                   <input
                     type="date"
                     required
@@ -2253,7 +2293,7 @@ export function DepartmentPersonnel({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data de Término *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.vacation.endDate')}</label>
                   <input
                     type="date"
                     required
@@ -2266,7 +2306,7 @@ export function DepartmentPersonnel({
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Qtd. de Dias</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.vacation.days')}</label>
                   <input
                     type="number"
                     min={5}
@@ -2277,16 +2317,16 @@ export function DepartmentPersonnel({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Tipo de Período</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.vacation.periodType')}</label>
                   <select
                     value={vacPeriodType}
                     onChange={(e) => setVacPeriodType(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-amber-500"
                   >
-                    <option value="integral">Integral (30 dias)</option>
-                    <option value="1_periodo">1º Período</option>
-                    <option value="2_periodo">2º Período</option>
-                    <option value="3_periodo">3º Período</option>
+                    <option value="integral">{t('dp.vacationsTab.types.integral')}</option>
+                    <option value="1_periodo">{language === 'zh' ? '第1阶段假期' : language === 'en' ? '1st Period' : '1º Período'}</option>
+                    <option value="2_periodo">{language === 'zh' ? '第2阶段假期' : language === 'en' ? '2nd Period' : '2º Período'}</option>
+                    <option value="3_periodo">{language === 'zh' ? '第3阶段假期' : language === 'en' ? '3rd Period' : '3º Período'}</option>
                   </select>
                 </div>
               </div>
@@ -2299,7 +2339,7 @@ export function DepartmentPersonnel({
                     onChange={(e) => setVacSellDays(e.target.checked)}
                     className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500"
                   />
-                  <span>Desejo solicitar Abono Pecuniário (Venda de 10 dias)</span>
+                  <span>{t('dp.modals.vacation.sellDays')}</span>
                 </label>
 
                 <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
@@ -2309,15 +2349,15 @@ export function DepartmentPersonnel({
                     onChange={(e) => setVacAdvance13th(e.target.checked)}
                     className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500"
                   />
-                  <span>Desejo solicitar adiantamento da 1ª parcela do 13º salário</span>
+                  <span>{t('dp.modals.vacation.advance13th')}</span>
                 </label>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Observações (Opcional)</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.vacation.reason')}</label>
                 <textarea
                   rows={2}
-                  placeholder="Informações para a escala da loja..."
+                  placeholder={t('dp.modals.vacation.reasonPlaceholder')}
                   value={vacReason}
                   onChange={(e) => setVacReason(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-amber-500 resize-none"
@@ -2330,14 +2370,14 @@ export function DepartmentPersonnel({
                   onClick={() => setShowVacationModal(false)}
                   className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
                 >
-                  Cancelar
+                  {t('dp.modals.vacation.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingVac}
                   className="px-5 py-2 bg-gradient-to-r from-amber-600 to-orange-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-amber-600/30"
                 >
-                  {submittingVac ? 'Enviando...' : 'Enviar Solicitação de Férias'}
+                  {submittingVac ? t('dp.modals.vacation.submitting') : t('dp.modals.vacation.submit')}
                 </button>
               </div>
             </form>
@@ -2355,8 +2395,8 @@ export function DepartmentPersonnel({
                   <Shield className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Termo de Recebimento de EPI</h3>
-                  <p className="text-xs text-slate-400">Assinatura digital e termo de responsabilidade (NR-06)</p>
+                  <h3 className="text-lg font-bold text-white">{language === 'zh' ? '劳保用品交付确认书' : language === 'en' ? 'PPE Receipt & Responsibility Term' : 'Termo de Recebimento de EPI'}</h3>
+                  <p className="text-xs text-slate-400">{language === 'zh' ? '电子签名及劳动保护合规凭证 (NR-06)' : language === 'en' ? 'Digital signature and safety responsibility term (NR-06)' : 'Assinatura digital e termo de responsabilidade (NR-06)'}</p>
                 </div>
               </div>
               <button onClick={() => setSigningEpi(null)} className="text-slate-400 hover:text-white p-1 rounded-lg">
@@ -2369,12 +2409,12 @@ export function DepartmentPersonnel({
               <div className="flex items-center justify-between">
                 <span className="font-bold text-white text-sm">{signingEpi.item_name}</span>
                 <span className="px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-300 border border-teal-500/30 font-bold">
-                  Qtd: {signingEpi.quantity}
+                  {t('dp.episTab.colQty')}: {signingEpi.quantity}
                 </span>
               </div>
               <div className="flex items-center gap-3 text-slate-400 flex-wrap">
-                <span>CA: <strong className="text-slate-200">{signingEpi.ca_number || 'Conforme Norma MTE'}</strong></span>
-                <span>• Data da Entrega: <strong className="text-slate-200">{new Date(signingEpi.delivery_date + 'T00:00:00').toLocaleDateString('pt-BR')}</strong></span>
+                <span>CA: <strong className="text-slate-200">{signingEpi.ca_number || (language === 'zh' ? '符合劳工部标准' : language === 'en' ? 'Standard Certified' : 'Conforme Norma MTE')}</strong></span>
+                <span>• {t('dp.episTab.colDeliveryDate')}: <strong className="text-slate-200">{new Date(signingEpi.delivery_date + 'T00:00:00').toLocaleDateString(locale)}</strong></span>
               </div>
             </div>
 
@@ -2382,28 +2422,38 @@ export function DepartmentPersonnel({
             <div className="p-4 bg-[#070d1e]/70 border border-[#1e2d54]/80 rounded-2xl text-[11px] text-slate-300 space-y-2 leading-relaxed max-h-36 overflow-y-auto">
               <p className="font-bold text-slate-100 flex items-center gap-1.5">
                 <Info className="w-3.5 h-3.5 text-teal-400" />
-                Declaração de Recebimento e Compromisso (Art. 158 da CLT / NR-06 MTE):
+                {language === 'zh' ? '领用申明与安全责任承诺书 (劳动法 CLT 第 158 条 / 劳动部 NR-06 规范):' : language === 'en' ? 'Receipt Declaration & Commitment (CLT Art. 158 / NR-06 MTE):' : 'Declaração de Recebimento e Compromisso (Art. 158 da CLT / NR-06 MTE):'}
               </p>
               <p>
-                Declaro ter recebido da empresa o Equipamento de Proteção Individual (EPI) acima discriminado, novo e em perfeitas condições de uso e funcionamento. Comprometo-me a:
+                {language === 'zh'
+                  ? '本人特此声明已如实足额收到公司发放的上述劳动安全防护用品 (EPI)，经验收全新且性能完好。本人郑重承诺：'
+                  : language === 'en'
+                  ? 'I hereby declare that I received the Personal Protective Equipment (PPE) specified above, in new condition and perfect operating order. I commit to:'
+                  : 'Declaro ter recebido da empresa o Equipamento de Proteção Individual (EPI) acima discriminado, novo e em perfeitas condições de uso e funcionamento. Comprometo-me a:'}
               </p>
               <ul className="list-disc pl-4 space-y-1 text-slate-400">
-                <li>Utilizá-lo estritamente durante a realização das minhas atividades funcionais;</li>
-                <li>Zelar por sua guarda, conservação e limpeza simples;</li>
-                <li>Comunicar imediatamente qualquer alteração, dano ou desgaste que o torne impróprio;</li>
-                <li>Devolver o equipamento quando da rescisão do contrato de trabalho ou substituição.</li>
+                <li>{language === 'zh' ? '在履行岗位工作职责期间全程严格正确佩戴与使用；' : language === 'en' ? 'Use it strictly during work duties;' : 'Utilizá-lo estritamente durante a realização das minhas atividades funcionais;'}</li>
+                <li>{language === 'zh' ? '妥善保管、爱护并保持清洁；' : language === 'en' ? 'Maintain, store, and preserve the equipment properly;' : 'Zelar por sua guarda, conservação e limpeza simples;'}</li>
+                <li>{language === 'zh' ? '如发生磨损、故障或破损，立即上报并申请换新；' : language === 'en' ? 'Immediately report any alteration or damage that makes it unsuitable;' : 'Comunicar imediatamente qualquer alteração, dano ou desgaste que o torne impróprio;'}</li>
+                <li>{language === 'zh' ? '在劳动合同终止或定期更替时交回装备。' : language === 'en' ? 'Return the equipment upon contract termination or routine replacement.' : 'Devolver o equipamento quando da rescisão do contrato de trabalho ou substituição.'}</li>
               </ul>
-              <p className="text-slate-500">A empresa permanece responsável pelo fornecimento gratuito, higienização técnica, manutenção e substituição conforme a NR-06.</p>
+              <p className="text-slate-500">
+                {language === 'zh'
+                  ? '公司依法承担免费发放、安全检定与技术维护责任。'
+                  : language === 'en'
+                  ? 'The employer remains responsible for free distribution, technical sanitization, and certified replacement under NR-06.'
+                  : 'A empresa permanece responsável pelo fornecimento gratuito, higienização técnica, manutenção e substituição conforme a NR-06.'}
+              </p>
             </div>
 
             <label className="flex items-start gap-2 rounded-xl border border-[#1e2d54] p-3 text-xs text-slate-200 cursor-pointer">
               <input type="checkbox" checked={epiTermsAccepted} onChange={(event) => setEpiTermsAccepted(event.target.checked)} className="mt-0.5" />
-              <span>Li e declaro ciência das responsabilidades acima e do uso correto do EPI.</span>
+              <span>{language === 'zh' ? '我已阅读并完全知悉上述安全规范职责并保证正确使用防护用品。' : language === 'en' ? 'I have read and acknowledge the above safety responsibilities and proper use.' : 'Li e declaro ciência das responsabilidades acima e do uso correto do EPI.'}</span>
             </label>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-2">
-                Desenhe sua assinatura digital abaixo: <span className="text-teal-400">*</span>
+                {language === 'zh' ? '请在下方触控板绘制您的电子签名：' : language === 'en' ? 'Draw your digital signature below:' : 'Desenhe sua assinatura digital abaixo:'} <span className="text-teal-400">*</span>
               </label>
               <div className="bg-[#070d1e] p-3 rounded-2xl border border-[#1e2d54]">
                 <SignaturePad
@@ -2427,8 +2477,8 @@ export function DepartmentPersonnel({
                   <Shield className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Registrar Entrega de EPI / Equipamento</h3>
-                  <p className="text-xs text-slate-400">Atribua itens ao colaborador para emissão do termo digital</p>
+                  <h3 className="text-lg font-bold text-white">{t('dp.modals.epi.title')}</h3>
+                  <p className="text-xs text-slate-400">{t('dp.modals.epi.subtitle')}</p>
                 </div>
               </div>
               <button onClick={() => setShowNewEpiModal(false)} className="text-slate-400 hover:text-white p-1 rounded-lg">
@@ -2440,7 +2490,7 @@ export function DepartmentPersonnel({
               {/* Colaborador Selector */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Colaborador Destinatário <span className="text-red-400">*</span>
+                  {t('dp.modals.epi.employee')} <span className="text-red-400">*</span>
                 </label>
                 <select
                   required
@@ -2448,10 +2498,10 @@ export function DepartmentPersonnel({
                   onChange={(e) => setEpiEmpId(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-teal-500"
                 >
-                  <option value="">Selecione o colaborador...</option>
+                  <option value="">{language === 'zh' ? '选择员工...' : language === 'en' ? 'Select employee...' : 'Selecione o colaborador...'}</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.name} {cpfOf(emp.id) ? `(CPF: ${cpfOf(emp.id)})` : ''} • {emp.position || 'Geral'} • {emp.legal_company_name || emp.company?.name || 'Órbita'}
+                      {emp.name} {cpfOf(emp.id) ? `(CPF: ${cpfOf(emp.id)})` : ''} • {emp.position || (language === 'zh' ? '通用' : language === 'en' ? 'General' : 'Geral')} • {emp.legal_company_name || emp.company?.name || 'Órbita'}
                     </option>
                   ))}
                 </select>
@@ -2460,18 +2510,18 @@ export function DepartmentPersonnel({
               {/* Quick suggestions */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-400 mb-1.5">
-                  Sugestões Rápidas de Equipamentos:
+                  {language === 'zh' ? '常用防护用品快捷选择:' : language === 'en' ? 'Quick Equipment Suggestions:' : 'Sugestões Rápidas de Equipamentos:'}
                 </label>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {[
-                    { label: '🥾 Bota c/ Bico de Aço', name: 'Bota de Segurança com Bico de Aço' },
-                    { label: '🧤 Luva Nitrílica', name: 'Luva de Proteção Nitrílica' },
-                    { label: '👓 Óculos UV', name: 'Óculos de Proteção com Proteção UV' },
-                    { label: '🎧 Protetor Auricular', name: 'Protetor Auricular Tipo Concha' },
-                    { label: '🦺 Colete Refletivo', name: 'Colete Refletivo Alta Visibilidade' },
-                    { label: '⛑️ Capacete', name: 'Capacete de Segurança com Jugular' },
-                    { label: '😷 Máscara PFF2', name: 'Máscara Respiratória PFF2' },
-                    { label: '👕 Uniforme Completo', name: 'Conjunto de Uniforme Corporativo' },
+                    { label: language === 'zh' ? '🥾 钢头劳保鞋' : language === 'en' ? '🥾 Steel Toe Boots' : '🥾 Bota c/ Bico de Aço', name: 'Bota de Segurança com Bico de Aço' },
+                    { label: language === 'zh' ? '🧤 丁腈防护手套' : language === 'en' ? '🧤 Nitrile Gloves' : '🧤 Luva Nitrílica', name: 'Luva de Proteção Nitrílica' },
+                    { label: language === 'zh' ? '👓 防紫外线护目镜' : language === 'en' ? '👓 UV Safety Glasses' : '👓 Óculos UV', name: 'Óculos de Proteção com Proteção UV' },
+                    { label: language === 'zh' ? '🎧 耳罩式防噪耳塞' : language === 'en' ? '🎧 Ear Protection' : '🎧 Protetor Auricular', name: 'Protetor Auricular Tipo Concha' },
+                    { label: language === 'zh' ? '🦺 高亮反光马甲' : language === 'en' ? '🦺 Reflective Vest' : '🦺 Colete Refletivo', name: 'Colete Refletivo Alta Visibilidade' },
+                    { label: language === 'zh' ? '⛑️ 下颌带安全头盔' : language === 'en' ? '⛑️ Safety Helmet' : '⛑️ Capacete', name: 'Capacete de Segurança com Jugular' },
+                    { label: language === 'zh' ? '😷 PFF2防尘口罩' : language === 'en' ? '😷 PFF2 Mask' : '😷 Máscara PFF2', name: 'Máscara Respiratória PFF2' },
+                    { label: language === 'zh' ? '👕 员工全套工服' : language === 'en' ? '👕 Full Uniform' : '👕 Uniforme Completo', name: 'Conjunto de Uniforme Corporativo' },
                   ].map((sug) => (
                     <button
                       key={sug.label}
@@ -2488,12 +2538,12 @@ export function DepartmentPersonnel({
               {/* Item Name */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Descrição do EPI / Equipamento <span className="text-red-400">*</span>
+                  {t('dp.modals.epi.item')} <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Bota de Segurança com Bico de Aço Tam 42"
+                  placeholder={language === 'zh' ? '例: 42码钢头劳保防砸鞋' : language === 'en' ? 'e.g., Steel Toe Safety Boots Size 42' : 'Ex: Bota de Segurança com Bico de Aço Tam 42'}
                   value={epiItem}
                   onChange={(e) => setEpiItem(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-teal-500"
@@ -2504,7 +2554,7 @@ export function DepartmentPersonnel({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Nº do CA (Certificado MTE)
+                    {t('dp.modals.epi.ca')}
                   </label>
                   <input
                     type="text"
@@ -2516,7 +2566,7 @@ export function DepartmentPersonnel({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Quantidade <span className="text-red-400">*</span>
+                    {t('dp.modals.epi.qty')} <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="number"
@@ -2533,7 +2583,7 @@ export function DepartmentPersonnel({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Data da Entrega <span className="text-red-400">*</span>
+                    {t('dp.modals.epi.deliveryDate')} <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="date"
@@ -2545,7 +2595,7 @@ export function DepartmentPersonnel({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Previsão de Troca / Validade (Opcional)
+                    {language === 'zh' ? '预计更换 / 有效期 (选填)' : language === 'en' ? 'Replacement Date / Validity (Optional)' : 'Previsão de Troca / Validade (Opcional)'}
                   </label>
                   <input
                     type="date"
@@ -2559,11 +2609,11 @@ export function DepartmentPersonnel({
               {/* Notes */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Observações / Especificações (Opcional)
+                  {t('dp.modals.epi.notes')}
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Ex: Entregue novo par em substituição ao modelo desgastado."
+                  placeholder={language === 'zh' ? '例: 旧品已磨损正常换新发放。' : language === 'en' ? 'e.g., Delivered new pair to replace worn item.' : 'Ex: Entregue novo par em substituição ao modelo desgastado.'}
                   value={epiNotes}
                   onChange={(e) => setEpiNotes(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-teal-500 resize-none"
@@ -2576,7 +2626,7 @@ export function DepartmentPersonnel({
                   onClick={() => setShowNewEpiModal(false)}
                   className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl hover:bg-[#121f3f] transition-all"
                 >
-                  Cancelar
+                  {t('dp.modals.epi.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -2584,7 +2634,7 @@ export function DepartmentPersonnel({
                   className="px-5 py-2.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-teal-600/30 transition-all flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Shield className="w-4 h-4" />
-                  {savingEpi ? 'Registrando...' : 'Registrar Entrega & Notificar Colaborador'}
+                  {savingEpi ? t('dp.modals.epi.submitting') : (language === 'zh' ? '登记发放并通知员工' : language === 'en' ? 'Register Delivery & Notify' : 'Registrar Entrega & Notificar Colaborador')}
                 </button>
               </div>
             </form>
@@ -2595,7 +2645,7 @@ export function DepartmentPersonnel({
       {/* MODAL: VISUALIZADOR DE TERMO DIGITAL DE EPI (CERTIFICADO OFICIAL) */}
       {viewingTermEpi && (() => {
         const targetEmp = viewingTermEpi.employee || employees.find((emp) => emp.id === viewingTermEpi.employee_id);
-        const cpfDisplay = cpfOf(targetEmp?.id) || 'Não cadastrado';
+        const cpfDisplay = cpfOf(targetEmp?.id) || t('dp.payslipsTab.unspecifiedCpf');
         const companyName = targetEmp?.legal_company_name || targetEmp?.company?.legal_name || targetEmp?.company?.name || 'Órbita Comércio e Serviços Ltda';
 
         return (
@@ -2609,20 +2659,20 @@ export function DepartmentPersonnel({
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-white">
-                      Ficha Individual de Entrega de EPI
+                      {language === 'zh' ? '员工个人劳保用品交付确认卡' : language === 'en' ? 'Individual PPE Delivery Record Form' : 'Ficha Individual de Entrega de EPI'}
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Conforme Norma Regulamentadora NR-06 da Portaria 3.214/78 do MTE
+                      {language === 'zh' ? '符合劳工部 NR-06 规范标准' : language === 'en' ? 'In compliance with NR-06 Safety Regulation' : 'Conforme Norma Regulamentadora NR-06 da Portaria 3.214/78 do MTE'}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => window.print()}
-                    className="px-3 py-1.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-teal-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all"
+                    className="px-3 py-1.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-teal-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
-                    Imprimir
+                    {language === 'zh' ? '打印' : language === 'en' ? 'Print' : 'Imprimir'}
                   </button>
                   <button
                     onClick={() => setViewingTermEpi(null)}
@@ -2636,19 +2686,19 @@ export function DepartmentPersonnel({
               {/* Company & Employee Identity Box */}
               <div className="p-4 bg-[#070d1e] border border-[#1e2d54] rounded-2xl grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[11px] font-semibold">Empresa Empregadora:</span>
+                  <span className="text-slate-400 block text-[11px] font-semibold">{language === 'zh' ? '签约公司:' : language === 'en' ? 'Employer Company:' : 'Empresa Empregadora:'}</span>
                   <span className="font-bold text-white">{companyName}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px] font-semibold">Colaborador:</span>
+                  <span className="text-slate-400 block text-[11px] font-semibold">{t('dp.vacationsTab.colEmployee')}:</span>
                   <span className="font-bold text-white">{targetEmp?.name}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px] font-semibold">Cargo / Função:</span>
-                  <span className="text-slate-200">{targetEmp?.position || 'Colaborador'}</span>
+                  <span className="text-slate-400 block text-[11px] font-semibold">{language === 'zh' ? '职务 / 岗位:' : language === 'en' ? 'Role / Position:' : 'Cargo / Função:'}</span>
+                  <span className="text-slate-200">{targetEmp?.position || (language === 'zh' ? '员工' : language === 'en' ? 'Employee' : 'Colaborador')}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px] font-semibold">CPF do Colaborador:</span>
+                  <span className="text-slate-400 block text-[11px] font-semibold">{t('dp.payslipsTab.cpfLabel')}</span>
                   <span className="font-mono font-bold text-emerald-400">{cpfDisplay}</span>
                 </div>
               </div>
@@ -2658,22 +2708,22 @@ export function DepartmentPersonnel({
                 <table className="w-full text-left">
                   <thead className="bg-[#070d1e] text-slate-300 border-b border-[#1e2d54]">
                     <tr>
-                      <th className="p-3 font-semibold">Item de EPI</th>
-                      <th className="p-3 font-semibold">CA (MTE)</th>
-                      <th className="p-3 font-semibold text-center">Qtd</th>
-                      <th className="p-3 font-semibold">Data Entrega</th>
-                      <th className="p-3 font-semibold">Status</th>
+                      <th className="p-3 font-semibold">{t('dp.episTab.colItem')}</th>
+                      <th className="p-3 font-semibold">{t('dp.episTab.colCa')}</th>
+                      <th className="p-3 font-semibold text-center">{t('dp.episTab.colQty')}</th>
+                      <th className="p-3 font-semibold">{t('dp.episTab.colDeliveryDate')}</th>
+                      <th className="p-3 font-semibold">{t('dp.vacationsTab.colStatus')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#1e2d54] text-slate-200">
                     <tr>
                       <td className="p-3 font-bold text-white">{viewingTermEpi.item_name}</td>
-                      <td className="p-3 font-mono">{viewingTermEpi.ca_number || 'Conforme Norma'}</td>
+                      <td className="p-3 font-mono">{viewingTermEpi.ca_number || (language === 'zh' ? '标准合规' : language === 'en' ? 'Standard Certified' : 'Conforme Norma')}</td>
                       <td className="p-3 text-center font-bold">{viewingTermEpi.quantity}</td>
-                      <td className="p-3">{new Date(viewingTermEpi.delivery_date + 'T00:00:00').toLocaleDateString('pt-BR')}</td>
+                      <td className="p-3">{new Date(viewingTermEpi.delivery_date + 'T00:00:00').toLocaleDateString(locale)}</td>
                       <td className="p-3">
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
-                          Assinado Digitalmente
+                          {t('dp.episTab.signedDigitally')}
                         </span>
                       </td>
                     </tr>
@@ -2683,9 +2733,13 @@ export function DepartmentPersonnel({
 
               {/* Legal Declaration */}
               <div className="p-4 bg-[#070d1e]/50 border border-[#1e2d54] rounded-2xl text-[11px] text-slate-300 space-y-1.5 leading-relaxed">
-                <p className="font-bold text-slate-100">Termo de Ciência e Compromisso:</p>
+                <p className="font-bold text-slate-100">{language === 'zh' ? '声明与承诺条款:' : language === 'en' ? 'Declaration & Commitment Term:' : 'Termo de Ciência e Compromisso:'}</p>
                 <p>
-                  "Declaro ter recebido os Equipamentos de Proteção Individual (EPI) acima relacionados, novos e em perfeitas condições de uso, comprometendo-me a utilizá-los nas minhas atividades funcionais, responsabilizando-me por sua guarda e conservação e comunicando qualquer dano, conforme disposto na NR-06 do Ministério do Trabalho e Emprego."
+                  {language === 'zh'
+                    ? '"本人确认收到上述全新且符合安全标准的防护用品，承诺在工作中按规程佩戴使用并妥善保管，若有损毁及时上报。"'
+                    : language === 'en'
+                    ? '"I hereby declare that I received the PPE listed above, in new and perfect condition, committing to use and preserve it in accordance with safety standards."'
+                    : '"Declaro ter recebido os Equipamentos de Proteção Individual (EPI) acima relacionados, novos e em perfeitas condições de uso, comprometendo-me a utilizá-los nas minhas atividades funcionais, responsabilizando-me por sua guarda e conservação e comunicando qualquer dano, conforme disposto na NR-06 do Ministério do Trabalho e Emprego."'}
                 </p>
               </div>
 
@@ -2693,7 +2747,7 @@ export function DepartmentPersonnel({
               <div className="p-4 bg-[#070d1e] border border-[#1e2d54] rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <span className="text-xs font-semibold text-slate-400 block mb-1.5">
-                    Assinatura Digital Auditada do Colaborador:
+                    {language === 'zh' ? '员工电子留痕签名:' : language === 'en' ? 'Employee Audited Digital Signature:' : 'Assinatura Digital Auditada do Colaborador:'}
                   </span>
                   {viewingTermEpi.signature_url ? (
                     <div className="bg-white p-2 rounded-xl inline-block border border-slate-300">
@@ -2704,24 +2758,23 @@ export function DepartmentPersonnel({
                       />
                     </div>
                   ) : (
-                    <span className="text-xs text-amber-400 font-semibold">Pendente de assinatura</span>
+                    <span className="text-xs text-amber-400 font-semibold">{t('dp.episTab.pendingSignature')}</span>
                   )}
                 </div>
 
                 <div className="text-right text-[11px] text-slate-400 space-y-1">
                   <p className="flex items-center gap-1.5 justify-end text-emerald-400 font-semibold">
                     <Check className="w-3.5 h-3.5" />
-                    Autenticidade Verificada
+                    {language === 'zh' ? '身份认证核验通过' : language === 'en' ? 'Authenticity Verified' : 'Autenticidade Verificada'}
                   </p>
                   <p>
-                    Data/Hora da Assinatura:{' '}
+                    {language === 'zh' ? '签署时间: ' : language === 'en' ? 'Signature Date/Time: ' : 'Data/Hora da Assinatura: '}
                     <strong className="text-slate-200">
-                      {new Date(viewingTermEpi.signed_at || viewingTermEpi.created_at).toLocaleDateString('pt-BR')} às{' '}
-                      {new Date(viewingTermEpi.signed_at || viewingTermEpi.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      {new Date(viewingTermEpi.signed_at || viewingTermEpi.created_at).toLocaleDateString(locale)} {new Date(viewingTermEpi.signed_at || viewingTermEpi.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </strong>
                   </p>
                   <p className="text-[10px] text-slate-500 font-mono">
-                    ID Registro: {viewingTermEpi.id}
+                    ID: {viewingTermEpi.id}
                   </p>
                 </div>
               </div>
@@ -2730,9 +2783,9 @@ export function DepartmentPersonnel({
                 <button
                   type="button"
                   onClick={() => setViewingTermEpi(null)}
-                  className="px-5 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] text-slate-200 text-xs font-semibold rounded-xl transition-all"
+                  className="px-5 py-2.5 bg-[#070d1e] hover:bg-[#121f3f] text-slate-200 text-xs font-semibold rounded-xl transition-all cursor-pointer"
                 >
-                  Fechar Visualizador
+                  {language === 'zh' ? '关闭查看器' : language === 'en' ? 'Close Viewer' : 'Fechar Visualizador'}
                 </button>
               </div>
             </div>
@@ -2754,9 +2807,9 @@ export function DepartmentPersonnel({
                     <FileCheck2 className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-white">Comprovante de Atestado Médico</h3>
+                    <h3 className="text-base font-bold text-white">{language === 'zh' ? '医疗病假凭证附件' : language === 'en' ? 'Medical Certificate Document' : 'Comprovante de Atestado Médico'}</h3>
                     <p className="text-xs text-slate-400">
-                      Colaborador: <strong>{targetEmp?.name}</strong> • Loja: {targetEmp?.company?.name || targetEmp?.legal_company_name || 'Órbita'}
+                      {t('dp.vacationsTab.colEmployee')}: <strong>{targetEmp?.name}</strong> • {language === 'zh' ? '门店: ' : language === 'en' ? 'Store: ' : 'Loja: '}{targetEmp?.company?.name || targetEmp?.legal_company_name || 'Órbita'}
                     </p>
                   </div>
                 </div>
@@ -2769,7 +2822,7 @@ export function DepartmentPersonnel({
                       className="px-3 py-1.5 bg-[#070d1e] hover:bg-[#121f3f] border border-[#1e2d54] text-emerald-300 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      Baixar Original
+                      {language === 'zh' ? '下载原件' : language === 'en' ? 'Download Original' : 'Baixar Original'}
                     </a>
                   )}
                   <button
@@ -2784,20 +2837,20 @@ export function DepartmentPersonnel({
               {/* Details banner */}
               <div className="p-3.5 bg-[#070d1e] border border-[#1e2d54] rounded-2xl grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Início:</span>
-                  <strong className="text-white">{new Date(viewingCertFile.start_date + 'T00:00:00').toLocaleDateString('pt-BR')}</strong>
+                  <span className="text-slate-400 block text-[11px]">{language === 'zh' ? '开始日期:' : language === 'en' ? 'Start:' : 'Início:'}</span>
+                  <strong className="text-white">{new Date(viewingCertFile.start_date + 'T00:00:00').toLocaleDateString(locale)}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Afastamento:</span>
-                  <strong className="text-white">{viewingCertFile.days_off} dia(s)</strong>
+                  <span className="text-slate-400 block text-[11px]">{language === 'zh' ? '请假天数:' : language === 'en' ? 'Days off:' : 'Afastamento:'}</span>
+                  <strong className="text-white">{t('dp.certificatesTab.daysOff', { days: viewingCertFile.days_off })}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">CID:</span>
-                  <strong className="text-purple-400">{viewingCertFile.cid || 'Não informado'}</strong>
+                  <span className="text-slate-400 block text-[11px]">{t('dp.certificatesTab.cidLabel')}</span>
+                  <strong className="text-purple-400">{viewingCertFile.cid || (language === 'zh' ? '保密 / 未填' : language === 'en' ? 'Not specified' : 'Não informado')}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Médico / CRM:</span>
-                  <strong className="text-slate-300 truncate block">{viewingCertFile.doctor_name || 'Dr(a)'} {viewingCertFile.doctor_crm ? `(${viewingCertFile.doctor_crm})` : ''}</strong>
+                  <span className="text-slate-400 block text-[11px]">{language === 'zh' ? '主治医师 / 执业号:' : language === 'en' ? 'Doctor / CRM:' : 'Médico / CRM:'}</span>
+                  <strong className="text-slate-300 truncate block">{viewingCertFile.doctor_name || (language === 'zh' ? '医师' : language === 'en' ? 'Doctor' : 'Dr(a)')} {viewingCertFile.doctor_crm ? `(${viewingCertFile.doctor_crm})` : ''}</strong>
                 </div>
               </div>
 
@@ -2807,7 +2860,7 @@ export function DepartmentPersonnel({
                   isPdf ? (
                     <div className="text-center p-8 space-y-3">
                       <FileText className="w-12 h-12 text-emerald-400 mx-auto" />
-                      <p className="text-sm font-semibold text-slate-200">Documento PDF do Atestado</p>
+                      <p className="text-sm font-semibold text-slate-200">{language === 'zh' ? '病假单 PDF 文件' : language === 'en' ? 'Certificate PDF Document' : 'Documento PDF do Atestado'}</p>
                       <a
                         href={viewingCertFile.file_url}
                         target="_blank"
@@ -2815,7 +2868,7 @@ export function DepartmentPersonnel({
                         className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-600/30 hover:bg-emerald-500 transition-all"
                       >
                         <Eye className="w-4 h-4" />
-                        Abrir PDF em Nova Aba
+                        {language === 'zh' ? '在新标签页打开 PDF' : language === 'en' ? 'Open PDF in New Tab' : 'Abrir PDF em Nova Aba'}
                       </a>
                     </div>
                   ) : (
@@ -2826,7 +2879,7 @@ export function DepartmentPersonnel({
                     />
                   )
                 ) : (
-                  <p className="text-xs text-slate-400 p-8">Nenhum anexo digital disponível.</p>
+                  <p className="text-xs text-slate-400 p-8">{language === 'zh' ? '无可用电子附件。' : language === 'en' ? 'No digital attachment available.' : 'Nenhum anexo digital disponível.'}</p>
                 )}
               </div>
 
@@ -2834,9 +2887,9 @@ export function DepartmentPersonnel({
                 <button
                   type="button"
                   onClick={() => setViewingCertFile(null)}
-                  className="px-4 py-2 bg-[#070d1e] hover:bg-[#121f3f] text-slate-200 text-xs font-semibold rounded-xl transition-all"
+                  className="px-4 py-2 bg-[#070d1e] hover:bg-[#121f3f] text-slate-200 text-xs font-semibold rounded-xl transition-all cursor-pointer"
                 >
-                  Fechar
+                  {language === 'zh' ? '关闭' : language === 'en' ? 'Close' : 'Fechar'}
                 </button>
               </div>
             </div>
@@ -2851,7 +2904,7 @@ export function DepartmentPersonnel({
             <div className="flex items-center justify-between border-b border-[#172545] pb-3">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 text-red-400" />
-                Recusar Atestado Médico
+                {language === 'zh' ? '驳回病假证明申请' : language === 'en' ? 'Reject Medical Certificate' : 'Recusar Atestado Médico'}
               </h3>
               <button onClick={() => setRejectingCert(null)} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
@@ -2859,13 +2912,13 @@ export function DepartmentPersonnel({
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
-              Informe a justificativa da recusa para o colaborador <strong>{rejectingCert.employee?.name}</strong>:
+              {language === 'zh' ? '请输入向员工说明的驳回原因: ' : language === 'en' ? 'Provide the rejection reason for employee: ' : 'Informe a justificativa da recusa para o colaborador: '} <strong>{rejectingCert.employee?.name}</strong>:
             </p>
 
             <textarea
               required
               rows={3}
-              placeholder="Ex: Documento ilegível / rasurado, data não condizente com a escala ou CRM não identificado..."
+              placeholder={language === 'zh' ? '例如：证明模糊不清、日期与排班冲突或医师执照不完整...' : language === 'en' ? 'e.g., Unreadable document, dates do not match shift roster, or missing doctor ID...' : 'Ex: Documento ilegível / rasurado, data não condizente com a escala ou CRM não identificado...'}
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-100 focus:outline-none focus:border-red-500 resize-none"
@@ -2877,14 +2930,14 @@ export function DepartmentPersonnel({
                 onClick={() => setRejectingCert(null)}
                 className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
               >
-                Cancelar
+                {t('dp.modals.vacation.cancel')}
               </button>
               <button
                 type="button"
                 onClick={() => handleApproveCertificate(rejectingCert, 'recusado', rejectReason)}
                 className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-red-600/30 transition-all"
               >
-                Confirmar Recusa
+                {language === 'zh' ? '确认驳回' : language === 'en' ? 'Confirm Rejection' : 'Confirmar Recusa'}
               </button>
             </div>
           </div>
@@ -2896,7 +2949,7 @@ export function DepartmentPersonnel({
         <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-lg p-6 sm:p-8 shadow-2xl space-y-5 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-[#172545] pb-4">
-              <h3 className="text-lg font-bold text-white">Enviar Atestado Médico</h3>
+              <h3 className="text-lg font-bold text-white">{t('dp.modals.certificate.title')}</h3>
               <button onClick={() => setShowNewCertModal(false)} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
@@ -2905,7 +2958,7 @@ export function DepartmentPersonnel({
             <form onSubmit={handleSubmitCertificate} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data de Início *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.certificate.startDate')}</label>
                   <input
                     type="date"
                     required
@@ -2915,7 +2968,7 @@ export function DepartmentPersonnel({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Dias de Afastamento *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.certificate.days')}</label>
                   <input
                     type="number"
                     min={1}
@@ -2928,20 +2981,20 @@ export function DepartmentPersonnel({
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">CID (Opcional)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.certificate.cid')}</label>
                   <input
                     type="text"
-                    placeholder="Ex: J06.9"
+                    placeholder={language === 'zh' ? '例如: J06.9' : 'Ex: J06.9'}
                     value={certCid}
                     onChange={(e) => setCertCid(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Médico / CRM</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.certificate.doctor')} / {t('dp.modals.certificate.crm')}</label>
                   <input
                     type="text"
-                    placeholder="Ex: Dr. Roberto / CRM 12345"
+                    placeholder={language === 'zh' ? '例如: 张医生 / CRM 12345' : language === 'en' ? 'e.g.: Dr. Robert / CRM 12345' : 'Ex: Dr. Roberto / CRM 12345'}
                     value={certDoctor}
                     onChange={(e) => setCertDoctor(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
@@ -2950,7 +3003,7 @@ export function DepartmentPersonnel({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Foto ou PDF do Atestado</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.certificate.file')}</label>
                 <input
                   type="file"
                   accept="image/*,.pdf"
@@ -2963,16 +3016,16 @@ export function DepartmentPersonnel({
                 <button
                   type="button"
                   onClick={() => setShowNewCertModal(false)}
-                  className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl hover:bg-[#121f3f] transition-all"
                 >
-                  Cancelar
+                  {t('dp.modals.certificate.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingCert}
-                  className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-600/30"
+                  className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-600/30 transition-all disabled:opacity-50"
                 >
-                  {submittingCert ? 'Enviando...' : 'Enviar Atestado'}
+                  {submittingCert ? t('dp.modals.certificate.submitting') : t('dp.modals.certificate.submit')}
                 </button>
               </div>
             </form>
@@ -2985,7 +3038,7 @@ export function DepartmentPersonnel({
         <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-[#0b1428] border border-[#172545] rounded-3xl w-full max-w-lg p-6 sm:p-8 shadow-2xl space-y-5 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-[#172545] pb-4">
-              <h3 className="text-lg font-bold text-white">Solicitar Ajuste / Abono de Ponto</h3>
+              <h3 className="text-lg font-bold text-white">{t('dp.modals.adjustment.title')}</h3>
               <button onClick={() => setShowNewAdjModal(false)} className="text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
@@ -2994,7 +3047,7 @@ export function DepartmentPersonnel({
             <form onSubmit={handleSubmitAdjustment} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data do Ponto *</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.adjustment.date')}</label>
                   <input
                     type="date"
                     required
@@ -3004,27 +3057,27 @@ export function DepartmentPersonnel({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Batida Afetada</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.adjustment.timeType')}</label>
                   <select
                     value={adjTimeType}
                     onChange={(e) => setAdjTimeType(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500"
                   >
-                    <option value="clock_in_1">1ª Entrada</option>
-                    <option value="clock_out_1">1ª Saída (Almoço)</option>
-                    <option value="clock_in_2">2ª Entrada (Retorno)</option>
-                    <option value="clock_out_2">2ª Saída (Fim)</option>
-                    <option value="dia_todo">Dia Todo (Abono)</option>
+                    <option value="clock_in_1">{language === 'zh' ? '1ª 上班打卡 (入场)' : language === 'en' ? '1st Entry (Clock-In)' : '1ª Entrada'}</option>
+                    <option value="clock_out_1">{language === 'zh' ? '1ª 下班打卡 (午休离场)' : language === 'en' ? '1st Exit (Lunch Break)' : '1ª Saída (Almoço)'}</option>
+                    <option value="clock_in_2">{language === 'zh' ? '2ª 上班打卡 (午休返回)' : language === 'en' ? '2nd Entry (Return from Lunch)' : '2ª Entrada (Retorno)'}</option>
+                    <option value="clock_out_2">{language === 'zh' ? '2ª 下班打卡 (当日下班)' : language === 'en' ? '2nd Exit (End of Shift)' : '2ª Saída (Fim)'}</option>
+                    <option value="dia_todo">{language === 'zh' ? '全天考勤 (整日补签/公假)' : language === 'en' ? 'Full Day (Allowance / Justified)' : 'Dia Todo (Abono)'}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Motivo / Justificativa *</label>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.adjustment.reason')}</label>
                 <textarea
                   required
                   rows={3}
-                  placeholder="Explique o motivo do esquecimento ou serviço externo..."
+                  placeholder={language === 'zh' ? '请说明遗忘打卡或外出办公的具体原因...' : language === 'en' ? 'Explain the reason for missing the punch or offsite duty...' : 'Explique o motivo do esquecimento ou serviço externo...'}
                   value={adjReason}
                   onChange={(e) => setAdjReason(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-blue-500 resize-none"
@@ -3035,22 +3088,23 @@ export function DepartmentPersonnel({
                 <button
                   type="button"
                   onClick={() => setShowNewAdjModal(false)}
-                  className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl"
+                  className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl hover:bg-[#121f3f] transition-all"
                 >
-                  Cancelar
+                  {t('dp.modals.adjustment.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingAdj}
-                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-blue-600/30"
+                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
                 >
-                  {submittingAdj ? 'Enviando...' : 'Solicitar Ajuste'}
+                  {submittingAdj ? t('dp.modals.adjustment.submitting') : t('dp.modals.adjustment.submit')}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
       {/* MODAL: PUBLICAR HOLERITE (PDF CONTABILIDADE COM CPF + RAZÃO SOCIAL) */}
       {showUploadPayslipModal && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -3061,8 +3115,8 @@ export function DepartmentPersonnel({
                   <Receipt className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Publicar Holerite Digital (PDF Contabilidade)</h3>
-                  <p className="text-xs text-slate-400">Vincule o PDF da contabilidade ao colaborador por CPF e Razão Social</p>
+                  <h3 className="text-lg font-bold text-white">{t('dp.modals.payslip.title')}</h3>
+                  <p className="text-xs text-slate-400">{t('dp.modals.payslip.subtitle')}</p>
                 </div>
               </div>
               <button
@@ -3077,7 +3131,7 @@ export function DepartmentPersonnel({
               {/* Colaborador Selector */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Colaborador Destinatário <span className="text-red-400">*</span>
+                  {t('dp.modals.payslip.employee')} <span className="text-red-400">*</span>
                 </label>
                 <select
                   required
@@ -3085,10 +3139,10 @@ export function DepartmentPersonnel({
                   onChange={(e) => setPayEmpId(e.target.value)}
                   className="w-full px-4 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-purple-500"
                 >
-                  <option value="">Selecione o colaborador...</option>
+                  <option value="">{language === 'zh' ? '请选择所属员工...' : language === 'en' ? 'Select employee...' : 'Selecione o colaborador...'}</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.name} {cpfOf(emp.id) ? `(CPF: ${cpfOf(emp.id)})` : '(Sem CPF)'} • {emp.legal_company_name || emp.company?.legal_name || emp.company?.name || 'Órbita'}
+                      {emp.name} {cpfOf(emp.id) ? `(CPF: ${cpfOf(emp.id)})` : `(${language === 'zh' ? '无CPF' : language === 'en' ? 'No CPF' : 'Sem CPF'})`} • {emp.legal_company_name || emp.company?.legal_name || emp.company?.name || 'Órbita'}
                     </option>
                   ))}
                 </select>
@@ -3118,20 +3172,20 @@ export function DepartmentPersonnel({
                         <span className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border ${
                           hasCpf ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/50' : 'bg-red-950/50 text-red-300 border-red-800/50'
                         }`}>
-                          CPF: {cpfOf(sel.id) || 'Não cadastrado'}
+                          CPF: {cpfOf(sel.id) || (language === 'zh' ? '未登记' : language === 'en' ? 'Not registered' : 'Não cadastrado')}
                         </span>
                       </div>
                     </div>
 
                     <div className="text-[11px] text-slate-300 flex items-center gap-1.5 pt-1 border-t border-[#172545]/60">
                       <Building2 className="w-3.5 h-3.5 text-indigo-400" />
-                      <span>Empresa / Razão Social de Contratação: <strong>{sel.legal_company_name || sel.company?.legal_name || sel.company?.name || 'Órbita Comércio e Serviços Ltda'}</strong></span>
+                      <span>{language === 'zh' ? '聘用单位 / 注册法定主体:' : language === 'en' ? 'Contracting Entity / Legal Company Name:' : 'Empresa / Razão Social de Contratação:'} <strong>{sel.legal_company_name || sel.company?.legal_name || sel.company?.name || 'Órbita Comércio e Serviços Ltda'}</strong></span>
                     </div>
 
                     {(!hasCpf || !hasCompany) && (
                       <div className="p-2.5 bg-amber-950/30 border border-amber-500/30 rounded-xl flex items-center gap-2 text-[11px] text-amber-300">
                         <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span>Recomendação: Complete o CPF e Razão Social deste colaborador no módulo de Funcionários para manter a conformidade fiscal.</span>
+                        <span>{language === 'zh' ? '建议：请在员工档案管理中完善该员工的CPF及签约主体，以确保合规。' : language === 'en' ? 'Recommendation: Complete the CPF and Legal Company Name of this employee in the Employees module to maintain fiscal compliance.' : 'Recomendação: Complete o CPF e Razão Social deste colaborador no módulo de Funcionários para manter a conformidade fiscal.'}</span>
                       </div>
                     )}
                   </div>
@@ -3142,7 +3196,7 @@ export function DepartmentPersonnel({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Mês de Competência *
+                    {t('dp.modals.payslip.referenceMonth')}
                   </label>
                   <input
                     type="month"
@@ -3155,18 +3209,18 @@ export function DepartmentPersonnel({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Tipo de Folha / Recibo *
+                    {t('dp.modals.payslip.type')}
                   </label>
                   <select
                     value={payType}
                     onChange={(e) => setPayType(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-sm text-slate-100 focus:outline-none focus:border-purple-500"
                   >
-                    <option value="mensal">Folha Mensal (Salário)</option>
-                    <option value="adiantamento">Adiantamento Salarial (40%)</option>
-                    <option value="decimo_terceiro">13º Salário (1ª / 2ª Parcela)</option>
-                    <option value="ferias">Recibo de Férias</option>
-                    <option value="irpf">Informe de Rendimentos IRPF</option>
+                    <option value="mensal">{getPayslipTypeLabel('mensal')}</option>
+                    <option value="adiantamento">{getPayslipTypeLabel('adiantamento')}</option>
+                    <option value="decimo_terceiro">{getPayslipTypeLabel('decimo_terceiro')}</option>
+                    <option value="ferias">{getPayslipTypeLabel('ferias')}</option>
+                    <option value="irpf">{getPayslipTypeLabel('irpf')}</option>
                   </select>
                 </div>
               </div>
@@ -3174,7 +3228,7 @@ export function DepartmentPersonnel({
               {/* Financial values */}
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Proventos (R$)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.payslip.gross')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -3185,7 +3239,7 @@ export function DepartmentPersonnel({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Descontos (R$)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.payslip.deductions')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -3196,7 +3250,7 @@ export function DepartmentPersonnel({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">Líquido a Receber (R$)</label>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{t('dp.modals.payslip.net')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -3211,7 +3265,7 @@ export function DepartmentPersonnel({
               {/* PDF File Upload */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Arquivo PDF da Contabilidade <span className="text-red-400">*</span>
+                  {t('dp.modals.payslip.file')}
                 </label>
                 <input
                   type="file"
@@ -3220,7 +3274,7 @@ export function DepartmentPersonnel({
                   onChange={(e) => setPayFile(e.target.files?.[0] || null)}
                   className="w-full px-3.5 py-2 bg-[#070d1e] border border-[#1e2d54] rounded-xl text-xs text-slate-300 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-500"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">Anexe o contracheque ou espelho contábil oficial fornecido pela contabilidade em formato PDF.</p>
+                <p className="text-[11px] text-slate-500 mt-1">{language === 'zh' ? '请上传财务出具的正式PDF格式工资单原件或对账单据。' : language === 'en' ? 'Attach the official payslip or accounting statement provided by payroll in PDF format.' : 'Anexe o contracheque ou espelho contábil oficial fornecido pela contabilidade em formato PDF.'}</p>
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-[#172545]">
@@ -3229,7 +3283,7 @@ export function DepartmentPersonnel({
                   onClick={() => setShowUploadPayslipModal(false)}
                   className="px-4 py-2 bg-[#070d1e] text-slate-300 text-xs font-semibold rounded-xl hover:bg-[#121f3f] transition-all"
                 >
-                  Cancelar
+                  {t('dp.modals.payslip.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -3237,7 +3291,7 @@ export function DepartmentPersonnel({
                   className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-purple-600/30 transition-all flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Upload className="w-4 h-4" />
-                  {uploadingPay ? 'Publicando...' : 'Publicar Holerite & Notificar'}
+                  {uploadingPay ? t('dp.modals.payslip.submitting') : (language === 'zh' ? '发布工资单并通知' : language === 'en' ? 'Publish Payslip & Notify' : 'Publicar Holerite & Notificar')}
                 </button>
               </div>
             </form>
